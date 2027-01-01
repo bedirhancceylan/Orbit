@@ -9,10 +9,12 @@ struct StudyHoursChart: View {
     var palette = StudyPalette()
     var chosen: String?
     var single = false
+    /// Up to when this day was reset. The hours rise again when it is taken back.
+    var cut: Date?
     var still = false
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var hovered: Int?
-    @State private var grown = false
 
     /// The same ground and the same height as the bars of the week, so a change of the view moves only the bars.
     private static let plot = StudyWeekChart.tallest, top = StudyWeekChart.ground - plot
@@ -33,32 +35,29 @@ struct StudyHoursChart: View {
     }
 
     private func height(_ seconds: Double) -> CGFloat {
-        guard grown || still || reduced, seconds > 0 else { return 0 }
-        return max(2, min(1, seconds / 3600) * Self.plot)
+        seconds > 0 ? max(2, min(1, seconds / 3600) * Self.plot) : 0
     }
 
     var body: some View {
+        let strong = contrast == .increased
         ZStack(alignment: .topLeading) {
-            Rectangle().fill(.white.opacity(0.09)).frame(width: Self.width, height: 1).offset(y: Self.top)
-            Rectangle().fill(.white.opacity(0.18)).frame(width: Self.width, height: 1).offset(y: Self.top + Self.plot)
-            Text(StudyWeekGuides.text(3600)).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.6))
-                .frame(width: StudyWeekChart.gutter - 4, alignment: .trailing)
-                .position(x: StudyWeekChart.size.width - (StudyWeekChart.gutter - 4) / 2, y: Self.top).accessibilityHidden(true)
+            Rectangle().fill(.white.opacity(strong ? 0.2 : 0.08)).frame(width: Self.width, height: 1).offset(y: Self.top - 0.5)
+            Rectangle().fill(.white.opacity(strong ? 0.4 : 0.14)).frame(width: Self.width, height: 1).offset(y: Self.top + Self.plot - 0.5)
+            Text(StudyWeekGuides.text(3600)).font(CardLook.Role.note.font).foregroundStyle(InkColor.hex(CardLook.faint))
+                .frame(width: StudyWeekChart.gutter - 2, alignment: .trailing)
+                .position(x: StudyWeekChart.size.width - (StudyWeekChart.gutter - 2) / 2, y: Self.top).accessibilityHidden(true)
             if let current = hours.firstIndex(where: { $0.start <= now && now < $0.end }) {
                 let share = now.timeIntervalSince(hours[current].start) / 3600
-                Rectangle().fill(LinearGradient(colors: [.clear, Color.rgb(0x77EAD2)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 1.5, height: Self.plot)
-                    .offset(x: step * (CGFloat(current) + share) - 0.75, y: Self.top)
-                    .accessibilityHidden(true)
+                NowMark().frame(height: StudyWeekChart.ground - 8).offset(x: step * (CGFloat(current) + share) - 4, y: 8)
             }
             HStack(spacing: 0) {
                 ForEach(hours.indices, id: \.self) { index in column(index) }
-            }
+            }.animation(cut == nil ? CardLook.travel(reduced: reduced || still) : nil, value: cut)
             ForEach(hours.indices, id: \.self) { index in
                 if let mark = Self.mark(hours[index], calendar: calendar) {
-                    Text(mark).font(.system(size: 11, weight: .medium)).monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.72)).fixedSize()
-                        .offset(x: step * CGFloat(index), y: Self.top + Self.plot + 6).accessibilityHidden(true)
+                    Text(mark).font(CardLook.Role.note.font).monospacedDigit()
+                        .foregroundStyle(InkColor.hex(CardLook.faint)).fixedSize()
+                        .offset(x: step * CGFloat(index), y: Self.top + Self.plot + 5.5).accessibilityHidden(true)
                 }
             }
             if let hovered, hours.indices.contains(hovered) {
@@ -67,7 +66,6 @@ struct StudyHoursChart: View {
             }
         }
         .frame(width: StudyWeekChart.size.width, height: StudyWeekChart.size.height, alignment: .topLeading)
-        .onAppear { grown = true }
     }
 
     /// Every topic of the hour, and all timers if there were others.
@@ -98,19 +96,15 @@ struct StudyHoursChart: View {
 
     private func column(_ index: Int) -> some View {
         let hour = hours[index], total = max(hour.study, hour.total ?? 0)
-        let delay = Double(index) * 0.009
-        let motion: Animation? = reduced || still ? nil : .timingCurve(0.22, 0.78, 0.22, 1, duration: 0.34).delay(delay)
         return ZStack(alignment: .bottom) {
             Color.clear
-            if total <= 0, !hour.future { Capsule().fill(.white.opacity(0.22)).frame(height: 2).padding(.bottom, 2) }
             // The parts of an hour stand in the order in which they happened, with
             // the other counters above them, like on the bars of the week.
             StudyStack(parts: StudyPart.of(hour.pieces, palette: palette, chosen: chosen), focus: single ? 1 : 0,
                        others: total > 0 ? 1 - hour.study / total : 0)
                 .frame(height: height(total))
-                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-                .animation(motion, value: height(total))
-                .animation(reduced || still ? nil : .easeOut(duration: 0.18), value: single)
+                .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
+                .animation(CardLook.motion(.change, reduced: reduced || still), value: single)
         }
         .padding(.horizontal, 1)
         .frame(width: step, height: Self.top + Self.plot)
@@ -152,9 +146,9 @@ struct StudyBubble: View {
                     }
                 }
             }
-        }.font(.system(size: 11.5, weight: .semibold)).monospacedDigit().fixedSize()
-            .foregroundStyle(Color.rgb(0x0B1020)).padding(.horizontal, 8).frame(height: 19)
-            .background(Color.rgb(0xE4F3FF), in: Capsule())
+        }.font(.system(size: 12, weight: .medium)).monospacedDigit().fixedSize()
+            .foregroundStyle(InkColor.hex(CardLook.text)).padding(.horizontal, 8).frame(height: 20)
+            .background(InkColor.hex(CardLook.active), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .offset(x: min(max(0, center - width / 2), max(0, room - width)))
             .opacity(width > 0 ? 1 : 0)
@@ -162,75 +156,69 @@ struct StudyBubble: View {
     }
 }
 
-/// How much of the daily goal is done. Reaching it while the card is open is
-/// worth one short burst of light. Nothing moves when it was reached earlier.
+/// How much of the daily goal is done. Without a goal it stays an empty ring that asks for nothing. Reaching the goal
+/// while the card is open closes the ring once more and draws a check. Nothing moves when it was reached earlier.
 struct StudyGoalRing: View {
     let progress: StudyGoalProgress?
     /// A different day or goal never celebrates.
     let identity: String
+    /// Until then the ring is open. It closes up to its share once.
+    var settled = true
     var still = false
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var burst = 1.0
-    private static let mint = Color.rgb(0x77EAD2)
+    @Environment(\.colorSchemeContrast) private var contrast
+    /// The last round of the ring, and how much of the check is drawn.
+    @State private var round = 1.0
+    @State private var check = 1.0
+    /// The day and the goal that had their moment. A reset that is taken back reaches nothing new.
+    @State private var done: String?
 
     private struct Moment: Equatable { let identity: String, reached: Bool }
 
-    static func celebrates(_ old: Bool, _ new: Bool, same: Bool) -> Bool { same && !old && new }
+    static func celebrates(_ old: Bool, _ new: Bool, same: Bool, done: Bool = false) -> Bool { same && !old && new && !done }
 
     var body: some View {
+        let resting = reduced || still, mint = InkColor.hex(CardLook.accent)
+        let reached = settled || resting ? progress?.share ?? 0 : 0
         ZStack {
+            Circle().inset(by: 3).stroke(InkColor.hex(contrast == .increased ? 0x4A4D54 : CardLook.track), lineWidth: 6)
+            Circle().inset(by: 3).trim(from: 0, to: reached * round)
+                .stroke(mint, style: .init(lineWidth: 6, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .opacity(reached > 0 ? 1 : 0)
+                .animation(CardLook.motion(.arrive, reduced: resting), value: settled)
+                .animation(CardLook.travel(reduced: resting), value: progress?.share)
             if let progress {
-                Circle().inset(by: 2.75).stroke(.white.opacity(0.13), lineWidth: 5.5)
-                Circle().inset(by: 2.75).trim(from: 0, to: progress.share)
-                    .stroke(Self.mint, style: .init(lineWidth: 5.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .opacity(progress.share > 0 ? 1 : 0)
-                    .animation(reduced || still ? nil : .timingCurve(0.22, 0.78, 0.22, 1, duration: 0.45), value: progress.share)
                 if progress.reached {
-                    Image(systemName: "checkmark").font(.system(size: 18, weight: .bold)).foregroundStyle(Self.mint)
-                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                    StudyTick().trim(from: 0, to: check)
+                        .stroke(mint, style: .init(lineWidth: 3, lineCap: .round, lineJoin: .round)).frame(width: 17.5, height: 12.5)
                 } else {
-                    Text(OrbitFormat.current.percent((progress.share * 100).rounded(.down)))
-                        .font(.system(size: 13.5, weight: .bold, design: .rounded)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.7).frame(width: 36)
-                        .contentTransition(reduced || still ? .identity : .number)
+                    RollingDigits(text: OrbitFormat.current.percent((progress.share * 100).rounded(.down)), height: 16, still: resting).cardText(.label, InkColor.hex(CardLook.text))
                 }
-            } else {
-                Circle().fill(.white.opacity(0.08))
-                Image(systemName: "target").font(.system(size: 21, weight: .medium)).foregroundStyle(Self.mint)
             }
         }
         .frame(width: 52, height: 52)
-        // The sparks fly past the ring and must not take part in its size.
-        .overlay { StudyBurst(phase: burst) }
-        .scaleEffect(1 + 0.1 * sin(min(1, burst) * .pi))
-        .onChange(of: Moment(identity: identity, reached: progress?.reached == true)) { old, new in
-            guard !reduced, !still, Self.celebrates(old.reached, new.reached, same: old.identity == new.identity) else { return }
-            burst = 0
-            withAnimation(.easeOut(duration: 0.9)) { burst = 1 }
+        .onChange(of: Moment(identity: identity, reached: progress?.reached == true), initial: true) { old, new in
+            guard new.reached else { return }
+            let first = Self.celebrates(old.reached, true, same: old.identity == new.identity, done: done == new.identity)
+            done = new.identity
+            guard first, !resting else { return }
+            round = 0
+            check = 0
+            withAnimation(CardLook.motion(.arrive, reduced: false)) { round = 1 }
+            withAnimation(CardLook.motion(.arrive, reduced: false)?.delay(0.2)) { check = 1 }
         }
     }
 }
 
-private struct StudyBurst: View, Animatable {
-    var phase: Double
-    var animatableData: Double {
-        get { phase }
-        set { phase = newValue }
-    }
-    var body: some View {
-        Canvas { context, size in
-            guard phase > 0, phase < 1 else { return }
-            let middle = CGPoint(x: size.width / 2, y: size.height / 2)
-            for i in 0..<14 {
-                let angle = Double(i) / 14 * 2 * .pi, far = i.isMultiple(of: 2)
-                let radius = 25 + (far ? 19 : 12) * phase, dot = (far ? 3.2 : 2.2) * (1 - phase * 0.6)
-                let point = CGPoint(x: middle.x + radius * cos(angle), y: middle.y + radius * sin(angle))
-                context.opacity = 1 - phase
-                context.fill(Path(ellipseIn: CGRect(x: point.x - dot / 2, y: point.y - dot / 2, width: dot, height: dot)),
-                             with: .color(far ? Color.rgb(0x77EAD2) : Color.rgb(0x98E2FF)))
-            }
-        }.frame(width: 102, height: 102).allowsHitTesting(false).accessibilityHidden(true)
+/// A check that is drawn from its short end.
+private struct StudyTick: Shape {
+    func path(in room: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: room.minX, y: room.minY + room.height * 0.52))
+            path.addLine(to: CGPoint(x: room.minX + room.width * 0.34, y: room.maxY))
+            path.addLine(to: CGPoint(x: room.maxX, y: room.minY))
+        }
     }
 }
 

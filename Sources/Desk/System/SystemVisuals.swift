@@ -13,16 +13,16 @@ struct SystemPalette {
     /// A measure that is neither good nor bad.
     var lilac: Color { color(0xC9CCD2, 0x505969) }
     var warm: Color { color(CardLook.caution, 0x974800) }
+    var critical: Color { color(CardLook.critical, 0xBE1E1E) }
+    var faint: Color { color(CardLook.faint, 0x5F6878) }
+    /// A line that only shows its shape.
+    var trace: Color { color(0x8F939B, 0x6B7484) }
     var onMint: Color { color(CardLook.onAccent, 0xFFFFFF) }
     var background: Color { color(CardLook.ground, 0xF8F9FC) }
-    func resource(_ key: String) -> Color {
-        switch key {
-        case "RAM": return lilac
-        case "Disk": return warm
-        case "GPU": return mint
-        default: return aqua
-        }
-    }
+    /// A battery follows the words that its card shows.
+    func charge(_ mood: BatteryMood) -> Color { mood == .calm ? mint : mood == .low ? warm : critical }
+    /// A part of the Mac that is nearly full is amber, everything else is neutral.
+    func load(_ share: Double?) -> Color { share.map(SensorCores.busy) == true ? warm : lilac }
 }
 
 enum SystemText {
@@ -56,10 +56,12 @@ enum SystemText {
         return f.number(count) + " B"
     }
     static func memory(_ reading: MeterReadings) -> String {
-        guard let used = reading.memoryUsed, let total = reading.memoryTotal, total > 0 else { return "—" }
-        let amount = one(Double(used) / 1_073_741_824)
-        let capacity = one(Double(total) / 1_073_741_824)
+        guard let (amount, capacity) = memoryParts(reading) else { return "—" }
         return orbitText("\(amount) / \(capacity) GiB kullanılıyor", "\(amount) of \(capacity) GiB used")
+    }
+    static func memoryParts(_ reading: MeterReadings) -> (used: String, total: String)? {
+        guard let used = reading.memoryUsed, let total = reading.memoryTotal, total > 0 else { return nil }
+        return (one(Double(used) / 1_073_741_824), one(Double(total) / 1_073_741_824))
     }
     static func stamp(_ date: Date) -> String {
         OrbitFormat.current.date(date, template: "d MMM") + " · " + OrbitFormat.current.time(date)
@@ -133,6 +135,8 @@ struct SystemBar: View {
     let color: Color
     var height: CGFloat = 7
     var instant = false
+    /// Where the arrival of the card stands. The bar grows from its left end.
+    var run = 1.0
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.cardIsLive) private var live
@@ -140,7 +144,8 @@ struct SystemBar: View {
     var body: some View {
         GeometryReader { size in
             if layered {
-                ReadingBars(shares: [value.flatMap { $0.isFinite ? $0 : nil }], colors: [color], plate: SystemPalette(scheme).plate, duration: 0.16)
+                ReadingBars(shares: [value.flatMap { $0.isFinite ? $0 : nil }], color: color, plate: SystemPalette(scheme).plate,
+                            grown: run > 0, duration: CardLook.Pace.change.rawValue)
             } else {
                 ZStack(alignment: .leading) {
                     Capsule().fill(SystemPalette(scheme).plate)
@@ -160,15 +165,30 @@ struct SystemDial: View {
     let value: Double?
     let color: Color
     var stroke: CGFloat = 4.5
+    /// Where the arrival of the card stands, and the place of this ring in its row.
+    var run = 1.0, index = 0, count = 1
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
+    private struct Arc: Shape {
+        var value: Double, run: Double
+        let index: Int, count: Int
+        var animatableData: AnimatablePair<Double, Double> {
+            get { .init(value, run) }
+            set { (value, run) = (newValue.first, newValue.second) }
+        }
+        func path(in rect: CGRect) -> Path {
+            let share = min(1, max(0, value)) * CardArrival.share(run, index, of: count)
+            guard share > 0 else { return Path() }
+            return Path { $0.addArc(center: .init(x: rect.midX, y: rect.midY), radius: min(rect.width, rect.height) / 2,
+                                    startAngle: .degrees(-90), endAngle: .degrees(360 * share - 90), clockwise: false) }
+        }
+    }
     var body: some View {
         ZStack {
             Circle().strokeBorder(SystemPalette(scheme).plate, lineWidth: stroke)
             if let value, value.isFinite {
-                Circle().inset(by: stroke / 2).trim(from: 0, to: min(1, max(0, value)))
-                    .stroke(color, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
+                Arc(value: value, run: run, index: index, count: count).stroke(color, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
+                    .padding(stroke / 2)
             }
         }
         .animation(reduced ? nil : .brief(0.18), value: value)
@@ -245,95 +265,5 @@ struct SystemPages: View {
                 }
             }
         }
-    }
-}
-
-struct SystemHistory: View {
-    let timeline: SensorTimeline
-    let key: String
-    let tint: Color
-    var scale = 1.0
-    var centered = false
-    @Environment(\.accessibilityReduceMotion) private var reduced
-
-    var body: some View {
-        let edge = timeline.edge(for: key)
-        SystemTrace(timeline: timeline, key: key, tint: tint, scale: scale, centered: centered,
-                    edge: edge, time: edge.now)
-            .animation(reduced || edge.previous == nil ? nil : .brief(0.18), value: edge.now)
-    }
-}
-
-private struct SystemTrace: View, Animatable {
-    private struct Sample {
-        let time: TimeInterval
-        let ratio: Double
-    }
-    private let runs: [[Sample]]?
-    private let window: TimeInterval
-    let tint: Color
-    let centered: Bool
-    let edge: ReadingEdge
-    var time: TimeInterval
-
-    init(timeline: SensorTimeline, key: String, tint: Color, scale: Double, centered: Bool,
-         edge: ReadingEdge, time: TimeInterval) {
-        window = timeline.window
-        self.tint = tint
-        self.centered = centered
-        self.edge = edge
-        self.time = time
-        // Resolve the sensor key and normalize once per observation. An absent
-        // key still draws the baseline, unlike an empty or invalid timeline.
-        guard !timeline.points.isEmpty, window > 0, scale > 0 else { runs = nil; return }
-        runs = timeline.runs(key).map { run in
-            run.compactMap { point in
-                guard let value = point.values[key] else { return nil }
-                return Sample(time: point.time, ratio: min(1, max(centered ? -1 : 0, value / scale)))
-            }
-        }
-    }
-
-    @Environment(\.colorScheme) private var scheme
-    var animatableData: Double {
-        get { time }
-        set { time = newValue }
-    }
-    var body: some View {
-        Canvas { ctx, size in
-            guard let runs else { return }
-            let now = edge.time(at: time)
-            let rect = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
-            let zero = centered ? rect.midY : rect.maxY
-            var baseline = Path()
-            baseline.move(to: .init(x: rect.minX, y: zero))
-            baseline.addLine(to: .init(x: rect.maxX, y: zero))
-            ctx.stroke(baseline, with: .color(SystemPalette(scheme).line), lineWidth: 1)
-            for run in runs {
-                var points = run.map { point in
-                    let x = rect.maxX - rect.width * max(0, now - point.time) / window
-                    return CGPoint(x: x, y: zero - rect.height * point.ratio / (centered ? 2 : 1))
-                }
-                if now < edge.now, run.last?.time == edge.now, points.count > 1 {
-                    let i = points.count - 1
-                    points[i].y = edge.reveal(points[i].y, from: points[i - 1].y, at: now)
-                }
-                guard let first = points.first, let end = points.last else { continue }
-                var path = Path()
-                path.move(to: first)
-                for point in points.dropFirst() { path.addLine(to: point) }
-                var fill = path
-                fill.addLine(to: .init(x: end.x, y: zero))
-                fill.addLine(to: .init(x: first.x, y: zero))
-                fill.closeSubpath()
-                ctx.fill(fill, with: .linearGradient(.init(colors: [tint.opacity(0.24), tint.opacity(0.01)]),
-                                                     startPoint: .zero, endPoint: .init(x: 0, y: rect.maxY)))
-                ctx.stroke(path, with: .color(tint), style: .init(lineWidth: 2.1, lineCap: .round, lineJoin: .round))
-                if end.x == rect.maxX || points.count == 1 {
-                    ctx.fill(Path(ellipseIn: .init(x: end.x - 2.7, y: end.y - 2.7, width: 5.4, height: 5.4)),
-                             with: .color(tint))
-                }
-            }
-        }.accessibilityHidden(true)
     }
 }

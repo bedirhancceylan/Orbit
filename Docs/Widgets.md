@@ -7,7 +7,7 @@
 | Yer | Görev |
 | --- | --- |
 | `Sources/Widgets/OrbitWidgets.swift` | Eklentinin girişi. Galerideki altı widget’ı tanımlar. |
-| `Sources/Desk/SystemWidgets/` | Eklenti ile Orbit’in ortak kaynağı. Özet dosyası, düğmelerin komutları ve çizimler. |
+| `Sources/Desk/SystemWidgets/` | Eklenti ile Orbit’in ortak kaynağı. Özet dosyası, düğmelerin komutları ve çizimler. `WidgetInk.swift`, `CardLook` değerlerinin kopyasını taşır, `SystemWidgetLookTests` ikisini karşılaştırır. |
 | `Sources/Desk/Desktop/WidgetBridge.swift`, `DesktopWidgets.swift` | Orbit tarafı. Özeti yazar, komutları dinler, tıklamayı karta götürür. |
 | `Scripts/widgets.sh` | Xcode projesi olmadan `Orbit.app/Contents/PlugIns/OrbitWidgets.appex` paketini derler ve imzalar. |
 | `.github/widgets/`, `orbit-widgets.yml` | Eklentiyi gerçek galeride deneyen otomatik deneme. |

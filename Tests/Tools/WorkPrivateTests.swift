@@ -14,6 +14,21 @@ final class WorkPrivateTests:XCTestCase {
         XCTAssertEqual(WorkSecret.lengths,8...32)
     }
 
+    /// A new password lands within 0.28 s, and every length fits in the line that the card has for it.
+    func testANewPasswordLandsFromTheFirstLetterToTheLast() {
+        for count in [8,20,32] {
+            XCTAssertLessThanOrEqual(CGFloat(count)*SecretRow.size(count)*0.62,280.001)
+            XCTAssertGreaterThan(SecretRow.size(count),14)
+            for run in stride(from:0.0,through:1,by:0.1) {
+                let shares=(0..<count).map {SecretRow.share(run,$0,of:count)}
+                XCTAssertEqual(shares,shares.sorted(by:>))
+            }
+            let landed=CardLook.Pace.arrive.rawValue/CardArrival.length+1e-9
+            XCTAssertEqual(SecretRow.share(landed,count-1,of:count),1,accuracy:1e-6)
+            XCTAssertEqual(SecretRow.share(0,0,of:count),0,accuracy:1e-9)
+        }
+    }
+
     @MainActor func testTheClipboardSaysWhetherItListens() {
         let saved=OrbitLanguage.snapshot
         defer {OrbitLanguage.snapshot=saved}

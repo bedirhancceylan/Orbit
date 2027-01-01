@@ -119,6 +119,7 @@ final class ToolOnline {
         return value.replace("Rüzgâr",Ui.t("Rüzgâr")).replace("km/sa",Ui.t("km/sa"));
     }
     static void build(Card c){
+        c.setBorder(BorderFactory.createEmptyBorder(14,18,14,18));
         JLabel title=text("",15,white),caption=text("",12,faint);
         JButton action=button("",()->{}),reload=button("Yenile",()->{});
         JPanel body=grid(1,1);
@@ -147,7 +148,6 @@ final class ToolOnline {
         c.top(c.preview?title:row(lead,weather?row(action,reload):action));c.add(body);c.foot(row(caption,weather?credit:stamp));
         class Fetch{
             ForecastStrip strip;
-            final java.util.List<JLabel> ratesShown=new java.util.ArrayList<>();
             void show(){
                 int point=strip==null?0:strip.selected();
                 body.removeAll();
@@ -184,22 +184,17 @@ final class ToolOnline {
                             now.add(text(degrees,size,white));
                             now.setPreferredSize(new Dimension(106,72));overview.add(now,BorderLayout.WEST);
                             strip=new ForecastStrip(c,hours);strip.select(point);overview.add(strip);body.add(overview);
-                        }else body.add(grid(1,2,center(number(c.get("temp","")),33,white),grid(2,1,text(humidity(c.get("humidity","")),13,blue),text(wind(c.get("wind","")),13,faint))));
-                    }else body.add(center("Tahmin için bir şehir seç",17,blue));
+                        }else body.add(grid(1,2,center(number(c.get("temp","")),33,white),grid(2,1,text(humidity(c.get("humidity","")),13,faint),text(wind(c.get("wind","")),13,faint))));
+                    }else body.add(center("Tahmin için bir şehir seç",17,white));
                 }else{
                     title.setText(Ui.t("1 EUR karşılığı"));action.setText(ready?Ui.t("Kurları yenile"):Ui.t("Kurları getir"));
+                    // The first fetch is what this card waits for. After that the button only repeats it.
+                    CardStyle.accent(action,ready?CardStyle.FIELD:CardStyle.MINT);caption.setForeground(CardLook.FAINT);
                     if(!ready){
-                        body.add(center("TRY  ·  USD  ·  GBP",18,blue));
+                        body.add(center("TRY  ·  USD  ·  GBP",15,faint));
                         body.revalidate();body.repaint();return;
                     }
-                    JPanel cols=grid(1,3);ratesShown.clear();
-                    for(String code:new String[]{"TRY","USD","GBP"}){
-                        String value=number(c.get(code,"—"));
-                        int size=22;while(size>12&&title.getFontMetrics(font(size)).stringWidth(value)>90)size--;
-                        var rate=result(value,size,white);rate.setHorizontalAlignment(SwingConstants.CENTER);
-                        ratesShown.add(rate);cols.add(grid(2,1,center(code,13,blue),rate));
-                    }
-                    body.add(cols);
+                    body.add(art((g,w,h)->rates(g,w,h,CardMotion.of(c).frame(true),code->number(c.get(code,"—")))));
                 }
                 body.revalidate();body.repaint();
             }
@@ -213,6 +208,7 @@ final class ToolOnline {
                         if(date.isEmpty())caption.setText(Ui.t("Yenilenemedi. Tekrar dene."));
                         else if(weather)caption.setText(Ui.t("Yenilenemedi · ")+(receipt.isEmpty()?date:receipt));
                         else caption.setText(Ui.t("Yenilenemedi · ")+rateDate(date));
+                        if(!weather)caption.setForeground(date.isEmpty()?CardLook.CRITICAL:CardLook.CAUTION);
                     });
             }
             void fetch(City city){
@@ -247,6 +243,11 @@ final class ToolOnline {
                 });
             }
         }
+        if(!weather){
+            c.setBorder(BorderFactory.createEmptyBorder(CardLook.INSET,CardLook.INSET,CardLook.INSET,CardLook.INSET));
+            title.setFont(CardLook.Role.LABEL.font);title.setForeground(CardLook.QUIET);stamp.setForeground(CardLook.FAINT);
+            c.speak(()->spokenRates(c));
+        }
         Fetch f=new Fetch();f.show();
         Ui.on(c,()->{
             f.show();
@@ -255,12 +256,7 @@ final class ToolOnline {
         action.addActionListener(e->{
             if(weather)f.search();
             else f.run(()->rates(read("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml")),data->{
-                var before=f.ratesShown.stream().map(JLabel::getText).toList();
                 saveRates(c,data,System.currentTimeMillis());f.show();
-                for(int i=0;i<f.ratesShown.size();i++){
-                    var rate=f.ratesShown.get(i);
-                    if(i>=before.size()||!Objects.equals(before.get(i),rate.getText()))ResultMotion.of(rate).start();
-                }
             });
         });
         place.addActionListener(e->f.search());
@@ -268,6 +264,34 @@ final class ToolOnline {
             try{f.fetch(new City(c.get("city",""),Double.parseDouble(c.get("lat","")),Double.parseDouble(c.get("lon",""))));}
             catch(IllegalArgumentException ex){f.search();}
         });
+    }
+
+    private static final String[] CODES={"TRY","USD","GBP"};
+    /** One rate leads as the number of the card. The two others stand beside it, from its upper edge down to its line. */
+    static void rates(Graphics2D g,int w,int h,CardMotion motion,java.util.function.UnaryOperator<String> rate){
+        var hero=CardLook.Role.HERO;var small=CardLook.Role.TITLE;var name=CardLook.Role.LABEL;
+        double base=Math.round(h/2.+hero.size*.35),wide=0,names=0;
+        for(int i=1;i<3;i++){
+            wide=Math.max(wide,RollingDigits.width(g,small.font,rate.apply(CODES[i])));names=Math.max(names,CardLook.width(g,name,CODES[i]));
+        }
+        double left=w-wide-12-names;String first=rate.apply(CODES[0]);
+        double whole=RollingDigits.width(g,hero.font,first)+3+CardStyle.font(Font.BOLD,17).getStringBounds(CODES[0],g.getFontRenderContext()).getWidth();
+        // A long number gets smaller together with its unit.
+        double fit=Math.min(1,(left-20)/whole);
+        var lead=(Graphics2D)g.create();lead.translate(0,base);lead.scale(fit,fit);motion.appear(lead,motion.arrive(0,3),0,-hero.size*.35);
+        motion.number(lead,CODES[0],hero,hero.color,first,CODES[0],0,0);lead.dispose();
+        for(int i=1;i<3;i++){
+            var row=(Graphics2D)g.create();double y=base-21*(2-i);motion.appear(row,motion.arrive(i,3),w,y-5);
+            CardLook.text(row,name,CODES[i],left,y);
+            String value=rate.apply(CODES[i]);motion.number(row,CODES[i],small,small.color,value,w-RollingDigits.width(row,small.font,value),y);row.dispose();
+        }
+    }
+    /** What the painted numbers say, for whoever cannot see them. */
+    private static String spokenRates(Card c){
+        if(c.get("date","").isEmpty())return Tools.name(c.kind);
+        var words=new StringJoiner(", ",Ui.t("1 EUR karşılığı")+" ","");
+        for(String code:CODES)words.add(number(c.get(code,"—"))+" "+code);
+        return words.toString();
     }
 
     /** Bounded decoder for the Open-Meteo response. No evaluation or reflection. */

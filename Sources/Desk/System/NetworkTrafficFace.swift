@@ -1,50 +1,63 @@
 import SwiftUI
 
 enum NetworkTrafficStyle {
-    case ink, compact
-    var size: CGSize {
-        switch self {
-        case .ink: return WidgetSize.wide.size
-        case .compact: return WidgetSize.wide.sheet
-        }
-    }
-    var inset: CGFloat { self == .ink ? 18 : 14 }
-    var graphHeight: CGFloat { self == .ink ? 66 : 52 }
+    /// The black card counts in bits. The one in bytes follows the material of the other cards.
+    case ink, bytes
 }
 
 struct NetworkColors {
     let light: Bool
-    var down: Color { InkColor.hex(light ? 0x006D72 : 0x65E7E1) }
-    var up: Color { InkColor.hex(light ? 0x6B42B9 : 0xC0A8FF) }
-    var text: Color { InkColor.hex(light ? 0x151920 : 0xF7F9FC) }
-    var secondary: Color { InkColor.hex(light ? 0x505969 : 0xBBC2CF) }
+    private var p: SystemPalette { .init(light ? .light : .dark) }
+    var down: Color { p.mint }
+    var up: Color { p.trace }
+    /// The value of now on the sent line.
+    var upMark: Color { p.lilac }
+    var text: Color { p.text }
+    var secondary: Color { p.sub }
     var background: Color { InkColor.hex(light ? 0xF5F6F8 : CardLook.ground) }
-    func trace(compact: Bool, apart: Bool) -> NetworkTraceLayers.Look {
-        .init(down: NSColor(down), up: NSColor(up), idle: NSColor(secondary).withAlphaComponent(0.7),
-              grid: NSColor(text).withAlphaComponent(0.14), core: NSColor(background),
-              ink: NSColor(text), compact: compact, apart: apart)
+    func trace(mirrored: Bool, apart: Bool) -> NetworkTraceLayers.Look {
+        .init(down: NSColor(down), up: NSColor(up), upMark: NSColor(upMark), idle: NSColor(secondary).withAlphaComponent(0.7),
+              core: NSColor(background), ink: NSColor(text), mirrored: mirrored, apart: apart)
     }
 }
 
-/// What tells the two ways apart besides their colours, on a grey screen and for people who
-/// see both hues alike. Received is a heavy line over a fill and ends in a disc, sent is a thin
-/// line without a fill and ends in a ring. Nothing repeats along a line, so nothing crawls
-/// or flickers while it moves.
+/// What tells the two ways apart besides their colours, on a grey screen and for people who see both hues alike.
+/// On a mirrored chart it is the side: received stands above the line of zero and sent hangs below it, on one scale.
+/// On the low chart of the tool both stand on the floor. There received is a heavy line over a fill and ends in a disc,
+/// sent is a thin line without a fill and ends in a ring. Nothing repeats along a line, so nothing crawls or flickers
+/// while it moves.
 enum NetworkForm {
-    static func width(incoming: Bool, idle: Bool, compact: Bool) -> CGFloat {
-        if idle { return compact ? 1.75 : 2 }
-        return incoming ? (compact ? 2.25 : 2.5) : (compact ? 1.4 : 1.5)
+    static func width(incoming: Bool, idle: Bool, mirrored: Bool) -> CGFloat {
+        if mirrored { return incoming && !idle ? 2 : 1.5 }
+        return idle ? 1.75 : incoming ? 2.25 : 1.4
     }
-    /// The plot keeps three points around it, so a mark never leaves the picture.
-    static let radius: CGFloat = 3, rim: CGFloat = 1.3
-    static let fill = 0.34
+    static let rim: CGFloat = 1.3
+    static func radius(mirrored: Bool) -> CGFloat { mirrored ? 4 : 3 }
+    /// The strength of the fill at the top of the plot and at its floor.
+    static func fill(mirrored: Bool) -> [Double] { mirrored ? [0.16, 0.16] : [0.34, 0.01] }
+    /// The plot keeps room for the marks, so none of them leaves the picture. A mirrored one begins at the edge of its card.
+    static func plot(_ size: CGSize, mirrored: Bool) -> CGRect {
+        mirrored ? CGRect(x: 0, y: 4, width: size.width - 4, height: size.height - 8) : CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
+    }
 
-    static func mark(_ context: GraphicsContext, at point: CGPoint, incoming: Bool, color: Color, core: Color) {
+    /// The line of zero.
+    static func floor(_ plot: CGRect, mirrored: Bool) -> CGFloat { mirrored ? plot.midY : plot.maxY }
+    static func level(_ fraction: Double, incoming: Bool, plot: CGRect, mirrored: Bool) -> CGFloat {
+        guard mirrored else { return plot.maxY - plot.height * fraction }
+        return plot.midY + (incoming ? -0.5 : 0.5) * plot.height * fraction
+    }
+    /// A mark so near to zero would hide the line. On the mirrored chart the one of received says where now is.
+    static func marked(_ y: CGFloat, incoming: Bool, plot: CGRect, mirrored: Bool) -> Bool {
+        mirrored && incoming || abs(floor(plot, mirrored: mirrored) - y) >= 3
+    }
+
+    static func mark(_ context: GraphicsContext, at point: CGPoint, incoming: Bool, color: Color, core: Color, mirrored: Bool) {
         func disc(_ radius: CGFloat) -> Path {
             Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: 2 * radius, height: 2 * radius))
         }
+        let radius = radius(mirrored: mirrored)
         context.fill(disc(radius), with: .color(color))
-        if !incoming { context.fill(disc(radius - rim), with: .color(core)) }
+        if !incoming, !mirrored { context.fill(disc(radius - rim), with: .color(core)) }
     }
 
     /// Peaks above the knee of the scale are compressed. A thin line at that height and the
@@ -61,6 +74,47 @@ enum NetworkForm {
         }
         return (line, cut)
     }
+
+    /// One line of the axis, in the colour of the text.
+    struct Rule {
+        let path: Path, opacity: Double
+        var width: CGFloat = 1, dash: [CGFloat] = [], round = false
+    }
+    /// Everything that stands still behind the trace.
+    static func axis(_ frame: NetworkTrafficFrame, plot: CGRect, mirrored: Bool) -> [Rule] {
+        var rules: [Rule] = []
+        if mirrored {
+            func level(_ y: CGFloat) -> Path {
+                let y = y.rounded(.down) + 0.5
+                return Path { $0.move(to: .init(x: plot.minX, y: y)); $0.addLine(to: .init(x: plot.maxX, y: y)) }
+            }
+            rules.append(.init(path: level(plot.midY), opacity: 0.1))
+            if let knee = frame.scale.knee {
+                // The same height on both sides. What goes beyond it is compressed.
+                for incoming in [true, false] {
+                    rules.append(.init(path: level(Self.level(frame.scale.fraction(knee), incoming: incoming, plot: plot, mirrored: true)), opacity: 0.16))
+                }
+            }
+            // The mark of now, the same as in every chart.
+            rules.append(.init(path: Path { $0.move(to: .init(x: plot.maxX, y: plot.minY - 4)); $0.addLine(to: .init(x: plot.maxX, y: plot.maxY + 4)) }, opacity: 0.35))
+            return rules
+        }
+        if frame.hasActivity {
+            let lines = Path { path in
+                for i in 1...3 {
+                    let x = plot.minX + plot.width * CGFloat(i) / 4
+                    path.move(to: .init(x: x, y: 0))
+                    path.addLine(to: .init(x: x, y: plot.maxY))
+                }
+            }
+            rules.append(.init(path: lines, opacity: 0.14, dash: [1, 4]))
+        }
+        if let knee = knee(frame.scale, plot: plot) {
+            rules.append(.init(path: knee.line, opacity: 0.3, dash: [3, 3]))
+            rules.append(.init(path: knee.cut, opacity: 0.75, width: rim, round: true))
+        }
+        return rules
+    }
 }
 
 extension NetworkTrafficFrame {
@@ -72,18 +126,18 @@ extension NetworkTrafficFrame {
 
 /// A short piece of one line with its end, next to its name.
 struct NetworkSample: View {
-    let incoming: Bool, compact: Bool, colors: NetworkColors
+    let incoming: Bool, colors: NetworkColors
     @Environment(\.accessibilityDifferentiateWithoutColor) private var apart
 
     var body: some View {
         Canvas { context, size in
-            let end = CGPoint(x: size.width - NetworkForm.radius, y: size.height / 2), color = incoming ? colors.down : colors.up
-            let width = NetworkForm.width(incoming: incoming, idle: false, compact: compact)
+            let end = CGPoint(x: size.width - NetworkForm.radius(mirrored: false), y: size.height / 2), color = incoming ? colors.down : colors.up
+            let width = NetworkForm.width(incoming: incoming, idle: false, mirrored: false)
             var line = Path()
             line.move(to: .init(x: width / 2, y: end.y))
             line.addLine(to: end)
             context.stroke(line, with: .color(color), style: .init(lineWidth: width, lineCap: .round, dash: incoming || !apart ? [] : [4, 3]))
-            NetworkForm.mark(context, at: end, incoming: incoming, color: color, core: colors.background)
+            NetworkForm.mark(context, at: end, incoming: incoming, color: color, core: colors.background, mirrored: false)
         }.frame(width: 22, height: 6)
     }
 }
@@ -97,127 +151,102 @@ struct NetworkTrafficFace: View {
     @Environment(\.accessibilityReduceTransparency) private var solid
     @State private var showing = false
     @AppStorage("Orbit.Network.Minute") private var minute = false
+    nonisolated static let graph: CGFloat = 68
 
     /// Examples always show the same thirty seconds.
     private var shown: NetworkTrafficFrame { interactive && minute ? frame.extended : frame }
+    private var bits: Bool { style == .ink }
     private var colors: NetworkColors { .init(light: style != .ink && scheme == .light) }
-    private var compact: Bool { style == .compact }
-    private var measuring: String { orbitText("Ölçülüyor…", "Measuring…") }
-    private var error: String {
-        frame.status == .disconnected ? orbitText("Etkin ağ yok", "No active network") :
-            orbitText("Ölçülemedi", "Reading unavailable")
+    /// Without a value of now the card says why.
+    private var state: String {
+        switch frame.status {
+        case .warming: orbitText("Ölçülüyor…", "Measuring…")
+        case .disconnected: orbitText("Etkin ağ yok", "No active network")
+        default: orbitText("Ölçülemedi", "Reading unavailable")
+        }
     }
     private func label(_ pair: NetworkRatePair) -> String {
-        guard frame.last != nil else { return frame.status == .warming ? measuring : error }
+        guard frame.last != nil else { return state }
         return orbitText("Alınan", "Received") + " \(pair.down.number) \(pair.down.unit), " +
             orbitText("Gönderilen", "Sent") + " \(pair.up.number) \(pair.up.unit)"
     }
 
     var body: some View {
-        let pair = NetworkRatePair(frame.last, bits: style == .ink)
-        if interactive && frame.hasHistory {
-            Button { showing.toggle() } label: { content(pair).contentShape(Rectangle()) }
-                .buttonStyle(.plain)
-                .help(shown.kneeNote ?? "")
-                .accessibilityLabel(label(pair))
-                .accessibilityHint(orbitText("Son 30 veya 60 saniyenin ayrıntılarını göster", "Show details for the last 30 or 60 seconds"))
-                .popover(isPresented: $showing) {
-                    NetworkTrafficDetail(frame: shown, bits: style == .ink, minute: $minute)
-                }
-                .onDisappear { showing = false }
-        } else {
-            content(pair).accessibilityElement(children: .ignore).accessibilityLabel(label(pair))
-        }
+        let pair = NetworkRatePair(frame.last, bits: bits)
+        Group {
+            if interactive && frame.hasHistory {
+                Button { showing.toggle() } label: { content(pair).contentShape(Rectangle()) }
+                    .buttonStyle(CardPress())
+                    .help(Self.hint(shown, bits: bits))
+                    .accessibilityLabel(label(pair))
+                    .accessibilityHint(orbitText("Son 30 veya 60 saniyenin ayrıntılarını göster", "Show details for the last 30 or 60 seconds"))
+                    .popover(isPresented: $showing) {
+                        NetworkTrafficDetail(frame: shown, bits: bits, minute: $minute)
+                    }
+                    .onDisappear { showing = false }
+            } else {
+                content(pair).accessibilityElement(children: .ignore).accessibilityLabel(label(pair))
+            }
+        }.frame(width: WidgetSize.width, height: WidgetSize.wide.height)
+            .background(style == .ink || solid ? colors.background : Color.clear)
     }
 
     private func content(_ pair: NetworkRatePair) -> some View {
-        VStack(spacing: style == .ink ? 3 : 8) {
-            Group {
-                if frame.status == .warming {
-                    Text(measuring).font(.system(size: compact ? 17 : 20, weight: .medium))
-                } else if frame.last == nil {
-                    VStack(spacing: 3) {
-                        HStack(spacing: compact ? 10 : 16) {
-                            missingColumn(incoming: true)
-                            missingColumn(incoming: false)
-                        }
-                        Text(error).font(.system(size: 13, weight: .medium)).foregroundStyle(colors.secondary)
+        Arriving(ready: frame.status != .warming) { run in
+            VStack(spacing: 0) {
+                if let last = frame.last {
+                    HStack(alignment: .top, spacing: 8) {
+                        column(pair, last.down, incoming: true, run)
+                        column(pair, last.up, incoming: false, run)
                     }
                 } else {
-                    HStack(spacing: compact ? 10 : 16) {
-                        column(pair.down, incoming: true)
-                        column(pair.up, incoming: false)
-                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(orbitText("Ağ", "Network")).cardText(.label, colors.secondary)
+                        Text(state).cardText(.title, colors.text).frame(height: 28)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
                 }
-            }.frame(height: frame.hasHistory ? (style == .ink ? 54 : 46) : nil)
-            if frame.hasHistory {
-                let shown = shown
-                NetworkTraceView(shown: shown, colors: colors, compact: compact, moving: interactive && !reduced)
-                    .frame(height: style.graphHeight)
-                    .accessibilityHidden(true)
-                if style == .ink {
-                    HStack {
-                        Text(orbitText("\(Int(shown.window)) sn önce", "\(Int(shown.window)) s ago"))
-                        Spacer(minLength: 6)
-                        if let note = Self.note(shown) {
-                            Text(note).foregroundStyle(colors.text.opacity(0.86)).monospacedDigit().minimumScaleFactor(0.8)
-                            Spacer(minLength: 6)
-                        }
-                        Text(orbitText("Şimdi", "Now"))
-                    }
-                    .padding(.horizontal, 3)
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(colors.secondary)
-                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
+                if frame.hasHistory {
+                    NetworkTraceView(shown: shown, colors: colors, mirrored: true, moving: interactive && !reduced, grown: run > 0)
+                        .frame(height: Self.graph).accessibilityHidden(true)
                 }
+            }.cardInset()
+        }
+    }
+
+    private func column(_ pair: NetworkRatePair, _ value: Double, incoming: Bool, _ run: Double) -> some View {
+        let rate = incoming ? pair.down : pair.up
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                // The arrow has the colour of its half.
+                Image(systemName: incoming ? "arrow.down" : "arrow.up").font(.system(size: 11, weight: .semibold)).foregroundStyle(incoming ? colors.down : colors.upMark)
+                Text(incoming ? orbitText("Alınan", "Received") : orbitText("Gönderilen", "Sent")).cardText(.label, colors.secondary)
             }
-        }
-        .foregroundStyle(colors.text)
-        .padding(.horizontal, style.inset)
-        .frame(width: style.size.width, height: style.size.height)
-        .background(style == .ink || solid ? colors.background : Color.clear)
-    }
-
-    /// The way out and the highest measured speed, between the two times.
-    static func note(_ frame: NetworkTrafficFrame) -> String? {
-        var parts: [String] = []
-        if frame.last != nil, let link = frame.link?.label { parts.append(link) }
-        if let peak = frame.summary?.peak, peak.peak > 0 {
-            let top = NetworkRatePair(.init(end: 0, span: 0, down: peak.peak, up: 0), bits: true).down
-            parts.append(orbitText("Tepe ", "Peak ") + top.number + " " + top.unit)
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    private func direction(_ incoming: Bool) -> some View {
-        let name = incoming ? orbitText("Alınan", "Received") : orbitText("Gönderilen", "Sent")
-        return HStack(spacing: 5) {
-            Image(systemName: incoming ? "arrow.down" : "arrow.up").fontWeight(.bold)
-            Text(name)
-            if frame.last != nil { NetworkSample(incoming: incoming, compact: compact, colors: colors).padding(.leading, 2) }
-        }.font(.system(size: compact ? 12 : 13, weight: .semibold))
-            .foregroundStyle(incoming ? colors.down : colors.up).lineLimit(1).minimumScaleFactor(0.85)
-    }
-
-    private func missingColumn(incoming: Bool) -> some View {
-        HStack(spacing: 5) {
-            direction(incoming)
-            Text("—").font(.system(size: 17, weight: .semibold)).fixedSize()
+            CardNumber(run: run, value: value, unit: rate.unit, role: .figure, color: colors.text, quiet: colors.secondary) { $0 == value ? rate.number : pair.number($0) }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func column(_ rate: MeterReadings.Rate, incoming: Bool) -> some View {
-        VStack(alignment: .leading, spacing: style == .ink ? 3 : 1) {
-            direction(incoming)
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(rate.number).font(.system(size: style == .ink ? 29 : 23, weight: .semibold, design: .rounded))
-                    .monospacedDigit().minimumScaleFactor(0.55)
-                if !rate.unit.isEmpty {
-                    Text(rate.unit).font(.system(size: compact ? 12 : 13, weight: .medium))
-                        .foregroundStyle(colors.secondary).layoutPriority(1)
-                }
-            }.lineLimit(1)
+    /// What the chart does not write on itself: its time, the way out, the highest speed and its scale.
+    static func hint(_ frame: NetworkTrafficFrame, bits: Bool) -> String {
+        let top = NetworkRatePair(.init(end: frame.now, span: 0, down: frame.ceiling, up: 0), bits: bits).down, seconds = Int(frame.window)
+        var lines = [[orbitText("Son \(seconds) sn", "Last \(seconds) s"), note(frame, bits: bits)].compactMap(\.self).joined(separator: " · ")]
+        if frame.hasActivity {
+            lines.append(orbitText("İki yön aynı ölçekte, en çok ", "Both ways on one scale, up to ") + top.number + " " + top.unit)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        if frame.scale.knee != nil {
+            lines.append(orbitText("Dış çizgilerin ötesindeki tepeler sıkıştırıldı", "Peaks beyond the outer lines are compressed"))
+        }
+        return lines.joined(separator: "\n")
+    }
+    /// The way out and the highest measured speed.
+    static func note(_ frame: NetworkTrafficFrame, bits: Bool = true) -> String? {
+        var parts: [String] = []
+        if frame.last != nil, let link = frame.link?.label { parts.append(link) }
+        if let peak = frame.summary?.peak, peak.peak > 0 {
+            let top = NetworkRatePair(.init(end: 0, span: 0, down: peak.peak, up: 0), bits: bits).down
+            parts.append(orbitText("Tepe ", "Peak ") + top.number + " " + top.unit)
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 
@@ -281,13 +310,13 @@ struct NetworkPlotMotion {
     init(_ frame: NetworkTrafficFrame) { vector = frame.now }
 
     func point(_ sample: NetworkTrafficFrame.Reading, incoming: Bool, frame: NetworkTrafficFrame,
-               cursor: ReadingEdge, plot: CGRect) -> CGPoint {
+               cursor: ReadingEdge, plot: CGRect, mirrored: Bool = false) -> CGPoint {
         let time = cursor.time(at: vector)
-        var point = frame.point(sample, incoming: incoming, edge: time, plot: plot)
+        var point = frame.point(sample, incoming: incoming, edge: time, plot: plot, mirrored: mirrored)
         guard time < frame.now, let prior = frame.samples.dropLast().last else { return point }
         let old = sample.end == frame.now ? prior : sample
         let fraction = frame.previousScale.fraction(incoming ? old.down : old.up)
-        point.y = cursor.reveal(point.y, from: plot.maxY - plot.height * fraction, at: time)
+        point.y = cursor.reveal(point.y, from: NetworkForm.level(fraction, incoming: incoming, plot: plot, mirrored: mirrored), at: time)
         return point
     }
 }
@@ -338,22 +367,20 @@ enum NetworkTrace {
 struct NetworkHistory: View, Animatable {
     let frame: NetworkTrafficFrame
     let colors: NetworkColors
-    let compact: Bool
+    let mirrored: Bool
     let cursor: ReadingEdge
-    private let active: Bool
     private let runs: [(points: [NetworkTrafficFrame.Reading], idle: Bool)]
     var motion: NetworkPlotMotion
     @Environment(\.accessibilityDifferentiateWithoutColor) private var apart
 
-    init(frame: NetworkTrafficFrame, colors: NetworkColors, compact: Bool,
+    init(frame: NetworkTrafficFrame, colors: NetworkColors, mirrored: Bool,
          cursor: ReadingEdge, motion: NetworkPlotMotion) {
         self.frame = frame
         self.colors = colors
-        self.compact = compact
+        self.mirrored = mirrored
         self.cursor = cursor
         self.motion = motion
         // Segments and their status belong to a reading, not the display clock.
-        active = frame.hasActivity
         runs = frame.runs.map { ($0, $0.allSatisfy { $0.peak == 0 }) }
     }
 
@@ -364,48 +391,38 @@ struct NetworkHistory: View, Animatable {
 
     var body: some View {
         Canvas { context, size in
-            let plot = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
-            if active {
-                for i in 1...3 {
-                    let x = plot.minX + plot.width * CGFloat(i) / 4
-                    var line = Path()
-                    line.move(to: .init(x: x, y: 0))
-                    line.addLine(to: .init(x: x, y: plot.maxY))
-                    context.stroke(line, with: .color(colors.text.opacity(0.14)),
-                                   style: .init(lineWidth: 1, dash: [1, 4]))
-                }
-            }
-            if let knee = NetworkForm.knee(frame.scale, plot: plot) {
-                context.stroke(knee.line, with: .color(colors.text.opacity(0.3)), style: .init(lineWidth: 1, dash: [3, 3]))
-                context.stroke(knee.cut, with: .color(colors.text.opacity(0.75)), style: .init(lineWidth: NetworkForm.rim, lineCap: .round))
+            let plot = NetworkForm.plot(size, mirrored: mirrored), floor = NetworkForm.floor(plot, mirrored: mirrored)
+            for rule in NetworkForm.axis(frame, plot: plot, mirrored: mirrored) {
+                context.stroke(rule.path, with: .color(colors.text.opacity(rule.opacity)),
+                               style: .init(lineWidth: rule.width, lineCap: rule.round ? .round : .butt, dash: rule.dash))
             }
             for (run, idle) in runs {
                 for incoming in [true, false] where incoming || !idle {
                     let points = run.map {
-                        motion.point($0, incoming: incoming, frame: frame, cursor: cursor, plot: plot)
+                        motion.point($0, incoming: incoming, frame: frame, cursor: cursor, plot: plot, mirrored: mirrored)
                     }
                     guard let first = points.first, let last = points.last else { continue }
                     let color = idle ? colors.secondary.opacity(0.7) : (incoming ? colors.down : colors.up)
-                    let width = NetworkForm.width(incoming: incoming, idle: idle, compact: compact)
+                    let width = NetworkForm.width(incoming: incoming, idle: idle, mirrored: mirrored)
                     if points.count == 1 {
                         let dot = CGRect(x: last.x - width / 2, y: last.y - width / 2, width: width, height: width)
                         context.fill(Path(ellipseIn: dot), with: .color(color))
                         continue
                     }
                     let path = NetworkTrace.path(points)
-                    if incoming, points.contains(where: { plot.maxY - $0.y > 1 }) {
+                    if incoming, points.contains(where: { floor - $0.y > 1 }) {
                         var fill = path
-                        fill.addLine(to: .init(x: last.x, y: plot.maxY))
-                        fill.addLine(to: .init(x: first.x, y: plot.maxY))
+                        fill.addLine(to: .init(x: last.x, y: floor))
+                        fill.addLine(to: .init(x: first.x, y: floor))
                         fill.closeSubpath()
-                        let fade = Gradient(colors: [color.opacity(NetworkForm.fill), color.opacity(0.01)])
+                        let fade = Gradient(colors: NetworkForm.fill(mirrored: mirrored).map { color.opacity($0) })
                         context.fill(fill, with: .linearGradient(fade, startPoint: .zero, endPoint: .init(x: 0, y: plot.maxY)))
                     }
                     context.stroke(path, with: .color(color),
                                    style: .init(lineWidth: width, lineCap: .round, lineJoin: .round,
-                                                dash: incoming || idle || !apart ? [] : [5, 4]))
-                    if plot.maxY - last.y >= 3 && run.last?.end == frame.now {
-                        NetworkForm.mark(context, at: last, incoming: incoming, color: color, core: colors.background)
+                                                dash: incoming || idle || !apart || mirrored ? [] : [5, 4]))
+                    if run.last?.end == frame.now, NetworkForm.marked(last.y, incoming: incoming, plot: plot, mirrored: mirrored) {
+                        NetworkForm.mark(context, at: last, incoming: incoming, color: mirrored && !incoming ? colors.upMark : color, core: colors.background, mirrored: mirrored)
                     }
                 }
             }
@@ -453,9 +470,9 @@ extension NetworkTrafficFrame {
         return segments
     }
 
-    func point(_ sample: Reading, incoming: Bool, edge: TimeInterval, plot: CGRect) -> CGPoint {
+    func point(_ sample: Reading, incoming: Bool, edge: TimeInterval, plot: CGRect, mirrored: Bool = false) -> CGPoint {
         let age = min(window, max(0, edge - sample.end))
-        let height = plot.height * scale.fraction(incoming ? sample.down : sample.up)
-        return .init(x: plot.maxX - plot.width * age / window, y: plot.maxY - height)
+        return .init(x: plot.maxX - plot.width * age / window,
+                     y: NetworkForm.level(scale.fraction(incoming ? sample.down : sample.up), incoming: incoming, plot: plot, mirrored: mirrored))
     }
 }

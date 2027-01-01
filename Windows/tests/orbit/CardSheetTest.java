@@ -374,12 +374,13 @@ public final class CardSheetTest {
             check(still.says(all(still.surface,CardSheet.class).get(0)).equals(Ui.t("Tur süreleri")),"the page keeps its name");TimeCards.dispose(still.view);
         }
         Ui.activate(Ui.Mode.TR);
-        // No time is cut or runs into the title. Every time of one length begins and ends at the same place.
+        // No time is cut or runs into the title. Every time ends at the same place. All end with a 0, because another
+        // digit has another shape in the same room.
         int right=-1;
-        for(String time:List.of("0","71110","3599990","45296780","366000990","3599999990")){
+        for(String time:List.of("0","71100","3599900","45296700","366000900","3599999900")){
             var face=Face.of(time,"");face.open();var total=face.total();int[] ends=ends(total);
             check(ends[0]>0&&ends[1]<total.getWidth()&&total.getHeight()<=30,"all of "+face.says(total)+" from "+ends[0]+" to "+ends[1]+" of "+total.getWidth());
-            if(right<0)right=ends[1];check(Math.abs(ends[1]-right)<=3,"one edge, "+ends[1]+" and "+right);TimeCards.dispose(face.view);
+            if(right<0)right=ends[1];check(Math.abs(ends[1]-right)<=1,"one edge, "+ends[1]+" and "+right);TimeCards.dispose(face.view);
         }
         var narrow=Face.of("671110","");var broad=Face.of("608080","");narrow.open();broad.open();
         check(Math.abs(ends(narrow.total())[0]-ends(broad.total())[0])<=3,"narrow digits move the time "+ends(narrow.total())[0]+" "+ends(broad.total())[0]);

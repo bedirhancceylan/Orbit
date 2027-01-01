@@ -99,11 +99,11 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
         var hour=values.get(chosen);
         g.setFont(Tools.font(Ui.amPm()?11:12));g.setColor(Tools.white);
         g.drawString(hour.label()+"   "+Math.round(hour.temperature)+"°",3,13);
-        g.setColor(Tools.blue);String chance=Ui.t("Yağış")+" "+Ui.percent(hour.probability);
+        g.setColor(Tools.faint);String chance=Ui.t("Yağış")+" "+Ui.percent(hour.probability);
         g.drawString(chance,w-g.getFontMetrics().stringWidth(chance)-2,13);
         for(int i=0;i<n;i++){
             double bar=2+14*values.get(i).probability/100.;
-            g.setColor(i==chosen?Tools.blue:new Color(81,179,255,92));
+            g.setColor(i==chosen?CardLook.DATA:CardLook.ACTIVE);
             double width=i==chosen?6+3*accent:5;
             g.fill(new RoundRectangle2D.Double(x(i)-width/2,h-1-bar,width,bar,5,5));
         }
@@ -122,7 +122,7 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
             g.setStroke(new BasicStroke(1.8f));double radius=7+4*accent;g.draw(new Ellipse2D.Double(x-radius,y-radius,radius*2,radius*2));
         }
         g.setColor(Tools.white);g.fill(new Ellipse2D.Double(x-3,y-3,6,6));
-        if(isFocusOwner()){g.setColor(Tools.blue);g.drawRoundRect(1,1,w-3,h-3,12,12);}
+        if(isFocusOwner()){g.setColor(Tools.green);g.drawRoundRect(1,1,w-3,h-3,12,12);}
         g.dispose();
     }
 }

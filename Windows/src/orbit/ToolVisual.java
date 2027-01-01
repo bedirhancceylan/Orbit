@@ -11,20 +11,15 @@ import javax.swing.*;
 import static orbit.Tools.*;
 
 final class ToolVisual {
+    /** Two stars of the sky and the far edge of the cube. These pictures keep their own colors. */
+    private static final Color STAR=new Color(0x87b9ff),VIOLET=new Color(0xc0a8ff);
     static void build(Card c){
         switch(c.kind){
-            case "system","ram","cpu","disks" -> monitor(c);
+            case "system","ram","cpu","disks" -> MeterCard.build(c,c.preview?"Disk C:":c.kind.equals("system")||c.kind.equals("disks")?Drive.label():"Disk");
             case "water" -> water(c);
             case "moon" -> moon(c);
             default -> animate(c);
         }
-    }
-    private static void bar(Graphics2D g,int y,int w,double pct,Color tint){
-        g.setColor(new Color(255,255,255,33));g.fillRoundRect(0,y,w,9,9,9);
-        if(!(pct>0&&pct<=1))return;
-        double width=pct*w;
-        g.setPaint(new GradientPaint(0,y,tint.darker(),(float)width,y,tint));
-        g.fill(new RoundRectangle2D.Double(0,y,width,9,9,9));
     }
     // One unavailable counter must not blank the other two. A negative value is unknown, zero is a valid sample.
     record Capacity(long total,long free){
@@ -56,10 +51,6 @@ final class ToolVisual {
         if(overview)return Ui.t("Disk kullanımı")+(drive.equals("Disk")?"":" · "+drive.substring(5));
         if(Ui.en())drive=drive.replaceFirst("^Disk","Drive");
         return Ui.t("Boş alan · ")+drive;
-    }
-    static String driveStatus(double ratio,double free,boolean attempted){
-        if(ratio<0)return attempted?Ui.t("Disk okunamadı"):Ui.t("Ölçüm bekleniyor");
-        return String.format(Ui.format(),Ui.t("%.1f GiB boş"),free);
     }
     /** The counter of the system tells the load since it was asked before. The first answer
      * covers no time and says 0 %, one after a long pause covers the whole pause. */
@@ -125,8 +116,6 @@ final class ToolVisual {
         System.arraycopy(history,1,history,0,history.length-1);
         history[history.length-1]=next;
     }
-    static String capacityText(double used,double total){return String.format(Ui.format(),"%.1f / %.1f GiB",used,total);}
-    private static String percent(double ratio){return ratio>=0?Ui.percent(Math.round(ratio*100)):"—";}
     static double[] history(boolean preview,double newest){
         double[] samples=new double[40];Arrays.fill(samples,-1);
         if(preview){
@@ -142,81 +131,6 @@ final class ToolVisual {
         if(!attempted)return Ui.t("Ölçüm bekleniyor");
         if(denied(data,index))return Ui.t("Erişim izni yok");
         return Ui.t(index==2?"Disk okunamadı":"Ölçüm alınamadı");
-    }
-    private static void monitor(Card c){
-        monitor(c,c.preview?"Disk C:":c.kind.equals("system")||c.kind.equals("disks")?Drive.label():"Disk");
-    }
-    static void monitor(Card c,String drive){
-        boolean all=c.kind.equals("system");
-        int index=switch(c.kind){case "ram"->1;case "disks"->2;default->0;};
-        Color[] tones={blue,violet,green};
-        boolean[] measured={c.preview};
-        double[][] state={c.preview?new double[]{0.38,9.8/16,0.75,9.8,16,128,512}:new double[]{-1,-1,-1,-1,-1,-1,-1}};
-        double[] samples=history(c.preview,state[0][0]);
-        double[][] previous={state[0]};
-        var change=ResultMotion.of(c);
-        var chart=art((g,w,h)->{
-            double step=change.fraction();
-            double[] data=state[0];g.setFont(font(14).deriveFont(Font.BOLD));
-            if(Ink.active(c)&&c.kind.equals("cpu")){
-                Ink.monitor(g,w,h,data,samples,step,previous[0][1],measured[0]);
-                if(data[0]<0)label(g,unavailable(data,0,measured[0]),w-88,30,13,faint);
-                return;
-            }
-            String[] names={all?Ui.t("İşlemci"):Ui.t("İşlemci yükü"),Ui.t("Bellek"),diskHeading(drive,all)};
-            if(all){
-                for(int i=0;i<3;i++){
-                    int y=i*(h/3);g.setColor(white);
-                    double share=i==2?diskShare(data[5],data[6],true):data[i];
-                    g.drawString(names[i],0,y+18);
-                    g.setColor(tones[i]);String value=share<0&&(measured[0]||i==0)?unavailable(data,i,measured[0]):percent(share);
-                    g.setFont(font(14).deriveFont(Font.BOLD));
-                    g.drawString(value,w-g.getFontMetrics().stringWidth(value),y+18);bar(g,y+29,w,ResultMotion.between(previous[0][i],share,step),tones[i]);
-                }
-            }else{
-                g.setColor(white);g.setFont(font(16));g.drawString(names[index],0,21);g.setColor(tones[index]);g.setFont(font(27));
-                double share=index==2?diskShare(data[5],data[6],false):data[index];
-                String current=percent(share);
-                g.drawString(current,w-g.getFontMetrics().stringWidth(current),25);
-                if(index==0){
-                    if(data[0]<0)label(g,unavailable(data,0,measured[0]),w/2,45,14,faint);
-                    for(int i=0;i<samples.length;i++){
-                        if(samples[i]<0)continue;
-                        double bh=Math.max(2,samples[i]*(h-45));
-                        Color tone=i==samples.length-1?green:samples[i]>.85?coral:blue;
-                        g.setPaint(new GradientPaint(0,h-4,tone.darker(),0,(float)(h-bh-4),tone));
-                        g.fill(new RoundRectangle2D.Double((i+1-step)*(w/40.),h-bh-4,5.5,bh,5,5));
-                    }
-                }else{
-                    String value=share<0?unavailable(data,index,measured[0]):index==2?
-                        driveStatus(share,data[5],true):capacityText(data[3],data[4]);
-                    int size=28;
-                    while(size>14&&g.getFontMetrics(font(size)).stringWidth(value)>w-4)size--;
-                    label(g,value,w/2,64,size,white);
-                    if(share>=0)label(g,index==2?String.format(Ui.format(),Ui.t("Toplam %.1f GiB"),data[6]):Ui.t("Kullanılan / Toplam"),w/2,97,13,faint);
-                    double before=index==2?diskShare(previous[0][5],previous[0][6],false):previous[0][1];
-                    bar(g,h-21,w,ResultMotion.between(before,share,step),tones[index]);
-                }
-            }
-        });
-        c.add(chart);
-        MetricHub.shared.watch(c,new MetricHub.Target(){
-            public void measured(double[] data){
-                previous[0]=state[0];state[0]=data;
-                if(denied(data,0))Arrays.fill(samples,-1);else append(samples,data[0]);
-                boolean adjacent=measured[0]&&(index==0&&data[0]>=0&&previous[0][0]>=0);
-                boolean modified=false;
-                for(int i=0;i<3;i++)if((i==index||all)&&previous[0][i]>=0&&data[i]>=0&&data[i]!=previous[0][i])modified=true;
-                if(adjacent||modified)change.start();else change.stop();
-                measured[0]=true;
-                if(all||index==2)chart.setToolTipText(data[2]>=0&&drive.equals("Disk")?Ui.t("Tek sürücü ölçüldü"):null);
-                c.repaint();
-            }
-            public void reset(){
-                change.stop();measured[0]=false;chart.setToolTipText(null);
-                state[0]=new double[]{-1,-1,-1,-1,-1,-1,-1};Arrays.fill(samples,-1);c.repaint();
-            }
-        });
     }
     private static void water(Card c){
         JLabel title=text("",16,white);int[] n={0},target={0};
@@ -270,7 +184,7 @@ final class ToolVisual {
                 prior[0]=ResultMotion.between(prior[0],previous,pour.fraction());pour.start();
             }
         }));
-        CardStyle.accent((JButton)actions.getComponent(1),blue);
+        CardStyle.accent((JButton)actions.getComponent(1),green);
         if(!c.preview)c.foot(actions);update.run();c.tick(30000,update);
     }
     static double moonPhase(Instant instant){
@@ -328,7 +242,7 @@ final class ToolVisual {
             }
             texture.dispose();
             label(g,lit(target),MOON,37,22,white);label(g,stage(target),MOON,63,13,faint);
-            label(g,Ui.shortDate(today.plusDays(offset)),MOON,91,14,blue);
+            label(g,Ui.shortDate(today.plusDays(offset)),MOON,91,14,faint);
         });
         // The arrows stand on both sides of the date that they change. The way back is only there on another day.
         var arrows=new JButton[2];
@@ -459,7 +373,7 @@ final class ToolVisual {
         var edge=new Line2D.Double();
         for(int pass=0;pass<2;pass++){
             g.setStroke(new BasicStroke(pass==0?1.3f:2.8f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-            g.setPaint(pass==0?new Color(127,158,208,133):new GradientPaint(w/2-55,14,green,w/2+55,h-14,violet));
+            g.setPaint(pass==0?new Color(127,158,208,133):new GradientPaint(w/2-55,14,green,w/2+55,h-14,VIOLET));
             for(int vertex=0;vertex<8;vertex++)for(int axis=0;axis<3;axis++){
                 int bit=1<<axis;if((vertex&bit)!=0)continue;
                 boolean front=false;
@@ -481,7 +395,7 @@ final class ToolVisual {
             double x=w*.5+w*.52*Math.sin(i*4.46+layer*1.32)/(z*2.46);
             double y=h*.5+h*.52*Math.cos(i*8.91+layer*2.73)/(z*2.46);
             if(x<0||x>w||y<0||y>h)continue;
-            Color hue=i%3==0?blue:i%5==0?violet:white;
+            Color hue=i%3==0?STAR:i%5==0?VIOLET:white;
             double fade=Math.min(1,(1-z)*7)*Math.min(1,z*20);
             int alpha=(int)((layer==0?103+115*highlight:232)*fade);
             g.setColor(new Color(hue.getRed(),hue.getGreen(),hue.getBlue(),alpha));

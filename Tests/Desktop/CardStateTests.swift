@@ -109,7 +109,11 @@ final class CardStateTests: XCTestCase {
                 ("60 s with the spike", frame(spike).extended), ("Gigabit", frame(gigabit))
             ]
             try export("network-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168),
-                       faces.map { ($0.0, AnyView(NetworkTrafficFace(frame: $0.1, style: .ink))) })
+                       faces.map { ($0.0, AnyView(NetworkTrafficFace(frame: $0.1, style: .ink))) } + [
+                        ("First reading", AnyView(NetworkTrafficFace(frame: .warming, style: .ink))),
+                        ("Bytes, dark", AnyView(NetworkTrafficFace(frame: frame(page), style: .bytes).background(InkColor.hex(CardLook.ground)).environment(\.colorScheme, .dark))),
+                        ("Bytes, light", AnyView(NetworkTrafficFace(frame: frame(page), style: .bytes).background(.white).environment(\.colorScheme, .light)))
+                       ])
         }
     }
 
@@ -125,8 +129,8 @@ final class CardStateTests: XCTestCase {
             let counter = try XCTUnwrap(GapConflict(tile, at: now))
             return AnyView(ZStack(alignment: .topLeading) {
                 colors.card
-                GapCounterStrip(counter: counter, now: now, colors: colors, visible: false, reduced: true).position(x: 160, y: 46)
-                GapHourRow(origin: CounterTimeline(counter, now: now).origin, colors: colors, twelveHour: nil).position(x: 160, y: 96)
+                GapCounterStrip(counter: counter, now: now, colors: colors, visible: false, reduced: true).position(x: 160, y: GapCounterStrip.middle)
+                GapHourRow(origin: CounterTimeline(counter, now: now).origin, colors: colors, twelveHour: nil, chosen: now).position(x: 160, y: GapCounterStrip.hours)
             }.frame(width: 320, height: 168).foregroundStyle(colors.text))
         }
         let plan = ["focus": "48", "rest": "5", "long": "15", "rounds": "4"]
@@ -404,7 +408,7 @@ final class CardStateTests: XCTestCase {
                 ] as [(String, String, String, CGImage?, PersonalMusicIssue?)] {
                     let tile = Tile(record)
                     try await session(tile, title, artist, cover: image, then: issue)
-                    cells.append((name + ", " + state, AnyView(PersonalPlayer(tile: tile).scaleEffect(record.kind == .music ? 0.94 : WidgetSize.sheetZoom)
+                    cells.append((name + ", " + state, AnyView(PersonalPlayer(tile: tile).scaleEffect(record.kind == .music ? 1 : WidgetSize.sheetZoom)
                         .frame(width: 320, height: 168).background(Color.rgb(0x1a1013)))))
                 }
             }
@@ -424,7 +428,7 @@ final class CardStateTests: XCTestCase {
                 paint(context)
                 let tile = Tile(Record(kind: .music))
                 try await session(tile, "Sunlit", "Mira West", cover: context.makeImage())
-                cells.append(("Cover, " + name, AnyView(PersonalPlayer(tile: tile).scaleEffect(0.94).frame(width: 320, height: 168).background(Color.rgb(0x1a1013)))))
+                cells.append(("Cover, " + name, AnyView(PersonalPlayer(tile: tile).frame(width: 320, height: 168).background(Color.rgb(0x1a1013)))))
             }
             try export("music-" + (english ? "en" : "tr"), columns: 4, cell: WidgetSize.wide.size, cells)
         }
@@ -468,8 +472,28 @@ final class CardStateTests: XCTestCase {
                 ("Half", ink(power(0.5, minutes: 260))), ("35%", ink(power(0.35, minutes: 170))), ("28%", ink(power(0.28, minutes: 130))), ("20%", ink(power(0.2, minutes: 95))),
                 ("16%", ink(power(0.16, minutes: 74))), ("11%", ink(power(0.11, minutes: 48))), ("10%", ink(power(0.1, minutes: 41))), ("7%, no estimate", ink(power(0.07))),
                 ("4%", ink(power(0.04, minutes: 9))), ("1%, no estimate", ink(power(0.01))), ("4%, charging", ink(power(0.04, charging: true, minutes: 96))), ("Full", ink(power(1, plugged: true))),
+                ("74%, charging", ink(power(0.74, charging: true, minutes: 48))), ("No battery", ink({ var none = SystemReadings.Power(); none.hasBattery = false; return none }())), ("Not available", ink(.init())),
                 ("Details 16%", details(power(0.16, minutes: 74), .dark)), ("Details 9%", details(power(0.09, minutes: 31), .dark)),
                 ("Details 3%, light", details(power(0.03, minutes: 7), .light)), ("Details 25%, light", details(power(0.25, minutes: 110), .light))
+            ])
+        }
+    }
+
+    @MainActor func testProcessorCardStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        func face(held: Bool = false, _ change: (inout MeterReadings) -> Void = { _ in }) -> AnyView {
+            var data = SystemPreview.sample
+            change(&data)
+            return AnyView(ProcessorCard(data: data, held: held ? data : nil).environment(\.colorScheme, .dark))
+        }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            try export("processor-card-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
+                ("Usual", face()), ("Held, with its time", face(held: true)),
+                ("Two busy cores", face { $0.cpu = 0.56; $0.cores = [0.97, 0.94, 0.9, 0.62, 0.41, 0.22, 0.08, 0] }),
+                ("All busy, 24 cores", face { $0.cpu = 1; $0.cores = .init(repeating: 1, count: 24); $0.memoryUsed = 137_438_953_472; $0.memoryTotal = 137_438_953_472 }),
+                ("No first load yet", face { $0.cpu = nil; $0.cores = [] }), ("Not available", face { $0 = .init(); $0.unavailable = true })
             ])
         }
     }
@@ -481,7 +505,7 @@ final class CardStateTests: XCTestCase {
             var data = SystemPreview.sample
             change(&data)
             return AnyView(SensorTool(kind: .temperature, data: data, heat: .constant(choice), refresh: {})
-                .frame(width: 320, height: 168).background(light ? Color.white : Color(red: 0.035, green: 0.043, blue: 0.063))
+                .padding(WidgetSize.inset).frame(width: 320, height: 168).background(light ? Color.white : Color(red: 0.035, green: 0.043, blue: 0.063))
                 .environment(\.colorScheme, light ? .light : .dark))
         }
         for english in [false, true] {
@@ -489,6 +513,7 @@ final class CardStateTests: XCTestCase {
             try export("temperature-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
                 ("Battery", face()), ("CPU", face("cpu")), ("GPU", face("gpu")),
                 ("Battery, light", face(light: true)), ("CPU, light", face("cpu", light: true)),
+                ("Hot", face("cpu") { $0.powerSource?.thermal = .serious; $0.heat?.cpu = .init(value: 98.7, warmest: 104, count: 12) }),
                 ("Critical", face("cpu") { $0.powerSource?.thermal = .critical; $0.heat?.cpu = .init(value: 103.4, warmest: 108, count: 12) }),
                 ("GPU asleep", face("gpu") { $0.heat?.gpu = nil }),
                 ("Battery only", face { $0.heat = nil }),

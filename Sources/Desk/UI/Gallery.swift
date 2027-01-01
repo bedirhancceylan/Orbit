@@ -19,7 +19,10 @@ struct Library:View {
     @State private var conductor=CatalogConductor()
     @State private var exposed=false
     @State private var appVisible=true
+    /// False for the moment in which a page comes, and the side from which it comes.
     @State private var settled=true
+    @State private var origin=CGSize.zero
+    @Namespace private var plates
     private var motionAllowed:Bool {
         exposed && appVisible && !reduce && !desk.isDesktopIdle && desk.opening==nil &&
         desk.editing==nil && desk.placement==nil && desk.catalogPlan==nil &&
@@ -50,9 +53,22 @@ struct Library:View {
         guard !directory && group != .desktop else{return []}
         return desk.displayedCatalog(query,group:group)
     }
-    private func select(_ tab:OrbitTab,collection:Bool=false){
+    private func select(_ tab:OrbitTab,collection:Bool=false,opens:Bool=false){
+        let page=pageKey,from=CatalogPage.place(desk.tab,collection:ink)
         desk.query="";desk.tab=tab;desk.inkCollection=collection
         index = -1;searching=false
+        if pageKey != page {arrive(CatalogPage.side(from:from,to:CatalogPage.place(tab,collection:collection),opens:opens))}
+    }
+    private func select(_ item:CollectionSection) {
+        guard item != section else{return}
+        arrive(CatalogPage.row(from:section.rawValue,to:item.rawValue))
+        section=item
+    }
+    /// The next page starts a little to the side of its button. What a key opens is there at once.
+    private func arrive(_ from:CGSize) {
+        guard !CatalogPage.keyed else{return}
+        origin=from
+        settled=false
     }
     var body:some View {
         GeometryReader{proxy in
@@ -63,9 +79,10 @@ struct Library:View {
                 VStack(spacing:0){
                     toolbar(mini, width:width, offer:desk.catalogOffer)
                     if desk.failure != nil {LayoutNotice(desk:desk).padding(.horizontal,16)}
-                    else if let note=desk.message {banner(note)}
+                    else if let note=desk.message {banner(note).transition(AnyTransition.offset(y:-8).combined(with:.opacity))}
                     browser(width:min(width-44,664))
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
+                    .animation(CardLook.motion(.arrive,reduced:reduce),value:desk.message==nil)
             }
             .background(MeterVisibility(visible:$exposed))
             .environment(\.catalogConductor,conductor)
@@ -90,7 +107,7 @@ struct Library:View {
                         .accessibilityAddTraits(.isModal)
                 }
             }
-            .animation(reduce ? nil:.easeOut(duration:0.19),value:desk.editing?.id)
+            .animation(CatalogPage.keyed ? nil:CardLook.motion(.change,reduced:reduce),value:desk.editing?.id)
             .sheet(item:$desk.catalogPlan) {plan in CatalogConfirmation(desk:desk,plan:plan)}
             .alert(orbitText("Kart bu profilde görünmüyor","Card is hidden in this profile"),
                    isPresented:Binding(get:{desk.hiddenCardID != nil},set:{if !$0 {desk.hiddenCardID=nil}}),
@@ -125,43 +142,33 @@ struct Library:View {
         }
     }
     private var side:some View {
-        VStack(alignment:.leading,spacing:9) {
-            HStack(spacing:6){
-                OrbitSymbol().frame(width:38,height:38).accessibilityHidden(true)
-                Text("Orbit").font(.system(size:23,weight:.bold,design:.rounded))
-            }.padding(.leading,5).padding(.top,29).padding(.bottom,9)
+        VStack(alignment:.leading,spacing:8) {
+            HStack(spacing:8){
+                OrbitSymbol().frame(width:28,height:28).accessibilityHidden(true)
+                Text("Orbit").font(ShellStyle.section)
+            }.padding(.leading,4).padding(.top,28).padding(.bottom,8)
             ScrollView(showsIndicators:false) {
                 VStack(alignment:.leading,spacing:2) {
                     tabButton(.all,collection:true)
                     tabButton(.favorites)
                     tabButton(.desktop)
-                    Divider().padding(.vertical,10).padding(.horizontal,8)
+                    Divider().padding(.vertical,8).padding(.horizontal,8)
                     tabButton(.all)
                     ForEach(categories){t in tabButton(t)}
                 }
+                // The plate of the open page travels to the next one. A key needs no way.
+                .animation(CatalogPage.keyed ? nil:CardLook.travel(reduced:reduce),value:pageKey)
             }
             Divider()
-            Button {desk.settingsVisible=true} label:{
-                Label(orbitText("Ayarlar","Settings"),systemImage:"gearshape")
-                    .frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
-            }.buttonStyle(.plain).padding(.leading,10).padding(.vertical,6)
+            CatalogTabButton(name:orbitText("Ayarlar","Settings"),icon:"gearshape",selected:false,plates:plates) {desk.settingsVisible=true}
         }.padding(12).frame(width:200).background(style.sidebar)
     }
     private func tabButton(_ tab:OrbitTab,collection:Bool=false)->some View {
         let selected=collection ? ink:(!ink && desk.tab==tab && (query.isEmpty || tab == .desktop))
         let name=collection ? orbitText("Seçki","Collection"):tab.info.0
-        return Button {select(tab,collection:collection)} label:{
-            HStack(spacing:9){
-                Image(systemName:collection ? "square.grid.2x2.fill":tab.info.1)
-                    .font(.system(size:14,weight:selected ? .bold:.medium)).frame(width:19)
-                    .foregroundStyle(selected ? style.accent:style.muted)
-                Text(name).font(.system(size:13,weight:selected || tab == .all ? .semibold:.regular))
-                    .lineLimit(2).minimumScaleFactor(0.9)
-                Spacer(minLength:0)
-            }.padding(.horizontal,10).padding(.vertical,4).frame(minHeight:31).contentShape(Rectangle())
-            .background(selected ? style.accent.opacity(0.14):Color.clear,in:RoundedRectangle(cornerRadius:9))
-            .animation(reduce ? nil:.easeOut(duration:0.16),value:selected)
-        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected:[])
+        return CatalogTabButton(name:name,icon:collection ? "square.grid.2x2.fill":tab.info.1,selected:selected,plates:plates) {
+            select(tab,collection:collection)
+        }
     }
     func toolbar(_ mini:Bool, width:CGFloat, offer:ReleaseOffer?)->some View {
         let activity = desk.releaseActivity
@@ -208,7 +215,7 @@ struct Library:View {
                 ZStack(alignment:.leading) {
                     style.accent.opacity(0.10)
                     style.accent.opacity(0.22).frame(width:area.size.width*(desk.releaseProgress ?? 0))
-                        .animation(.easeOut(duration:0.25),value:desk.releaseProgress)
+                        .animation(CardLook.travel(reduced:reduce),value:desk.releaseProgress)
                 }
             }.clipShape(RoundedRectangle(cornerRadius:10,style:.continuous))
         }
@@ -236,7 +243,7 @@ struct Library:View {
                     .onKeyPress(keys:[.downArrow,.upArrow]){key in
                         adjust(key.key == .upArrow ? -1:1);return .handled
                     }
-                if desk.query.isEmpty {Text("⌘F").font(.callout).foregroundStyle(.secondary)}
+                if desk.query.isEmpty {Text("⌘F").font(ShellStyle.note).foregroundStyle(style.muted)}
                 else {Button{desk.query=""}label:{Image(systemName:"xmark.circle.fill")}.buttonStyle(.plain).accessibilityLabel(orbitText("Temizle","Clear"))}
             }.padding(.horizontal,12).frame(height:34).frame(minWidth:115,maxWidth:320)
              .background(style.input,in:RoundedRectangle(cornerRadius:11))
@@ -269,11 +276,12 @@ struct Library:View {
         let color=desk.noticeSucceeded ? style.accent:style.warning
         return HStack {
             Image(systemName:desk.noticeSucceeded ? "checkmark.circle.fill":"exclamationmark.circle").foregroundStyle(color)
-            Text(text).font(.callout)
+            Text(text).font(ShellStyle.body)
             Spacer()
-            Button {desk.message=nil} label:{Image(systemName:"xmark")}
-                .accessibilityLabel(orbitText("Kapat","Close"))
-        }.padding(11).background(color.opacity(0.09),in:RoundedRectangle(cornerRadius:12)).padding(.horizontal,16)
+            Button {desk.message=nil} label:{Image(systemName:"xmark").font(.system(size:12,weight:.medium))}
+                .buttonStyle(ShellButton(.icon)).accessibilityLabel(orbitText("Kapat","Close"))
+        }.padding(.leading,12).padding(.trailing,4).padding(.vertical,4)
+            .background(style.panel,in:RoundedRectangle(cornerRadius:12,style:.continuous)).padding(.horizontal,16)
     }
     private func browser(width:CGFloat)->some View {
         let list=choices
@@ -282,32 +290,35 @@ struct Library:View {
         let bodyWidth=width<550 && !directory ? min(width,320):width
         return ScrollViewReader {proxy in
             ScrollView {
-                VStack(alignment:.leading,spacing:15) {
+                VStack(alignment:.leading,spacing:16) {
                     sectionTitle
                     if ink {collectionTabs}
-                    if directory {categoryList(width)}
-                    else if group == .desktop {placed(bodyWidth)}
-                    else if list.isEmpty {empty}
-                    else {
-                        Label(orbitText("Önizleme","Preview"),systemImage:"eye")
-                            .font(.system(size:13,weight:.semibold)).foregroundStyle(style.muted)
-                            .opacity(desk.editing==nil ? 1:0)
-                        CatalogGrid(desk:desk,entries:list,group:group,width:bodyWidth,selection:selection)
-                    }
+                    // The title and the choices stay where they are, only what they stand for comes from its side.
+                    Group {
+                        if directory {categoryList(width)}
+                        else if group == .desktop {placed(bodyWidth)}
+                        else if list.isEmpty {empty}
+                        else {
+                            Label(orbitText("Önizleme","Preview"),systemImage:"eye")
+                                .font(ShellStyle.note).foregroundStyle(style.muted)
+                                .opacity(desk.editing==nil ? 1:0)
+                            // Another page is another grid. Only the results of one search give their places to each other.
+                            CatalogGrid(desk:desk,entries:list,group:group,width:bodyWidth,selection:selection)
+                                .id(query.isEmpty ? key:"search")
+                        }
+                    }.opacity(settled ? 1:0).offset(settled || reduce ? CGSize.zero:origin)
                 }
                 .frame(width:bodyWidth,alignment:.leading).frame(maxWidth:.infinity)
                 .padding(.top,5).padding(.bottom,24)
             }
             .scrollPosition($scroll)
             .onScrollPhaseChange {_,phase in conductor.scroll(phase != .idle)}
-            .opacity(settled ? 1:0.82)
             .task(id:key) {
                 conductor.interact()
-                if reduce {settled=true;return}
-                settled=false
+                guard !settled else{return}
                 await Task.yield()
                 guard !Task.isCancelled else{return}
-                withAnimation(.easeOut(duration:query.isEmpty ? 0.18:0.14)) {settled=true}
+                withAnimation(reduce ? Animation.easeOut(duration:CardLook.Pace.press.rawValue):CardLook.motion(.arrive,reduced:false)) {settled=true}
             }
             .onScrollGeometryChange(for:CGFloat.self){$0.contentOffset.y} action:{_,value in
                 if value.isFinite {offsets[key]=max(value,0)}
@@ -323,8 +334,8 @@ struct Library:View {
         }
     }
     private var sectionTitle:some View {
-        HStack(spacing:9) {
-            Text(title).font(ShellStyle.heading).tracking(-0.6).fixedSize(horizontal:false,vertical:true)
+        HStack(spacing:8) {
+            Text(title).font(ShellStyle.heading).tracking(CardLook.Role.figure.tracking).fixedSize(horizontal:false,vertical:true)
             Spacer(minLength:0)
             if ink && section == .work {
                 Button {
@@ -341,35 +352,20 @@ struct Library:View {
     }
 
     private var collectionTabs:some View {
-        HStack(spacing:4) {
-            ForEach(CollectionSection.allCases) {item in
-                let selected=section==item
-                Button {section=item} label:{
-                    Text(item.title).font(ShellStyle.action).lineLimit(1).minimumScaleFactor(0.8)
-                        .foregroundStyle(selected ? style.text:style.muted)
-                        .frame(maxWidth:.infinity,minHeight:31)
-                        .background(selected ? style.panel:.clear,in:RoundedRectangle(cornerRadius:9,style:.continuous))
-                        .overlay(RoundedRectangle(cornerRadius:9,style:.continuous)
-                            .strokeBorder(selected ? style.accent.opacity(0.64):.clear))
-                }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected:[])
-            }
-        }
-        .padding(4).background(style.input,in:RoundedRectangle(cornerRadius:12,style:.continuous))
-        .animation(reduce ? nil:.easeOut(duration:0.14),value:section)
+        CardSegments(options:CollectionSection.allCases,selection:section,title:{$0.title}) {select($0)}
     }
 
     private func categoryList(_ width:CGFloat)->some View {
         LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:12),count:width<550 ? 1:2),spacing:12) {
             ForEach(categories){tab in
-                Button {previousCategory=tab;select(tab)} label:{
+                Button {previousCategory=tab;select(tab,opens:true)} label:{
                     HStack(spacing:12) {
-                        Image(systemName:tab.info.1).font(.system(size:18)).frame(width:26).foregroundStyle(style.accent)
+                        Image(systemName:tab.info.1).font(.system(size:17)).frame(width:24).foregroundStyle(style.muted)
                         Text(tab.info.0).font(ShellStyle.action).fixedSize(horizontal:false,vertical:true)
                         Spacer(minLength:4)
-                        Image(systemName:"chevron.right").foregroundStyle(style.muted)
-                    }.padding(.horizontal,15).frame(minHeight:55).background(style.panel,in:RoundedRectangle(cornerRadius:14))
-                    .contentShape(Rectangle())
-                }.buttonStyle(.plain).focused($categoryFocus,equals:tab)
+                        Image(systemName:"chevron.right").font(.system(size:12,weight:.medium)).foregroundStyle(style.muted)
+                    }.padding(.horizontal,16).frame(minHeight:56)
+                }.buttonStyle(ShellPlate()).focused($categoryFocus,equals:tab)
             }
         }
     }
@@ -377,9 +373,9 @@ struct Library:View {
     private var empty:some View {
         let favorite=group == .favorites
         let resume=query.isEmpty
-        return VStack(spacing:14) {
+        return VStack(spacing:16) {
             Image(systemName:favorite ? "star":resume ? "macwindow":"magnifyingglass")
-                .font(.system(size:33)).foregroundStyle(style.muted)
+                .font(.system(size:28)).foregroundStyle(style.muted)
             Text(favorite ? orbitText("Yıldızla favorilerine ekle","Star a card to add it here"):resume ? title:orbitText("Eşleşme yok","No matches"))
                 .font(ShellStyle.section).multilineTextAlignment(.center)
             Button(resume ? (favorite ? orbitText("Seçki","Collection"):orbitText("İlk kartı ekle","Add your first card")):orbitText("Temizle","Clear")) {
@@ -390,12 +386,12 @@ struct Library:View {
     private func placed(_ width:CGFloat)->some View {
         let ids=Set(desk.current.placements.map(\.id))
         let results=placedResults
-        return VStack(alignment:.leading,spacing:9){
+        return VStack(alignment:.leading,spacing:12){
             if results.isEmpty {empty}
             ForEach([true,false],id:\.self){visible in
                 let rows=results.filter{ids.contains($0.id)==visible}
                 if !rows.isEmpty {
-                    Text(visible ? desk.current.title:orbitText("Diğer kayıtlar","Other saved cards")).font(.subheadline.bold()).foregroundStyle(.secondary)
+                    Text(visible ? desk.current.title:orbitText("Diğer kayıtlar","Other saved cards")).font(ShellStyle.action).foregroundStyle(style.muted)
                     CatalogPlacedGrid(desk:desk,tiles:rows,current:visible,width:width,
                                       selected:results.indices.contains(index) ? results[index].id:nil)
                 }
@@ -415,6 +411,53 @@ struct Library:View {
             let list=choices
             if !list.isEmpty {desk.editing=list[min(max(0,index),list.count-1)].draft(in:desk,group:group)}
         }
+    }
+}
+
+/// From where a page of the catalog comes. Its button stands above or below the last one in the side list.
+/// A category of the overview opens to the right, where its arrow points.
+enum CatalogPage {
+    /// What a key does is there at once.
+    @MainActor static var keyed:Bool {NSApp?.currentEvent?.type == .keyDown}
+
+    static func place(_ tab:OrbitTab,collection:Bool)->Int {
+        if collection {return 0}
+        let first:[OrbitTab]=[.favorites,.desktop,.all]
+        return 1+(first.firstIndex(of:tab) ?? first.count+(OrbitTab.allCases.firstIndex(of:tab) ?? 0))
+    }
+    static func side(from:Int,to:Int,opens:Bool)->CGSize {
+        opens ? CGSize(width:PagePassage.room,height:0):CGSize(width:0,height:to<from ? -PagePassage.room:PagePassage.room)
+    }
+    static func row(from:Int,to:Int)->CGSize {CGSize(width:to<from ? -PagePassage.room:PagePassage.room,height:0)}
+}
+
+/// One line of the side list. The plate belongs to the whole list and lies under the open page.
+private struct CatalogTabButton:View {
+    let name:String
+    let icon:String
+    let selected:Bool
+    let plates:Namespace.ID
+    let open:()->Void
+    @State private var over=false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var body:some View {
+        let style=ShellStyle(scheme),shape=RoundedRectangle(cornerRadius:9,style:.continuous)
+        Button(action:open) {
+            HStack(spacing:8){
+                Image(systemName:icon).font(.system(size:14,weight:.medium)).frame(width:20)
+                    .foregroundStyle(selected ? style.accent:style.muted)
+                Text(name).font(ShellStyle.action).foregroundStyle(selected || over ? style.text:style.muted)
+                    .lineLimit(2).minimumScaleFactor(0.9)
+                Spacer(minLength:0)
+            }.padding(.horizontal,8).padding(.vertical,4).frame(minHeight:32).contentShape(Rectangle())
+            .background {
+                if selected {shape.fill(style.control).matchedGeometryEffect(id:"plate",in:plates)}
+                else if over {shape.fill(style.control.opacity(0.5))}
+            }
+        }.buttonStyle(CardPress()).onHover {over=$0}
+            .animation(CardLook.motion(.press,reduced:reduced),value:over)
+            .accessibilityAddTraits(selected ? .isSelected:[])
     }
 }
 

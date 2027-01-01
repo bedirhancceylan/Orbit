@@ -68,22 +68,43 @@ struct PersonalPlayer: View {
     @State private var visible = false
     @State private var client = UUID()
     @FocusState private var focused: PersonalMusicCommand?
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var back=false
+    /// The first song of this card has come. Later ones turn the cover over and do not arrive again.
+    @State private var arrived=false
 
     init(tile: Tile) { self.tile = tile; player = tile.musicSession }
 
-    private func button(_ symbol: String, _ title: String, _ command: PersonalMusicCommand) -> some View {
-        let icon=Image(systemName:symbol).font(.system(size:command == .play ? 17:14,weight:.semibold))
-            .frame(width:36,height:30).contentShape(Rectangle())
+    private func button(_ symbol: String, _ title: String, _ command: PersonalMusicCommand, playing: Bool = false) -> some View {
+        let icon=Group {
+            if command == .play {
+                let mark=PlayMark(bars:playing ? 1:0)
+                ZStack {
+                    mark.fill()
+                    // Rounds the corners by a point.
+                    mark.stroke(style:.init(lineWidth:2,lineJoin:.round))
+                }.frame(width:deck ? 15:12,height:deck ? 18:13)
+                    .animation(CardLook.motion(.change,reduced:reduced),value:playing)
+            } else {Image(systemName:symbol).font(.system(size:deck ? 18:14,weight:.semibold))}
+        }.frame(width:36,height:deck ? 36:30).contentShape(Rectangle())
         return Group {
             if example {icon}
             else {
-                Button {player.send(command)} label:{icon}
-                    .buttonStyle(.plain).keyboardRest(player.pending).focused($focused,equals:command).accessibilityLabel(title).help(title)
+                Button {
+                    // The next song comes from the other side after a step back.
+                    back=command == .back
+                    player.send(command)
+                } label:{icon}
+                    .buttonStyle(TransportPress()).keyboardRest(player.pending).focused($focused,equals:command).accessibilityLabel(title).help(title)
             }
         }
     }
 
-    private func sourceLabel(_ source:PersonalMusicSource?)->some View {
+    private var deck:Bool {MusicPresentation(CatalogEntry(tile)) == .cassette}
+    @ViewBuilder private func sourceLabel(_ source:PersonalMusicSource?)->some View {
+        if deck {DeckSource(source:source)} else {plate(source)}
+    }
+    private func plate(_ source:PersonalMusicSource?)->some View {
         HStack(spacing:4) {
             Text(source?.rawValue ?? orbitText("Bağlan","Connect"))
             Image(systemName:"chevron.down").font(.system(size:8,weight:.bold))
@@ -126,6 +147,7 @@ struct PersonalPlayer: View {
         } label: {
             sourceLabel(tile.musicSource)
         }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .modifier(DeckTouch(plate:deck && tile.musicSource != nil ? 9:nil))
             .help(orbitText("Oynatıcı seç. macOS Otomasyon izni isteyebilir.","Select a player. macOS may ask for Automation permission."))
     }
 
@@ -156,7 +178,7 @@ struct PersonalPlayer: View {
         HStack(spacing:0) {
             button("backward.fill",orbitText("Önceki","Previous"),.back)
             Spacer(minLength:0)
-            button(track.playing ? "pause.fill" : "play.fill",track.playing ? orbitText("Duraklat","Pause") : orbitText("Oynat","Play"),.play)
+            button("",track.playing ? orbitText("Duraklat","Pause") : orbitText("Oynat","Play"),.play,playing:track.playing)
             Spacer(minLength:0)
             button("forward.fill",orbitText("Sonraki","Next"),.next)
         }
@@ -221,46 +243,69 @@ struct PersonalPlayer: View {
     }
 
     @Environment(\.tapeSample) private var tapeSample
+    /// What the deck plays, or that the next song is on its way. Both have the same place, so one turns into the other.
+    private var label:(song:[String],title:String,artist:String)? {
+        guard let track else {return player.link == .changing ? ([],note ?? "",""):nil}
+        let song=example ? tapeSample?.track ?? track:track
+        return ([song.title,song.artist,song.identity.album],song.title.isEmpty ? orbitText("Parça yok","No track"):song.title,
+                song.artist.isEmpty ? song.identity.source.rawValue:song.artist)
+    }
     private var cassette:some View {
-        ZStack {
+        let shown=example || arrived
+        return ZStack {
             if let track {
-                TapeDeck(track:track,player:player,example:example,active:active,motionPaused:tile.motionPaused)
-                transport(example ? tapeSample?.track ?? track : track).frame(width:130).position(x:162,y:121)
-                if example {
-                    sourceLabel(.apple).position(x:42,y:121)
-                } else {sourceMenu.position(x:42,y:121)}
+                TapeDeck(track:track,player:player,example:example,active:active,motionPaused:tile.motionPaused,arrived:shown)
             } else {
-                TapeDrawing(frame:TapeFrame())
-                if let issue=player.issue,let source=tile.musicSource {
-                    VStack(spacing:4) {
-                        Text(issue.title).font(.system(size:15,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                        Text(issue.reason(source)).font(.system(size:12)).opacity(0.8).multilineTextAlignment(.center).lineLimit(2)
-                    }.frame(width:142).position(x:162,y:43)
-                    Button(issue.remedy(source)){player.resolve()}.lineLimit(1)
-                        .disabled(player.pending).frame(maxWidth:150).position(x:228,y:121)
-                } else if player.link == .changing {
-                    Text(note ?? "").font(.system(size:17,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                        .frame(width:146).position(x:162,y:43)
-                    skip.frame(width:130).position(x:162,y:121)
-                } else {
-                    VStack(spacing:5) {
-                        Text(tile.musicSource==nil ? orbitText("Oynatıcı seç","Choose player"):orbitText("Bağlanıyor…","Connecting…"))
-                            .font(.system(size:17,weight:.semibold)).lineLimit(2)
-                        Text("Music · Spotify").font(.system(size:13)).opacity(0.8)
-                    }.frame(width:146).position(x:162,y:43)
-                }
-                sourceMenu.position(x:player.link == .changing ? 42:player.issue==nil ? 162:79,y:121)
+                TapeDrawing(frame:TapeFrame()).tapeSheet()
             }
-        }.frame(width:324,height:148)
+            if let label {
+                TapeLabel(song:label.song,title:label.title,artist:label.artist,cover:example ? nil:player.cover,example:example,
+                          waits:!example && player.pending,back:back,
+                          request:!example && player.offersCover ? {player.setOnlineCovers(true)}:nil)
+                    .scaleEffect(shown || reduced ? 1:0.96).opacity(shown ? 1:0)
+                    .animation(reduced ? .brief(0.14):CardLook.motion(.arrive,reduced:false),value:shown)
+                    .position(x:WidgetSize.width/2,y:TapeLabelLayout.middle)
+            }
+            if let track {
+                controls {transport(example ? tapeSample?.track ?? track:track).frame(width:132)}
+            } else if player.link == .changing {
+                controls {skip.frame(width:132)}
+            } else if let issue=player.issue,let source=tile.musicSource {
+                notice(issue.title,issue.reason(source))
+                HStack {
+                    sourceMenu.padding(.leading,-DeckSource.room)
+                    Spacer(minLength:CardLook.steps[2])
+                    Button(issue.remedy(source)){player.resolve()}.buttonStyle(DeckAction()).disabled(player.pending)
+                }.frame(width:WidgetSize.width-2*CardLook.inset,height:28).position(x:WidgetSize.width/2,y:134)
+            } else {
+                notice(tile.musicSource==nil ? orbitText("Oynatıcı seç","Choose player"):orbitText("Bağlanıyor…","Connecting…"),"Music · Spotify")
+                sourceMenu.position(x:WidgetSize.width/2,y:134)
+            }
+        }.frame(width:WidgetSize.width,height:WidgetSize.wide.height)
+            .onChange(of:label == nil,initial:true) { _, none in if !none {arrived=true} }
+    }
+    private func notice(_ title:String,_ text:String)->some View {
+        VStack(spacing:2) {
+            Text(title).cardText(.title,tile.finish == .pearl ? Color.black:nil)
+            Text(text).lineLimit(2).cardText(.note,tile.finish == .pearl ? TapeLabelLayout.quiet(.light):nil).multilineTextAlignment(.center)
+        }.frame(width:TapeLabelLayout.width).position(x:WidgetSize.width/2,y:TapeLabelLayout.middle)
+    }
+    /// The source stands quietly at the left, the transport in the middle.
+    private func controls<Middle:View>(@ViewBuilder _ middle:()->Middle)->some View {
+        ZStack {
+            middle()
+            Group {if example {sourceLabel(.apple)} else {sourceMenu}}
+                .padding(.leading,-DeckSource.room).frame(maxWidth:.infinity,alignment:.leading)
+        }.frame(width:WidgetSize.width-2*CardLook.inset,height:36).position(x:WidgetSize.width/2,y:TapeLabelLayout.controls)
     }
     var body:some View {
         Group {
-            if MusicPresentation(CatalogEntry(tile)) == .cassette {cassette}
+            if deck {cassette}
             else {record}
         }
         // Between two songs other buttons with the same meaning stand in these places.
         .keyboardPass($focused,when:player.link == .changing) {$0}
-        .foregroundStyle(tile.finish == .pearl && tile.panel == nil ? Color.black:Color.white)
+        .foregroundStyle(tile.finish == .pearl && tile.panel == nil ? Color.black:deck ? InkColor.white:Color.white)
             .background {
                 if !example {
                     let workspace=NSWorkspace.shared.notificationCenter
@@ -274,6 +319,52 @@ struct PersonalPlayer: View {
             .onChange(of:active,initial:true) { _, next in if !example {player.display(client,visible:next)} }
             .onChange(of:tile.musicSource) { _,_ in if !example {player.display(client,visible:active)} }
             .onDisappear { if !example {player.display(client,visible:false)} }
+    }
+}
+
+/// The player of the deck. Connected it is a quiet word. Without one it is the main action of the card.
+private struct DeckSource:View {
+    static let room:CGFloat=8
+    let source:PersonalMusicSource?
+    @Environment(\.colorScheme) private var scheme
+    var body:some View {
+        let ink=source == nil ? InkColor.hex(CardLook.onAccent):TapeLabelLayout.quiet(scheme)
+        HStack(spacing:4) {
+            Text(source?.rawValue ?? orbitText("Bağlan","Connect")).cardText(.label,ink)
+            Image(systemName:"chevron.down").font(.system(size:8,weight:.semibold)).foregroundStyle(ink ?? InkColor.hex(CardLook.faint))
+        }.padding(.horizontal,source == nil ? 12:Self.room).frame(height:28)
+            .background(source == nil ? InkColor.hex(CardLook.accent):Color.clear,in:RoundedRectangle(cornerRadius:9,style:.continuous))
+            .contentShape(Rectangle())
+    }
+}
+
+/// The one step that brings a player back.
+private struct DeckAction:ButtonStyle {
+    func makeBody(configuration:Configuration)->some View {
+        configuration.label.cardText(.label,InkColor.hex(CardLook.onAccent)).padding(.horizontal,12).frame(height:28)
+            .background(InkColor.hex(CardLook.accent),in:RoundedRectangle(cornerRadius:9,style:.continuous))
+            .modifier(DeckTouch(pressed:configuration.isPressed))
+    }
+}
+private struct TransportPress:ButtonStyle {
+    func makeBody(configuration:Configuration)->some View {
+        configuration.label.modifier(DeckTouch(pressed:configuration.isPressed,plate:12))
+    }
+}
+/// A control gives way at once. With a plate the surface under it rises with the pointer.
+private struct DeckTouch:ViewModifier {
+    var pressed=false
+    /// The corner of the plate.
+    var plate:CGFloat?
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var hover=false
+    func body(content:Content)->some View {
+        content
+            .background(Color.primary.opacity(plate != nil && hover && enabled ? 0.08:0),in:RoundedRectangle(cornerRadius:plate ?? 0,style:.continuous))
+            .scaleEffect(pressed && !reduced ? 0.97:1).opacity(enabled ? pressed ? 0.8:1:0.5).onHover {hover=$0}
+            .animation(CardLook.motion(.press,reduced:reduced),value:[hover,pressed])
+            .animation(CardLook.motion(.change,reduced:reduced),value:enabled)
     }
 }
 

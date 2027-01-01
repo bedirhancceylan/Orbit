@@ -84,7 +84,7 @@ struct ConnectionCenter:View {
                              list:[.music,.audio,.clipboard,.files,.limits,.three,.calendar,.shuttle,.caffeine])
                     category(orbitText("Bu Mac","This Mac"),
                              list:[.system,.devices,.batteries,.storage,.network,.cpu,.activity])
-                }.font(ShellStyle.body).padding(.horizontal,22).padding(.bottom,20)
+                }.font(ShellStyle.body).padding(.horizontal,CardLook.inset).padding(.bottom,CardLook.inset)
             }
         }
         .frame(width:512,height:height)

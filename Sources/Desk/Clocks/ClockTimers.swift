@@ -109,58 +109,64 @@ extension ClockTile {
 
     /// Nothing to take back means no button for it.
     static func canReset(_ run:ClockRun,_ laps:ClockLaps)->Bool {run.running || run.offset>0 || !laps.totals.isEmpty}
+    /// What a key did is there at once. Only a click lets things travel.
+    private var glide:Animation? {
+        let event=NSApp?.currentEvent?.type
+        return moving && event != .keyDown && event != .keyUp ? CardLook.travel(reduced:false):nil
+    }
+    private func addLap() {
+        guard live,run.running else{return}
+        guard let next=ClockLaps.adding(run.elapsed(.now),to:tile.options["laps"] ?? "") else{return}
+        tile.options["laps"]=next
+    }
+
     /// The time and the buttons keep their places. The first lap only takes the place of the ruler at the bottom.
     func stopwatch()->some View {
         let laps=ClockLaps(tile.options["laps"] ?? ""),empty=laps.totals.isEmpty,resets=Self.canReset(run,laps)
-        return VStack(alignment:.leading,spacing:0) {
-            ZStack {
-                if let notice {
-                    WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id).focused($spot,equals:.undo)
-                } else {
-                    HStack {
-                        Text(orbitText("Kronometre","Stopwatch")).clockType(16,C.gray,.medium)
-                        Spacer()
-                        if !empty {
-                            button("square.and.arrow.up",orbitText("Turları CSV olarak kaydet","Save laps as CSV")) {exportLaps(laps)}
-                        }
+        return Arriving(ready:true) {arrival in
+            VStack(alignment:.leading,spacing:0) {
+                stopwatchHeader(laps)
+                running {elapsed in
+                    StopwatchFigure(run:arrival,elapsed:elapsed,still:!moving) {durationText($0)}
+                }.padding(.top,-4)
+                StopwatchControls(run:run,resets:resets,spot:$spot,glide:glide,toggle:toggleRun,lap:addLap,reset:resetRun).padding(.top,16)
+                ZStack(alignment:.bottom) {
+                    if empty {
+                        stopwatchRuler(arrival).transition(.opacity)
+                    } else {
+                        lapHistory(laps,arrival).transition(.opacity)
                     }
-                }
-            }.frame(height:32)
-            running {elapsed in
-                Text(durationText(elapsed)).clockType(58,C.white,.medium,minimum:0.4).frame(maxWidth:.infinity,alignment:.leading)
-            }.frame(height:64).padding(.top,4)
-            HStack(spacing:9) {
-                startButton(C.ice,size:40)
-                if resets {button("arrow.counterclockwise",orbitText("Sıfırla","Reset"),size:40,resetRun).focused($spot,equals:.reset)}
-                Spacer()
-                if run.running {
-                    Button {
-                        guard live,run.running else{return}
-                        guard let next=ClockLaps.adding(run.elapsed(.now),to:tile.options["laps"] ?? "") else{return}
-                        tile.options["laps"]=next
-                    } label:{
-                        Label(orbitText("Tur","Lap"),systemImage:"flag.fill")
-                            .clockType(15).frame(width:92,height:40).background(C.plate,in:Capsule())
-                    }
-                }
-            }.frame(height:40).padding(.top,12)
-            ZStack(alignment:.bottom) {
-                if empty {
-                    running {elapsed in
-                        let seconds=elapsed.truncatingRemainder(dividingBy:60)
-                        StopwatchTicks(reached:Int(seconds)).equatable().overlay {stopwatchHand(seconds)}
-                    }
-                        .frame(height:60).padding(.bottom,10).transition(.opacity)
-                } else {
-                    lapHistory(laps).transition(.opacity)
-                }
-            }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottom).workChange(empty)
+                }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottom)
+                    .animation(CardLook.motion(.change,reduced:!moving),value:empty)
+            }
         }
+        // The content room already keeps 16 points, and a line of text begins three points below its box.
+        .padding(.horizontal,4).padding(.top,1)
         .keyboardPass($spot,when:[resets,notice==nil]) {$0.stopwatch(canReset:resets,notice)}
         .alert(orbitText("CSV kaydedilemedi","Couldn’t save CSV"),
                isPresented:Binding(get:{exportError != nil},set:{if !$0 {exportError=nil}})) {
             Button(orbitText("Tamam","OK")) {exportError=nil}
         } message:{Text(exportError ?? "")}
+    }
+
+    private func stopwatchHeader(_ laps:ClockLaps)->some View {
+        ZStack(alignment:.top) {
+            if let notice {
+                WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id).focused($spot,equals:.undo)
+                    .frame(height:32).padding(.top,3).transition(.opacity)
+            } else {
+                HStack(alignment:.top,spacing:8) {
+                    Text(orbitText("Kronometre","Stopwatch")).cardText(.label,C.gray)
+                    Spacer(minLength:0)
+                    if !laps.totals.isEmpty {
+                        CounterButton(icon:"square.and.arrow.up",hint:orbitText("Turları CSV olarak kaydet","Save laps as CSV"),height:28) {exportLaps(laps)}
+                            .padding(.top,3).transition(.opacity)
+                    }
+                }.transition(.opacity)
+            }
+        }.frame(height:35,alignment:.top)
+            .animation(CardLook.motion(.change,reduced:!moving),value:notice?.id)
+            .animation(CardLook.motion(.change,reduced:!moving),value:laps.totals.isEmpty)
     }
 
     /// Redrawn for the hundredths only while it runs and can be seen.
@@ -170,46 +176,58 @@ extension ClockTile {
         }
     }
 
+    /// One minute with the mark of now on it.
+    private func stopwatchRuler(_ arrival:Double)->some View {
+        VStack(spacing:8) {
+            running {elapsed in
+                let seconds=elapsed.truncatingRemainder(dividingBy:60)
+                StopwatchTicks(run:arrival,reached:elapsed>0 ? Int(seconds):-1).equatable().overlay {stopwatchHand(seconds)}
+            }.frame(height:64)
+            ZStack {
+                ForEach([0,15,30,45,60],id:\.self) {mark in
+                    Text(String(mark)).cardText(.note,C.gray).position(x:Self.place(mark),y:7.5)
+                }
+            }.frame(width:280,height:15).accessibilityHidden(true)
+        }
+    }
+    /// The middle of a number under its mark. The outer two end with the ruler.
+    private static func place(_ mark:Int)->CGFloat {
+        switch mark {
+        case 0:return 4
+        case 60:return 272.5
+        default:return 1+278*CGFloat(mark)/60
+        }
+    }
+    /// A thin line with a dot says now, like in every chart. It is painted four points wider, so the dot is whole at both ends.
     private func stopwatchHand(_ seconds:Double)->some View {
         Canvas {ctx,size in
-            let x=1+(size.width-2)*seconds/60
-            var hand=Path()
-            hand.move(to:CGPoint(x:x,y:1))
-            hand.addLine(to:CGPoint(x:x,y:size.height-1))
-            ctx.stroke(hand,with:.color(C.ice),style:.init(lineWidth:2,lineCap:.round))
-        }.accessibilityHidden(true)
+            let x=5+(size.width-10)*seconds/60
+            ctx.fill(Path(CGRect(x:x-0.5,y:4,width:1,height:size.height-4)),with:.color(C.white.opacity(0.6)))
+            ctx.fill(Path(ellipseIn:CGRect(x:x-4,y:0,width:8,height:8)),with:.color(C.mint))
+        }.padding(.horizontal,-4).accessibilityHidden(true)
     }
 
-    private func lapHistory(_ laps:ClockLaps)->some View {
-        let best=laps.splits.min(),worst=laps.splits.max()
-        return VStack(spacing:6) {
-            HStack {
+    private func lapHistory(_ laps:ClockLaps,_ arrival:Double)->some View {
+        let best=laps.splits.min(),worst=laps.splits.max(),count=laps.totals.count
+        return VStack(spacing:8) {
+            HStack(spacing:0) {
                 Text(orbitText("Tur","Lap"))
-                Spacer()
+                Spacer(minLength:8)
                 Text(orbitText("Süre","Split"))
                 Text(orbitText("Toplam","Total")).frame(width:98,alignment:.trailing)
-            }.clockType(13,C.gray,.medium)
+            }.cardText(.note,C.gray)
             ScrollView {
-                LazyVStack(spacing:5) {
+                LazyVStack(spacing:8) {
                     ForEach(laps.totals.indices.reversed(),id:\.self) {i in
                         let fastest=best != worst && laps.splits[i]==best
                         let slowest=best != worst && laps.splits[i]==worst
-                        HStack {
-                            Text(String(format:"%02d",i+1)).clockType(14,C.gray,.medium)
-                            if fastest || slowest {
-                                Image(systemName:fastest ? "arrow.down":"arrow.up")
-                                    .clockType(11,fastest ? C.mint:C.ember)
-                                    .accessibilityLabel(fastest ? orbitText("En kısa","Fastest"):orbitText("En uzun","Slowest"))
-                            }
-                            Spacer()
-                            Text(durationText(laps.splits[i]))
-                                .clockType(16,fastest ? C.mint:slowest ? C.ember:C.white)
-                            Text(durationText(laps.totals[i])).clockType(16,C.gray,.regular)
-                                .frame(width:98,alignment:.trailing)
-                        }.frame(height:20)
+                        LapRow(number:i+1,split:durationText(laps.splits[i]),total:durationText(laps.totals[i]),fastest:fastest,slowest:slowest)
+                            .modifier(WaveIn(run:arrival,index:count-1-i,count:min(count,4)))
+                            // A new lap comes from above and pushes the others down.
+                            .transition(.asymmetric(insertion:.offset(y:-20).combined(with:.opacity),removal:.opacity))
                     }
-                }.scrollTargetLayout()
-            }.scrollIndicators(.never).frame(height:95).scrollTargetBehavior(.viewAligned)
+                }.scrollTargetLayout().animation(glide,value:count)
+            }.scrollIndicators(.never).frame(height:104).scrollTargetBehavior(.viewAligned)
         }
     }
 
@@ -225,49 +243,50 @@ extension ClockTile {
         let current=cycle(now)
         let hint=ClockPhaseHint(current,focus:tile.phaseSeconds("focus",25),
                                 rest:tile.phaseSeconds("rest",5),long:tile.phaseSeconds("long",15))
-        let accent=current.focus ? C.ember:C.mint
-        let label=current.focus ? orbitText("Odak","Focus")
-            :current.round+1<current.rounds ? orbitText("Mola","Break"):orbitText("Uzun mola","Long break")
-        return HStack(spacing:15) {
-            ZStack {
-                PhaseRing(fraction:current.remaining/current.length,accent:accent)
-                    .animation(moving ? .easeOut(duration:0.18):nil,value:current.focus)
-                VStack(spacing:2) {
-                    Text(ClockMath.mmss(current.remaining))
-                        .clockType(33,C.white,.semibold,minimum:0.55).frame(width:102)
-                    Text(orbitText("Tur","Round")+" \(hint.round) / \(current.rounds)")
-                        .clockType(13,C.gray,.medium)
-                }
-            }.frame(width:128,height:128)
-            VStack(alignment:.leading,spacing:9) {
-                HStack(spacing:4) {
-                    Text(label).clockType(21,accent)
+        return Arriving(ready:true) {arrival in
+            HStack(spacing:16) {
+                PhaseDial(run:arrival,cycle:current,round:hint.round,running:run.running,moving:moving).frame(width:128,height:128)
+                VStack(alignment:.leading,spacing:0) {
+                    phaseTitle(current)
+                    PhaseRounds(cycle:current,moving:moving).padding(.top,12)
+                    nextLine(hint).padding(.top,10)
                     Spacer(minLength:0)
-                    button("slider.horizontal.3",orbitText("Süreler","Durations")) {showOptions.toggle()}
-                        .popover(isPresented:$showOptions) {
-                            TimeSettingsPanel {PhaseEditor(tile:tile)}
-                        }
-                }
-                HStack(spacing:5) {
-                    ForEach(0..<current.rounds,id:\.self) {i in
-                        PhaseRound(done:current.done(i),current:i==current.round,accent:accent).frame(height:6)
-                    }
-                }.accessibilityHidden(true)
-                HStack(spacing:5) {
-                    Image(systemName:"arrow.right").font(.system(size:12,weight:.bold))
-                        .foregroundStyle(accent).accessibilityHidden(true)
-                    Text(hint.name).clockType(14,C.gray,.medium)
-                    Spacer(minLength:0)
-                    Text(hint.duration).clockType(14,C.white)
-                }.accessibilityElement(children:.combine)
-                    .accessibilityLabel(orbitText("Sonraki aşama","Next phase")+" · "+hint.name+" · "+hint.duration)
-                HStack {
-                    controls(accent,size:39)
-                    Spacer()
-                    button("forward.end.fill",orbitText("Sonraki aşama","Next phase"),size:39,nextPhase)
+                    phaseButtons()
                 }
             }
-        }.padding(.horizontal,2)
+        }.padding(4)
+    }
+    /// What goes on now, and the way to its durations.
+    private func phaseTitle(_ current:ClockCycle)->some View {
+        let label=current.focus ? orbitText("Odak","Focus")
+            :current.round+1<current.rounds ? orbitText("Mola","Break"):orbitText("Uzun mola","Long break")
+        return HStack(spacing:4) {
+            Text(label).cardText(.title,C.white).contentTransition(.opacity)
+                .animation(CardLook.motion(.change,reduced:!moving),value:current.step)
+            Spacer(minLength:0)
+            CounterButton(icon:"slider.horizontal.3",hint:orbitText("Süreler","Durations"),height:28) {showOptions.toggle()}
+                .popover(isPresented:$showOptions) {
+                    TimeSettingsPanel {PhaseEditor(tile:tile)}
+                }
+        }
+    }
+    private func nextLine(_ hint:ClockPhaseHint)->some View {
+        HStack(spacing:4) {
+            Image(systemName:"arrow.right").font(.system(size:11,weight:.medium)).foregroundStyle(C.gray).accessibilityHidden(true)
+            Text(hint.name).cardText(.label,C.gray)
+            Spacer(minLength:4)
+            Text(hint.duration).cardText(.label,C.white)
+        }.frame(height:16).accessibilityElement(children:.combine)
+            .accessibilityLabel(orbitText("Sonraki aşama","Next phase")+" · "+hint.name+" · "+hint.duration)
+    }
+    private func phaseButtons()->some View {
+        let title=run.running ? orbitText("Duraklat","Pause"):run.offset>0 ? orbitText("Sürdür","Resume"):orbitText("Başlat","Start")
+        return HStack(spacing:8) {
+            CounterButton(icon:"play.fill",title:"",hint:title,main:true,playing:run.running,action:toggleRun)
+                .focused($spot,equals:.start)
+            CounterButton(icon:"arrow.counterclockwise",hint:orbitText("Sıfırla","Reset"),action:resetRun)
+            CounterButton(icon:"forward.end.fill",hint:orbitText("Sonraki aşama","Next phase"),action:nextPhase)
+        }.animation(glide,value:run.running)
     }
 
     var soundToggle:some View {
@@ -443,41 +462,124 @@ private struct ClockPeriodRow:View {
     }
 }
 
-/// The outline names the current round, only its passed focus time fills it.
-private struct PhaseRound:View {
-    let done:Double
-    let current:Bool
-    let accent:Color
+/// The rounds of a plan. The current one has the lighter ground, and only its passed focus time fills it.
+private struct PhaseRounds:View {
+    let cycle:ClockCycle
+    let moving:Bool
     var body:some View {
-        GeometryReader {room in
-            ZStack(alignment:.leading) {
-                Rectangle().fill(ClockInk.track)
-                Rectangle().fill(accent).frame(width:room.size.width*CGFloat(done))
+        HStack(spacing:4) {
+            ForEach(0..<cycle.rounds,id:\.self) {i in
+                ZStack {
+                    Rectangle().fill(i==cycle.round ? ClockInk.gray.opacity(0.45):ClockInk.track)
+                    Rectangle().fill(ClockInk.mint).scaleEffect(x:CGFloat(cycle.done(i)),anchor:.leading)
+                }.clipShape(RoundedRectangle(cornerRadius:3,style:.continuous)).frame(height:6)
             }
         }
-        .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(current ? accent:Color.clear,lineWidth:1))
+        // It travels when a phase ends or is skipped. In between the end of the bar moves less than a point in a second.
+        .animation(CardLook.travel(reduced:!moving),value:cycle.step).accessibilityHidden(true)
     }
 }
 
-private struct PhaseRing:View {
-    let fraction:Double
+/// The ring of a phase with its time. The last ten seconds beat once each. A focus that came to its end closes the ring
+/// once and draws a check, before the break begins to run down.
+struct PhaseDial:View {
+    /// Where the arrival of the card stands.
+    let run:Double
+    let cycle:ClockCycle
+    let round:Int
+    let running:Bool
+    let moving:Bool
+    @State private var done=false
+
+    struct Moment:Equatable {
+        let step:Int
+        let left:Double
+        /// The next phase was not skipped to: nothing was left of this one. Focus phases have the even numbers.
+        nonisolated static func completed(_ old:Moment,_ new:Moment)->Bool {
+            old.step.isMultiple(of:2) && new.step==old.step+1 && old.left<=1.5
+        }
+    }
+
+    var body:some View {
+        let left=ceil(cycle.remaining),text=ClockMath.mmss(left),beat=running ? SecondBeat.count(left):0
+        ZStack {
+            PhaseRing(fraction:cycle.remaining/cycle.length,run:run,accent:cycle.focus ? ClockInk.mint:ClockInk.gray)
+                .animation(CardLook.travel(reduced:!moving),value:cycle.step)
+            VStack(spacing:4) {
+                CardNumber(run:run,value:left,role:.figure,color:ClockInk.white,quiet:ClockInk.gray) {ClockMath.mmss($0)}
+                    // A phase of a hundred minutes or more has more digits than the ring has room.
+                    .scaleEffect(text.count>5 ? 0.82:1)
+                    .modifier(SecondBeat(count:beat)).animation(beat>0 ? CardLook.motion(.arrive,reduced:!moving):nil,value:beat)
+                Text(orbitText("Tur","Round")+" \(round) / \(cycle.rounds)").cardText(.note,ClockInk.gray)
+            }.opacity(done ? 0:1)
+            if done {RoundDone().transition(.opacity)}
+        }
+        .onChange(of:Moment(step:cycle.step,left:cycle.remaining)) {old,new in
+            guard moving,running,Moment.completed(old,new) else{return}
+            withAnimation(CardLook.motion(.press,reduced:false)) {done=true}
+        }
+        .task(id:done) {
+            guard done else{return}
+            try? await Task.sleep(for:.seconds(1.6))
+            withAnimation(CardLook.motion(.change,reduced:false)) {done=false}
+        }
+    }
+}
+
+/// A ring that closes and a check that draws itself, once for something that is finished.
+struct RoundDone:View {
+    @State private var ring=0.0
+    @State private var check=0.0
+    var body:some View {
+        ZStack {
+            Circle().trim(from:0,to:ring).stroke(ClockInk.mint,style:.init(lineWidth:3,lineCap:.round))
+                .rotationEffect(.degrees(-90)).padding(20)
+            CheckMark().trim(from:0,to:check).stroke(ClockInk.mint,style:.init(lineWidth:4,lineCap:.round,lineJoin:.round))
+                .frame(width:32,height:25)
+        }
+        .onAppear {
+            withAnimation(.timingCurve(0.77,0,0.175,1,duration:0.45)) {ring=1}
+            withAnimation(CardLook.motion(.arrive,reduced:false)?.delay(0.3)) {check=1}
+        }.accessibilityHidden(true)
+    }
+}
+
+/// One small beat for every whole step of `count`, however it gets there.
+struct SecondBeat:ViewModifier,Animatable {
+    var count:Double
+    var animatableData:Double {get{count} set{count=newValue}}
+    /// The last ten seconds count one each, all others nothing.
+    nonisolated static func count(_ left:Double)->Double {(1...10).contains(left) ? 11-left:0}
+    nonisolated static func size(_ count:Double)->Double {1+0.06*sin(.pi*(count-count.rounded(.down)))}
+    func body(content:Content)->some View {content.scaleEffect(Self.size(count))}
+}
+
+private struct PhaseRing:View,Animatable {
+    var fraction:Double
+    /// Where the arrival of the card stands. The marks grow one after the other.
+    var run:Double
     let accent:Color
+    var animatableData:AnimatablePair<Double,Double> {
+        get{.init(fraction,run)}
+        set{(fraction,run)=(newValue.first,newValue.second)}
+    }
     var body:some View {
         Canvas {ctx,size in
             let center=CGPoint(x:size.width/2,y:size.height/2)
-            let radius=min(size.width,size.height)/2-2
-            for i in 0..<60 where i%15 != 14 {
-                let angle=Double(i)*Double.pi/30
+            let radius=min(size.width,size.height)/2-1.25
+            for i in 0..<60 {
+                let share=CardArrival.share(run,i,of:60)
+                guard share>0 else{continue}
+                let angle=Double(i)*Double.pi/30,length:CGFloat=(i%5==0 ? 11:7)*share
                 func point(_ r:CGFloat)->CGPoint {
                     CGPoint(x:center.x+r*sin(angle),y:center.y-r*cos(angle))
                 }
                 var path=Path()
-                path.move(to:point(radius-(i%5==0 ? 11:7)))
+                path.move(to:point(radius-length))
                 path.addLine(to:point(radius))
-                let coverage=min(1,max(0,fraction*60-Double(i)))
-                let color=coverage>0 ? accent.opacity(0.36+coverage*0.64):ClockInk.track
-                ctx.stroke(path,with:.color(color),style:StrokeStyle(lineWidth:i%5==0 ? 3.5:2.1,lineCap:.round))
+                let style=StrokeStyle(lineWidth:2.5,lineCap:.round),coverage=min(1,max(0,fraction*60-Double(i)))
+                ctx.stroke(path,with:.color(ClockInk.track),style:style)
+                if coverage>0 {ctx.stroke(path,with:.color(accent.opacity(coverage)),style:style)}
             }
         }.accessibilityHidden(true)
     }
@@ -534,17 +636,171 @@ struct ClockArc:View {
 /// The marks of a minute. Another one lights up with every second, so it is painted once in
 /// a second. Only the hand over it moves in between.
 private struct StopwatchTicks:View,Equatable {
+    /// Where the arrival of the card stands. The marks grow one after the other.
+    let run:Double
     let reached:Int
+    var body:some View {StopwatchMarks(run:run,reached:reached)}
+}
+private struct StopwatchMarks:View,Animatable {
+    var run:Double
+    let reached:Int
+    var animatableData:Double {get{run} set{run=newValue}}
     var body:some View {
         Canvas {ctx,size in
             for i in 0...60 {
-                let x=1+Double(i)*(size.width-2)/60
-                let h:CGFloat=i%5==0 ? 37:20
+                let share=CardArrival.share(run,i,of:61)
+                guard share>0 else{continue}
+                let x=1+Double(i)*(size.width-2)/60,main=i%5==0
+                let height:CGFloat=(main ? 40:20)*share
                 var tick=Path()
-                tick.move(to:CGPoint(x:x,y:size.height-h))
+                tick.move(to:CGPoint(x:x,y:size.height-height))
                 tick.addLine(to:CGPoint(x:x,y:size.height-1))
-                ctx.stroke(tick,with:.color(i<=reached ? ClockInk.ice:i%5==0 ? ClockInk.gray:ClockInk.track),style:StrokeStyle(lineWidth:1.5,lineCap:.round))
+                ctx.stroke(tick,with:.color(i<=reached ? ClockInk.white:main ? ClockInk.gray:ClockInk.track),style:StrokeStyle(lineWidth:1.5,lineCap:.round))
             }
         }.accessibilityHidden(true)
+    }
+}
+
+/// Minutes and seconds lead. The hundredths run beside them, smaller and quiet.
+private struct StopwatchFigure:View,Animatable {
+    /// Where the arrival of the card stands.
+    var run:Double
+    let elapsed:TimeInterval
+    let still:Bool
+    let text:(TimeInterval)->String
+    var animatableData:Double {get{run} set{run=newValue}}
+
+    var body:some View {
+        let shown=text(elapsed*CardArrival.share(run)),whole=String(shown.dropLast(3)),rest=String(shown.suffix(3))
+        HStack(alignment:.firstTextBaseline,spacing:0) {
+            if run<1 {
+                Text(whole).transition(.identity)
+            } else {
+                // After a reset the digits fall back.
+                StopwatchSeconds(text:whole,down:elapsed==0,still:still).equatable().transition(.identity)
+            }
+            Text(rest).font(CardLook.Role.figure.font).tracking(0).foregroundStyle(ClockInk.gray)
+        }
+        .font(CardLook.Role.hero.font).tracking(CardLook.Role.hero.tracking).monospacedDigit().lineLimit(1).fixedSize()
+        .foregroundStyle(ClockInk.white).frame(height:44)
+        .accessibilityElement(children:.ignore).accessibilityLabel(text(elapsed))
+    }
+}
+/// Compared before it is drawn, because the hundredths beside it change thirty times as often.
+private struct StopwatchSeconds:View,Equatable {
+    let text:String
+    let down:Bool
+    let still:Bool
+    var body:some View {RollingDigits(text:text,height:44,down:down,still:still)}
+}
+
+/// Start keeps its place under the pointer, whatever it says. The accent goes along to what comes next: to the lap
+/// while the time runs, back to the start while it rests.
+private struct StopwatchControls:View {
+    let run:ClockRun
+    let resets:Bool
+    let spot:FocusState<ClockSpot?>.Binding
+    let glide:Animation?
+    let toggle:()->Void
+    let lap:()->Void
+    let reset:()->Void
+    @Namespace private var plates
+    private var title:String {
+        run.running ? orbitText("Duraklat","Pause"):run.offset>0 ? orbitText("Sürdür","Resume"):orbitText("Başlat","Start")
+    }
+    var body:some View {
+        HStack(spacing:8) {
+            CounterButton(icon:run.running ? "pause.fill":"play.fill",title:title,hint:title,main:!run.running,plates:plates,playing:run.running,action:toggle)
+                .frame(width:136).focused(spot,equals:.start)
+            if run.running {
+                CounterButton(icon:"flag.fill",title:orbitText("Tur","Lap"),hint:orbitText("Tur","Lap"),main:true,plates:plates,action:lap)
+                    // The plate comes out from under the button that it leaves.
+                    .transition(.opacity).zIndex(-1)
+            } else {
+                Spacer(minLength:0)
+            }
+            if resets {
+                CounterButton(icon:"arrow.counterclockwise",hint:orbitText("Sıfırla","Reset"),action:reset).focused(spot,equals:.reset)
+                    .transition(.scale(scale:0.96).combined(with:.opacity))
+            }
+        }.frame(height:36).animation(glide,value:[run.running,resets])
+    }
+}
+
+private struct LapRow:View {
+    let number:Int
+    let split:String
+    let total:String
+    let fastest:Bool
+    let slowest:Bool
+    var body:some View {
+        HStack(spacing:0) {
+            Text(String(number)).cardText(.label,ClockInk.gray)
+            if fastest || slowest {
+                Image(systemName:fastest ? "arrow.down":"arrow.up").font(.system(size:11,weight:.medium))
+                    .foregroundStyle(fastest ? ClockInk.mint:ClockInk.gray).padding(.leading,8)
+                    .accessibilityLabel(fastest ? orbitText("En kısa","Fastest"):orbitText("En uzun","Slowest"))
+            }
+            Spacer(minLength:8)
+            Text(split).cardText(.title,fastest ? ClockInk.mint:ClockInk.white)
+            Text(total).cardText(.label,ClockInk.gray).frame(width:98,alignment:.trailing)
+        }.frame(height:20)
+    }
+}
+
+/// One part of a group that arrives as a wave.
+private struct WaveIn:ViewModifier,Animatable {
+    var run:Double
+    let index:Int
+    let count:Int
+    var animatableData:Double {get{run} set{run=newValue}}
+    func body(content:Content)->some View {
+        let share=CardArrival.share(run,index,of:count)
+        content.opacity(share).offset(y:8*(1-share))
+    }
+}
+
+/// A button of a counter. The main action stands on the accent, the others on a raised plate. Its word, its colour and
+/// its plate change on the way, so one action becomes the next one.
+struct CounterButton:View {
+    let icon:String
+    /// A button without a word is a square, one with an empty word only fills its room. What it does is in the hint.
+    var title:String?
+    let hint:String
+    var main=false
+    var height:CGFloat=36
+    /// Buttons of one place share one accent plate, which slides from one to the other.
+    var plates:Namespace.ID?
+    /// Play and pause are one shape that opens and closes. Nothing for every other symbol.
+    var playing:Bool?
+    let action:()->Void
+    @State private var over=false
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    private var shape:RoundedRectangle {RoundedRectangle(cornerRadius:height>30 ? 12:9,style:.continuous)}
+    @ViewBuilder private var plate:some View {
+        if !main {
+            shape.fill(over && enabled ? ClockInk.track:ClockInk.plate)
+        } else if let plates {
+            shape.fill(ClockInk.mint).matchedGeometryEffect(id:"main",in:plates)
+        } else {
+            shape.fill(ClockInk.mint)
+        }
+    }
+    var body:some View {
+        Button(action:action) {
+            HStack(spacing:6) {
+                if let playing {PlayMark(bars:playing ? 1:0).frame(width:11,height:12)} else {Image(systemName:icon)}
+                if let title,!title.isEmpty {Text(title).lineLimit(1).minimumScaleFactor(0.8)}
+            }
+            .font(.system(size:13,weight:.semibold)).contentTransition(.opacity)
+            .foregroundStyle(main ? ClockInk.black:ClockInk.white)
+            .frame(width:title==nil ? height:nil,height:height).frame(maxWidth:title==nil ? nil:.infinity)
+            .background {plate}.contentShape(Rectangle())
+        }
+        .buttonStyle(CardPress()).opacity(enabled ? 1:0.42)
+        .onHover {over=$0}.animation(CardLook.motion(.press,reduced:reduced),value:over)
+        .accessibilityLabel(hint).help(hint)
     }
 }

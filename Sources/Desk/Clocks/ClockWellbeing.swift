@@ -122,7 +122,7 @@ extension ClockTile {
                     let total=ClockMath.week(now).reduce(0){$0+logged($1,now)}
                     Text(orbitText("Son 7 gün · \(total/60) dk \(total%60) sn","Last 7 days · \(total/60) min \(total%60) s"))
                         .clockType(13,C.gray,.medium)
-                    weekBars(now,minimum:60)
+                    weekBars(now,minimum:60,run:1)
                 }
             }
         }.padding(.horizontal,2)
@@ -157,66 +157,93 @@ extension ClockTile {
         tile.options[key]=String(min(Int(Int32.max),int(key,0)+seconds))
     }
 
+    /// What a key changes stands at once. Only a click lets the water and the columns travel.
+    private var waterStill:Bool {!moving || NSApp?.currentEvent?.type == .keyDown}
+
     func water(_ now:Date)->some View {
         let key=ClockMath.dayKey(now)
         let state=ClockWater(count:logged(now,now),goal:tile.options["goal"])
-        let count=state.count,fraction=state.level
         let add=orbitText("Bir bardak ekle","Add a glass")
-        return HStack(spacing:16) {
-            Button {
-                guard live else{return}
-                ClockWater.change(&tile.options,key,by:1)
-            } label:{
-                ZStack {
-                    WaterLevel(fraction:fraction)
-                        .animation(moving ? .easeInOut(duration:0.2):nil,value:fraction)
-                    Image(systemName:state.completed ? "checkmark":"plus")
-                        .font(.system(size:19,weight:.semibold)).foregroundStyle(C.white)
-                        .frame(width:35,height:35).background(C.black.opacity(0.86),in:Circle())
-                }.frame(width:88,height:119).contentShape(Rectangle())
-            }.help(add).accessibilityLabel(add).accessibilityValue(state.label)
-            VStack(alignment:.leading,spacing:8) {
-                HStack(spacing:7) {
-                    Text(state.label).clockType(29,C.white,.semibold,minimum:0.44)
-                    Spacer(minLength:2)
-                    button("minus",orbitText("Bir bardak çıkar","Remove a glass")) {
-                        guard live else{return}
-                        ClockWater.change(&tile.options,key,by:-1)
-                    }.keyboardRest(count==0)
-                    button("slider.horizontal.3",orbitText("Hedef belirle","Set goal")) {showOptions.toggle()}
-                        .popover(isPresented:$showOptions) {
-                            ClockWaterGoal(tile:tile,initial:state.goal ?? 8)
-                        }
-                }
-                Text(orbitText("Bardak · Son 7 gün","Glasses · Last 7 days")).clockType(13,C.gray,.medium)
-                weekBars(now,minimum:state.goal ?? 1)
+        return Arriving(ready:true) {run in
+            HStack(spacing:16) {
+                Button {
+                    guard live else{return}
+                    ClockWater.change(&tile.options,key,by:1)
+                } label:{
+                    WaterGlass(state:state,still:waterStill,run:run).frame(width:84,height:128).contentShape(Rectangle())
+                }.help(add).accessibilityLabel(add).accessibilityValue(state.label)
+                VStack(alignment:.leading,spacing:0) {
+                    HStack(alignment:.top,spacing:8) {
+                        VStack(alignment:.leading,spacing:4) {
+                            Text(orbitText("Bardak","Glasses")).cardText(.label,C.gray)
+                            waterCount(state,run)
+                        }.accessibilityElement(children:.ignore).accessibilityLabel(orbitText("Bardak ","Glasses ")+state.label)
+                        Spacer(minLength:0)
+                        waterButtons(state,key).padding(.top,3)
+                    }
+                    Spacer(minLength:0)
+                    weekBars(now,minimum:state.goal ?? 1,run:run)
+                }.padding(.top,-3).padding(.bottom,-4).frame(height:128)
             }
-        }.padding(.horizontal,2)
+        }.padding(CardLook.inset-WidgetSize.inset)
     }
 
-    private func weekBars(_ now:Date,minimum:Int)->some View {
+    /// Three figures leave no room for the large digits beside the buttons.
+    private func waterCount(_ state:ClockWater,_ run:Double)->some View {
+        CardNumber(run:run,value:Double(state.count),unit:state.goal.map{"/ \($0)"} ?? "",role:state.count>99 ? .figure:.hero,
+                   color:C.white,quiet:C.gray) {OrbitFormat.current.number($0)}
+    }
+
+    private func waterButtons(_ state:ClockWater,_ key:String)->some View {
+        HStack(spacing:8) {
+            button("minus",orbitText("Bir bardak çıkar","Remove a glass")) {
+                guard live else{return}
+                ClockWater.change(&tile.options,key,by:-1)
+            }.keyboardRest(state.count==0)
+            button("slider.horizontal.3",orbitText("Hedef belirle","Set goal")) {showOptions.toggle()}
+                .popover(isPresented:$showOptions) {
+                    ClockWaterGoal(tile:tile,initial:state.goal ?? 8)
+                }
+        }
+    }
+
+    private func weekBars(_ now:Date,minimum:Int,run:Double)->some View {
         let days=ClockMath.week(now)
         let values=days.map{logged($0,now)}
-        let limit=max(minimum,values.max() ?? 0)
-        return HStack(alignment:.bottom,spacing:6) {
-            ForEach(days.indices,id:\.self) {index in
-                let date=days[index]
-                let unit=tile.kind == .water ? orbitText(" bardak",values[index]==1 ? " glass":" glasses"):orbitText(" sn"," s")
-                let label=dateLabel(date)+" · \(values[index])"+unit
-                VStack(spacing:5) {
-                    ZStack(alignment:.bottom) {
-                        RoundedRectangle(cornerRadius:4).fill(C.plate)
-                        if values[index]==0 {
-                            RoundedRectangle(cornerRadius:4).strokeBorder(C.gray.opacity(0.82),lineWidth:1)
-                        } else {
-                            RoundedRectangle(cornerRadius:4).fill(index==6 ? C.ice:C.ice.opacity(0.65))
-                                .frame(height:31*CGFloat(values[index])/CGFloat(limit))
-                        }
-                    }.frame(height:31)
-                    Text(date.formatted(.dateTime.weekday(.narrow).locale(locale))).clockType(12,index==6 ? C.ice:C.gray)
-                }.accessibilityElement().accessibilityLabel(label).help(label)
-            }
-        }.frame(height:50,alignment:.bottom)
+        let columns=days.indices.map {index->WeekColumns.Day in
+            let unit=tile.kind == .water ? orbitText(" bardak",values[index]==1 ? " glass":" glasses"):orbitText(" sn"," s")
+            return .init(letter:days[index].formatted(.dateTime.weekday(.narrow).locale(locale)),
+                         label:dateLabel(days[index])+" · \(values[index])"+unit,count:values[index])
+        }
+        return WeekColumns(days:columns,limit:max(minimum,values.max() ?? 0),still:waterStill,run:run)
+    }
+}
+
+/// The last seven days. The columns grow from their feet, one after the other, and only today has the accent.
+private struct WeekColumns:View,Animatable {
+    struct Day {let letter:String,label:String,count:Int}
+    let days:[Day]
+    let limit:Int
+    let still:Bool
+    var run:Double
+    var animatableData:Double {get{run} set{run=newValue}}
+    var body:some View {
+        HStack(alignment:.bottom,spacing:8) {
+            ForEach(days.indices,id:\.self) {index in column(days[index],index)}
+        }
+    }
+    private func column(_ day:Day,_ index:Int)->some View {
+        let today=index==days.count-1,tall:CGFloat=32
+        let share=Double(day.count)/Double(max(1,limit))*CardArrival.share(run,index,of:days.count)
+        return VStack(spacing:4) {
+            ZStack(alignment:.bottom) {
+                RoundedRectangle(cornerRadius:4,style:.continuous).fill(ClockInk.plate)
+                RoundedRectangle(cornerRadius:4,style:.continuous).fill(today ? ClockInk.ice:ClockInk.gray)
+                    .frame(height:share>0 ? max(3,tall*CGFloat(share)):0)
+                    .animation(CardLook.travel(reduced:still),value:[day.count,limit])
+            }.frame(height:tall)
+            Text(verbatim:day.letter).cardText(.note,today ? ClockInk.white:ClockInk.gray)
+        }.accessibilityElement().accessibilityLabel(day.label).help(day.label)
     }
 }
 
@@ -281,35 +308,71 @@ private struct BreathLines:View {
     }
 }
 
-private struct WaterLevel:View,Animatable {
+/// The glass of the day. A full one draws its check and closes the ring around it, once for each time the goal is reached.
+private struct WaterGlass:View {
+    let state:ClockWater
+    let still:Bool
+    let run:Double
+    var body:some View {
+        let done:CGFloat=state.completed ? 1:0
+        ZStack {
+            WaterLevel(fraction:state.level,swing:Double(state.count),run:run)
+                .animation(CardLook.travel(reduced:still),value:state.label)
+            ZStack {
+                Image(systemName:"plus").font(.system(size:16,weight:.semibold)).foregroundStyle(ClockInk.white).opacity(state.completed ? 0:1)
+                CheckMark().trim(from:0,to:done)
+                    .stroke(ClockInk.mint,style:StrokeStyle(lineWidth:2.5,lineCap:.round,lineJoin:.round)).frame(width:14,height:11)
+                Circle().trim(from:0,to:done).stroke(ClockInk.mint,style:StrokeStyle(lineWidth:2,lineCap:.round))
+                    .rotationEffect(.degrees(-90)).padding(1)
+            }.frame(width:36,height:36).background(ClockInk.black.opacity(0.86),in:Circle())
+                .animation(CardLook.motion(.arrive,reduced:still)?.delay(0.16),value:state.completed)
+        }
+    }
+}
+
+/// Water with one quiet wave on it. Each glass that comes sends a larger one to the right, each that goes one to the left.
+struct WaterLevel:View,Animatable {
     var fraction:Double
-    var animatableData:Double {get{fraction} set{fraction=newValue}}
+    /// How many glasses came so far. The water rests at every whole number.
+    var swing=0.0
+    /// Where the arrival of the card stands. The glass fills with the same single wave.
+    var run=1.0
+    var animatableData:AnimatablePair<AnimatablePair<Double,Double>,Double> {
+        get {.init(.init(fraction,swing),run)}
+        set {
+            fraction=newValue.first.first
+            swing=newValue.first.second
+            run=newValue.second
+        }
+    }
+    /// Points above the level at one place of the surface, from 0 at the left to 1 at the right. `room` is what the glass leaves.
+    nonisolated static func lift(_ place:Double,swing:Double,room:Double)->Double {
+        let push=sin(swing * .pi)
+        return min(max(0,room),2.5+6.5*push*push)*sin(2 * .pi*(place-swing))
+    }
     var body:some View {
         Canvas {ctx,size in
-            let w=size.width,h=size.height
-            let bounds=CGRect(origin:.zero,size:size).insetBy(dx:1,dy:1)
-            let glass=Path(roundedRect:bounds,cornerRadius:20,style:.continuous)
+            let w=Double(size.width),h=Double(size.height)
+            let share=CardArrival.share(run),level=min(1,max(0,fraction*share)),turn=swing+share
+            let glass=Path(roundedRect:CGRect(origin:.zero,size:size).insetBy(dx:0.75,dy:0.75),cornerRadius:16,style:.continuous)
             ctx.fill(glass,with:.color(ClockInk.plate))
-            ctx.clip(to:glass)
-            if fraction>0 {
-                let height=(1-fraction)*h
-                let amplitude=min(9,min(fraction,1-fraction)*h)
-                let start=CGPoint(x:0,y:height)
-                for i in 0...1 {
-                    var wave=Path()
-                    wave.move(to:start)
-                    let delta=i==0 ? -amplitude:amplitude
-                    wave.addCurve(to:CGPoint(x:w,y:height),
-                                  control1:CGPoint(x:w/3,y:height+delta),
-                                  control2:CGPoint(x:w*2/3,y:height-delta))
-                    wave.addLine(to:CGPoint(x:w,y:h))
-                    wave.addLine(to:CGPoint(x:0,y:h))
-                    wave.closeSubpath()
-                    let gradient=Gradient(colors:[ClockInk.ice.opacity(i==0 ? 0.5:1),ClockInk.violet])
-                    ctx.fill(wave,with:.linearGradient(gradient,startPoint:start,endPoint:CGPoint(x:0,y:h)))
+            if level>0 {
+                var inside=ctx
+                inside.clip(to:glass)
+                let top=(1-level)*h,room=min(level,1-level)*h
+                for back in [true,false] {
+                    var water=Path()
+                    water.move(to:CGPoint(x:0,y:h))
+                    for step in 0...28 {
+                        let place=Double(step)/28,lift=Self.lift(back ? 1-place:place,swing:turn,room:room)
+                        water.addLine(to:CGPoint(x:place*w,y:top-lift))
+                    }
+                    water.addLine(to:CGPoint(x:w,y:h))
+                    water.closeSubpath()
+                    inside.fill(water,with:.color(ClockInk.ice.opacity(back ? 0.4:0.86)))
                 }
             }
-            ctx.stroke(glass,with:.color(ClockInk.gray.opacity(0.48)),lineWidth:2.5)
+            ctx.stroke(glass,with:.color(ClockInk.track),lineWidth:1.5)
         }.accessibilityHidden(true)
     }
 }

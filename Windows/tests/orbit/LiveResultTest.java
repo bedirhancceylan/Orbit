@@ -142,7 +142,7 @@ public final class LiveResultTest {
             var g=img.createGraphics();g.setColor(background);g.fillRect(0,0,320,168);surface.printAll(g);g.dispose();
             for(int x:new int[]{30,160,290})for(int y:new int[]{20,84,148}){
                 double base=luminance(new Color(img.getRGB(x,y)));
-                for(var ink:List.of(CardStyle.SUB,CardStyle.BLUE,CardStyle.FG,CardStyle.MINT,CardStyle.GOLD,CardStyle.ROSE,CardStyle.VIOLET)){
+                for(var ink:List.of(CardStyle.SUB,CardStyle.BLUE,CardStyle.FG,CardStyle.MINT,CardStyle.GOLD,CardStyle.ROSE,CardLook.FAINT,CardLook.TRACE)){
                     minimum=Math.min(minimum,(luminance(ink)+.05)/(base+.05));
                 }
             }

@@ -212,6 +212,44 @@ final class MoneyTests: XCTestCase {
         XCTAssertEqual(example.pieces.map(\.quiet), [false])
         XCTAssertNil(example.reference)
     }
+    func testTheLineDrawsItselfWithoutAGapAndEndsNow() {
+        let plot = MarketPlot(reading(prices([1, 2, nil, nil, 3])), crypto: false, size: CGSize(width: 210, height: 122))
+        XCTAssertEqual(plot.tip(0), plot.points[0])
+        XCTAssertEqual(plot.tip(0.125), CGPoint(x: 29, y: 88.5))
+        XCTAssertNil(plot.tip(0.6), "There is no price above a gap")
+        XCTAssertEqual(plot.tip(1), plot.points[2])
+        XCTAssertNil(MarketPlot(reading([]), crypto: false, size: CGSize(width: 210, height: 122)).tip(1))
+    }
+    func testANewLineComesFromTheOldOneWithoutMovingInTime() {
+        let size = CGSize(width: 210, height: 122)
+        let old = MarketPlot(reading(prices([1, 2, nil, nil, 3])), crypto: false, size: size), new = MarketPlot(reading(prices([3, 1, 2, 2, 1])), crypto: false, size: size)
+        let former = new.points.map { old.height(at: $0.x) }
+        XCTAssertEqual(former, [116, 61, nil, nil, 6])
+        let first = new.coming(from: former, 0), half = new.coming(from: former, 0.5)
+        XCTAssertEqual(first.points.map(\.x), new.points.map(\.x))
+        XCTAssertEqual(first.points[0].y, old.points[0].y)
+        XCTAssertEqual(first.points[2].y, new.points[2].y, "Nothing was there before, so nothing travels")
+        XCTAssertEqual(half.points[0].y, (old.points[0].y + new.points[0].y) / 2)
+        XCTAssertEqual(new.coming(from: former, 1).points, new.points)
+        XCTAssertEqual(new.coming(from: [], 0).points, new.points)
+    }
+    func testTheSmallLineMovesLikeTheLargeOne() {
+        let size = CGSize(width: 200, height: 40), runs = [[CGPoint(x: 1, y: 30), CGPoint(x: 51, y: 10)], [CGPoint(x: 101, y: 20)], [CGPoint(x: 151, y: 12), CGPoint(x: 196, y: 4)]]
+        let plot = MarketPlot(runs, size: size)
+        XCTAssertEqual(plot.points, runs.flatMap { $0 })
+        XCTAssertEqual(plot.pieces.map(\.points), [runs[0], runs[2]])
+        XCTAssertEqual(plot.alone, runs[1])
+        XCTAssertEqual(plot.height(at: 26), 20)
+        XCTAssertNil(plot.tip(0.4), "A gap stays a gap while the line draws itself")
+        XCTAssertEqual(plot.tip(1), runs[2][1])
+        XCTAssertNil(MarketPlot([], size: size).tip(0.5))
+    }
+    func testAnArrivingNumberKeepsItsWidth() {
+        XCTAssertEqual(MoneyText.counted("24,20", 0), "00,00")
+        XCTAssertEqual(MoneyText.counted("24,20", 0.5), "12,10")
+        XCTAssertEqual(MoneyText.counted("−1.043.250,99", 0.9), "−0.032.140,88")
+        for text in ["24,20", "−1.043.250,99", "48,2 Mn", "—"] { XCTAssertEqual(MoneyText.counted(text, 1), text) }
+    }
     func testThePointerFindsOnlyMeasuredSamples() {
         let plot = MarketPlot(reading(prices([1, 2, nil, nil, 3])), crypto: false, size: CGSize(width: 210, height: 122))
         XCTAssertEqual(plot.nearest(4), 0)

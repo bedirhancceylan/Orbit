@@ -183,13 +183,8 @@ struct SystemAudioReading {
 
 struct SensorAudioPreview: View {
     var body: some View {
-        VStack(spacing: 9) {
-            SensorAudioChannel(value: .init(input: false, devices: [.init(id: 1, name: orbitText("Kulaklık", "Headphones"))],
-                                            id: 1, volume: 0.72), refresh: nil)
-            Divider()
-            SensorAudioChannel(value: .init(input: true, devices: [.init(id: 2, name: orbitText("Dahili mikrofon", "Internal microphone"))],
-                                            id: 2, volume: 0.45), refresh: nil)
-        }.padding(.horizontal, 3)
+        SensorAudioPair(output: .init(input: false, devices: [.init(id: 1, name: orbitText("Kulaklık", "Headphones"))], id: 1, volume: 0.72),
+                        input: .init(input: true, devices: [.init(id: 2, name: orbitText("Dahili mikrofon", "Internal microphone"))], id: 2, volume: 0.45))
     }
 }
 
@@ -197,105 +192,329 @@ struct SystemAudio: View {
     @StateObject private var session = MeterSession()
     @State private var client = UUID()
     @State private var visible = false
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         ZStack {
             Color.clear
-            if let audio = session.snapshot?.audio {
-                VStack(spacing: 9) {
-                    SensorAudioChannel(value: audio.output, refresh: session.refreshDevices)
-                    Divider()
-                    SensorAudioChannel(value: audio.input, refresh: session.refreshDevices)
-                }.padding(.horizontal, 3)
-            } else { Text(SystemText.wait) }
+            Arriving(ready: session.snapshot?.audio != nil) { run in
+                if let audio = session.snapshot?.audio {
+                    SensorAudioPair(output: audio.output, input: audio.input, stamp: session.snapshot?.measuredAt, run: run, refresh: session.refreshDevices)
+                } else { Text(SystemText.wait).cardText(.title, SystemPalette(scheme).text) }
+            }
         }.background(MeterVisibility(visible: $visible))
             .onChange(of: visible, initial: true) { _, on in session.observe(client, query: .audio, enabled: on) }
             .onDisappear { session.observe(client, query: .audio, enabled: false) }
     }
 }
 
+/// What is heard and what is recorded, one above the other.
+struct SensorAudioPair: View {
+    let output: DeskAudio.Channel
+    let input: DeskAudio.Channel
+    /// When both were read.
+    var stamp: Date?
+    var run = 1.0
+    var refresh: (() -> Void)?
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        VStack(spacing: 0) {
+            SensorAudioChannel(value: output, stamp: stamp, run: run, refresh: refresh)
+            Spacer(minLength: 0)
+            Rectangle().fill(SystemPalette(scheme).plate).frame(height: 1)
+            Spacer(minLength: 0)
+            SensorAudioChannel(value: input, stamp: stamp, run: run, refresh: refresh)
+        // The card already leaves 16 points around its content, and the first line begins five points below its box.
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.bottom, CardLook.inset - WidgetSize.inset)
+    }
+}
+
+/// Where the knob of a volume bar stands and how it gets there.
+enum VolumeWay {
+    static let knob: CGFloat = 14
+
+    private static func share(_ percent: Double) -> CGFloat { percent.isFinite ? CGFloat(min(1, max(0, percent / 100))) : 0 }
+    /// The middle of the knob. It never leaves the bar, also when a spring shoots over its goal.
+    static func place(_ percent: Double, in width: CGFloat) -> CGFloat { knob / 2 + max(0, width - knob) * share(percent) }
+    /// A bar without a knob ends at its value.
+    static func end(_ percent: Double, in width: CGFloat) -> CGFloat { width * share(percent) }
+    static func percent(at x: CGFloat, in width: CGFloat) -> Double { min(100, max(0, Double((x - knob / 2) / max(1, width - knob)) * 100)) }
+    /// A key answers at once and under the hand the knob stays with the pointer. Everything else lets it travel.
+    static func pace(after event: NSEvent.EventType?, reduced: Bool) -> Animation? {
+        switch event {
+        case .some(.keyDown), .some(.leftMouseDragged), .some(.scrollWheel): return nil
+        default: return CardLook.travel(reduced: reduced)
+        }
+    }
+}
+
+/// The volume of a device. The bar travels to a level that was set somewhere else, and the pointer can catch it on its way.
+struct VolumeBar: View {
+    /// In percent.
+    @Binding var level: Double
+    /// False for an example. Nothing lies over its bar that could take a click.
+    var live = true
+    /// A bar that nobody may move is neutral and has no knob.
+    var enabled = true
+    var label = ""
+    /// Whose level it is. A drag ends when another device takes its place.
+    var owner = AnyHashable(0)
+    /// Where the arrival of the card stands.
+    var run = 1.0
+    /// The wheel moves it while it has the keys.
+    var wheel = false
+    var editing: (Bool) -> Void = { _ in }
+    @State private var over = false
+    @State private var held = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        let p = SystemPalette(scheme), large = enabled && (over || held)
+        VolumeTrack(percent: level, run: run, tint: enabled ? p.mint : p.lilac, plate: p.plate, knob: enabled ? p.text : nil, large: large)
+            .animation(VolumeWay.pace(after: NSApp?.currentEvent?.type, reduced: reduced), value: level)
+            .animation(CardLook.motion(.press, reduced: reduced), value: large)
+            .frame(height: VolumeWay.knob)
+            .overlay {
+                if live {
+                    VolumeGrip(level: $level, enabled: enabled, label: label, wheel: wheel) { on in
+                        held = on
+                        editing(on)
+                    }.id(owner).padding(.vertical, -5)
+                }
+            }
+            .onHover { over = $0 }
+            .onChange(of: owner) { held = false }
+    }
+}
+
+/// The painted bar. The level and the arrival share one motion, so a new level on the way is only a new goal.
+private struct VolumeTrack: View, Animatable {
+    var percent: Double
+    var run: Double
+    let tint: Color
+    let plate: Color
+    let knob: Color?
+    let large: Bool
+    var animatableData: AnimatablePair<Double, Double> {
+        get { .init(percent, run) }
+        set { (percent, run) = (newValue.first, newValue.second) }
+    }
+    var body: some View {
+        GeometryReader { room in
+            let shown = percent * CardArrival.share(run), width = room.size.width
+            let end = knob == nil ? VolumeWay.end(shown, in: width) : VolumeWay.place(shown, in: width)
+            ZStack(alignment: .leading) {
+                Capsule().fill(plate).frame(height: 6)
+                Capsule().fill(tint).frame(width: end, height: 6)
+                if let knob {
+                    Circle().fill(knob).frame(width: VolumeWay.knob, height: VolumeWay.knob)
+                        .scaleEffect(large ? 1 : 0.86).offset(x: end - VolumeWay.knob / 2)
+                }
+            }.frame(height: room.size.height)
+        }.accessibilityHidden(true)
+    }
+}
+
+/// Takes the pointer, the keys and VoiceOver for the bar that is painted below it. Only a person can write through the
+/// binding. A new reading moves the slider without its action.
+private struct VolumeGrip: NSViewRepresentable {
+    @Binding var level: Double
+    let enabled: Bool
+    let label: String
+    let wheel: Bool
+    let editing: (Bool) -> Void
+
+    func makeNSView(context: Context) -> VolumeKnob {
+        let view = VolumeKnob(frame: .init(x: 0, y: 0, width: 96, height: 24))
+        view.minValue = 0
+        view.maxValue = 100
+        view.target = view
+        view.action = #selector(VolumeKnob.changed)
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return view
+    }
+    func updateNSView(_ view: VolumeKnob, context: Context) {
+        view.isEnabled = enabled
+        view.binding = enabled ? $level : nil
+        view.editing = editing
+        view.wheel = wheel
+        view.setAccessibilityLabel(label)
+        if !view.held { view.doubleValue = level }
+    }
+    static func dismantleNSView(_ view: VolumeKnob, coordinator: ()) {
+        view.binding = nil
+        view.editing = nil
+    }
+}
+
+final class VolumeKnob: DeskSlider {
+    var binding: Binding<Double>?
+    var editing: ((Bool) -> Void)?
+    var wheel = false
+    private(set) var held = false
+    private var offset: CGFloat = 0
+    override var acceptsFirstResponder: Bool { isEnabled }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+    /// The card paints the bar.
+    override func draw(_ dirtyRect: NSRect) {}
+    override var focusRingMaskBounds: NSRect { bounds.insetBy(dx: 0, dy: max(0, (bounds.height - VolumeWay.knob) / 2)) }
+    override func drawFocusRingMask() {
+        let bar = focusRingMaskBounds
+        NSBezierPath(roundedRect: bar, xRadius: bar.height / 2, yRadius: bar.height / 2).fill()
+    }
+    @objc func changed() {
+        guard isEnabled else { return }
+        binding?.wrappedValue = doubleValue
+    }
+    func move(_ value: Double) {
+        guard isEnabled, value.isFinite else { return }
+        doubleValue = min(100, max(0, value.rounded()))
+        changed()
+    }
+    private func follow(_ event: NSEvent) {
+        guard held else { return }
+        move(VolumeWay.percent(at: convert(event.locationInWindow, from: nil).x - offset, in: bounds.width))
+    }
+    override func mouseDown(with event: NSEvent) {
+        guard isEnabled else { return }
+        window?.makeFirstResponder(self)
+        // A press on the knob holds it where it was taken. Beside it the knob comes to the pointer.
+        let away = convert(event.locationInWindow, from: nil).x - VolumeWay.place(doubleValue, in: bounds.width)
+        offset = abs(away) <= VolumeWay.knob / 2 ? away : 0
+        held = true
+        editing?(true)
+        follow(event)
+    }
+    override func mouseDragged(with event: NSEvent) { follow(event) }
+    override func mouseUp(with event: NSEvent) {
+        follow(event)
+        guard held else { return }
+        held = false
+        editing?(false)
+    }
+    override func scrollWheel(with event: NSEvent) {
+        guard wheel, window?.firstResponder === self, event.momentumPhase.isEmpty else { nextResponder?.scrollWheel(with: event); return }
+        let delta = event.scrollingDeltaY != 0 ? event.scrollingDeltaY : event.scrollingDeltaX
+        if delta != 0 { move(doubleValue + (delta > 0 ? 1 : -1) * max(1, min(6, abs(delta)))) }
+    }
+    override func keyDown(with event: NSEvent) {
+        switch event.keyCode {
+        case 123, 125: move(doubleValue - 1)
+        case 124, 126: move(doubleValue + 1)
+        case 115: move(0)
+        case 119: move(100)
+        default: super.keyDown(with: event)
+        }
+    }
+}
+
 struct SensorAudioChannel: View {
     let value: DeskAudio.Channel
+    var stamp: Date?
+    var run = 1.0
     let refresh: (() -> Void)?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var edit = AudioEdit()
     @State private var lastDevice: UInt32?
     @State private var issue = false
+    /// What was just set, until the Mac has been read again. Without it the bar would go back for a moment.
+    @State private var kept: Float?
+    @State private var way = CardNumber.Way()
+    private var p: SystemPalette { .init(scheme) }
+    private var label: String { value.input ? orbitText("Mikrofon", "Microphone") : orbitText("Ses çıkışı", "Audio output") }
+    private var title: String {
+        let gone = orbitText("Aygıt bağlantısı kesildi", "Device disconnected")
+        switch value.availability {
+        case .ready: return value.selection.map(value.title) ?? "—"
+        case .noDevices: return lastDevice == nil ? orbitText("Aygıt bulunamadı", "No devices found") : gone
+        case .unavailable: return orbitText("Aygıtlar okunamadı", "Devices unavailable")
+        case .disconnected: return gone
+        }
+    }
+    /// The sign tells how loud it is, in four steps.
+    static func symbol(input: Bool, percent: Double?) -> String {
+        guard let percent else { return input ? "mic" : "speaker.wave.2" }
+        if input { return percent < 0.5 ? "mic.slash" : "mic" }
+        return percent < 0.5 ? "speaker.slash" : percent < 34 ? "speaker.wave.1" : percent < 67 ? "speaker.wave.2" : "speaker.wave.3"
+    }
 
     var body: some View {
-        let p = SystemPalette(scheme)
-        let label = value.input ? orbitText("Mikrofon", "Microphone") : orbitText("Ses çıkışı", "Audio output")
-        let tint = value.input ? p.mint : p.aqua
-        let disconnected = orbitText("Aygıt bağlantısı kesildi", "Device disconnected")
-        let selection = value.selection
-        let title: String
-        switch value.availability {
-        case .ready: title = selection.map(value.title) ?? "—"
-        case .noDevices: title = lastDevice == nil ? orbitText("Aygıt bulunamadı", "No devices found") : disconnected
-        case .unavailable: title = orbitText("Aygıtlar okunamadı", "Devices unavailable")
-        case .disconnected: title = disconnected
+        let target = AudioEdit.Target(value), selected = value.selection != nil
+        let level = selected && (refresh == nil || target != nil) ? value.volume : nil
+        let held = edit.owner == target ? edit.temporary : nil
+        let percent = level.map { Double(held ?? kept ?? $0) * 100 }
+        VStack(spacing: 10) {
+            HStack(spacing: 0) {
+                Image(systemName: Self.symbol(input: value.input, percent: percent)).font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(p.sub).frame(width: 24, alignment: .leading).accessibilityHidden(true)
+                Text(issue ? orbitText("Değiştirilemedi", "Change failed") : label).cardText(.label, issue ? p.warm : p.sub)
+                    .fixedSize().layoutPriority(1)
+                Spacer(minLength: 12)
+                device
+            }.frame(height: 20)
+            Group {
+                if let percent { bar(percent, target) }
+                else if selected {
+                    Text(value.fixed ? orbitText("Düzey ayarlanamıyor", "Volume fixed") : SystemText.unavailable).cardText(.note, p.faint)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }.frame(height: VolumeWay.knob)
         }
-        let target = AudioEdit.Target(value)
-        return HStack(spacing: 12) {
-            Image(systemName: value.input ? "mic" : "speaker.wave.2").font(.system(size: 21, weight: .medium))
-                .foregroundStyle(tint).frame(width: 38, height: 38)
-                .background(p.plate, in: RoundedRectangle(cornerRadius: 11))
-            VStack(alignment: .leading, spacing: 7) {
-                HStack {
-                    Text(label).font(.system(size: 13, weight: .semibold)).layoutPriority(1)
-                    Spacer(minLength: 2)
-                    if refresh != nil, !value.devices.isEmpty {
-                        Menu {
-                            ForEach(value.devices) { endpoint in
-                                Button {
-                                    guard value.select(endpoint.id) else { issue = true; refresh?(); return }
-                                    issue = false
-                                    edit.end()
-                                    refresh?()
-                                } label: {
-                                    if endpoint.id == value.id { Label(value.title(endpoint), systemImage: "checkmark") }
-                                    else { Text(value.title(endpoint)) }
-                                }.disabled(endpoint.identity?.isEmpty != false)
-                            }
-                        } label: {
-                            Text(title).truncationMode(.middle).foregroundStyle(p.sub)
-                        }.menuStyle(.borderlessButton).fixedSize(horizontal: false, vertical: true)
-                            .accessibilityLabel(label).accessibilityValue(title)
-                    } else {
-                        Text(title).font(.system(size: 12)).foregroundStyle(p.sub).truncationMode(.middle)
-                    }
-                }
-                if let level = value.volume, selection != nil, refresh == nil || target != nil {
-                    let current = edit.owner == target ? edit.temporary ?? level : level
-                    HStack(spacing: 10) {
-                        if refresh == nil { SystemBar(value: Double(level), color: tint) }
-                        else if let target {
-                            WidgetSlider(value: Binding(get: { Double(current) }, set: { volume in
-                                issue = !edit.write(Float(volume), for: target, using: value.changeVolume)
-                                if issue || edit.owner == nil { refresh?() }
-                            }), in: 0...1, onEditingChanged: { editing in
-                                if editing { edit.begin(target) }
-                                else { edit.end(); refresh?() }
-                            }).id(target).accessibilityLabel(label)
-                        }
-                        Text(SystemText.percent(Double(current))).monospacedDigit()
-                            .font(.system(size: 12, weight: .semibold)).frame(width: 45, alignment: .trailing)
-                    }
-                } else if selection != nil {
-                    Text(value.fixed ? orbitText("Düzey ayarlanamıyor", "Volume fixed") : SystemText.unavailable)
-                        .font(.system(size: 12)).foregroundStyle(p.sub)
-                }
-                if issue {
-                    Text(SystemText.unavailable).font(.system(size: 11)).foregroundStyle(p.warm)
-                }
-            }
-        }
-        .foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.76).frame(height: 60)
-        .onChange(of: selection?.id, initial: true) { _, id in
+        .frame(height: 44)
+        .onChange(of: value.selection?.id, initial: true) { _, id in
             if let id { lastDevice = id }
         }
+        .onChange(of: stamp) { if edit.owner == nil { kept = nil } }
         .onChange(of: target) { _, _ in
             edit.end()
             issue = false
+            kept = nil
         }
+    }
+
+    @ViewBuilder private var device: some View {
+        if refresh != nil, !value.devices.isEmpty {
+            Menu {
+                ForEach(value.devices) { endpoint in
+                    Button {
+                        guard value.select(endpoint.id) else { issue = true; refresh?(); return }
+                        issue = false
+                        edit.end()
+                        refresh?()
+                    } label: {
+                        if endpoint.id == value.id { Label(value.title(endpoint), systemImage: "checkmark") }
+                        else { Text(value.title(endpoint)) }
+                    }.disabled(endpoint.identity?.isEmpty != false)
+                }
+            } label: {
+                Text(title).cardText(.label, p.text).truncationMode(.middle)
+            }.menuStyle(.borderlessButton).fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(label).accessibilityValue(title)
+        } else {
+            Text(title).cardText(.label, p.text).truncationMode(.middle)
+        }
+    }
+
+    private func bar(_ percent: Double, _ target: AudioEdit.Target?) -> some View {
+        let text = SystemText.percent(percent / 100), quick = edit.owner != nil || NSApp?.currentEvent?.type == .keyDown
+        return HStack(spacing: 12) {
+            VolumeBar(level: Binding(get: { percent }, set: { write($0, for: target) }), live: refresh != nil,
+                      label: label, owner: AnyHashable(target), run: run) { editing in
+                guard let target else { return }
+                if editing { edit.begin(target) } else { edit.end(); refresh?() }
+            }
+            RollingDigits(text: text, height: 18, down: way.falls(percent.rounded()), still: reduced || quick)
+                .cardText(.title, p.text).fixedSize().frame(width: 44, alignment: .trailing)
+        }
+    }
+
+    private func write(_ percent: Double, for target: AudioEdit.Target?) {
+        guard let target else { return }
+        let level = Float(percent / 100)
+        issue = !edit.write(level, for: target, using: value.changeVolume)
+        kept = issue ? nil : level
+        if issue || edit.owner == nil { refresh?() }
     }
 }

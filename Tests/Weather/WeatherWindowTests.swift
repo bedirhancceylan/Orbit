@@ -6,17 +6,25 @@ final class WeatherWindowTests:XCTestCase {
         let saved=OrbitLanguage.snapshot
         defer {OrbitLanguage.snapshot=saved}
         let hours=["11:00","12:00","13:00","14:00"]
+        func say(_ amounts:[Double?])->String {RainWindow.summary(hours:hours,amounts:amounts)}
         OrbitLanguage.snapshot=OrbitFormat(choice:.turkish)
-        XCTAssertEqual(RainWindow.summary(hours:hours,amounts:[0,nil,0,1]),"14:00 · 1 mm")
-        XCTAssertEqual(RainWindow.summary(hours:hours,amounts:[0,nil,0,0]),"–")
-        XCTAssertEqual(RainWindow.summary(hours:hours,amounts:[0,0,0,0]),"Bu aralıkta yağış görünmüyor")
-        XCTAssertEqual(RainWindow.summary(hours:hours,amounts:[0,0,3.2,nil]),"İlk yağış tahmini · 13:00 · 3,2 mm")
+        XCTAssertEqual(say([0,0,0,0]),"14:00’e kadar yağmur yok")
+        XCTAssertEqual(say([0,0,3.2,nil]),"İlk yağış 13:00 · 3,2 mm")
+        XCTAssertEqual(say([0.4,0,0,0]),"Bu saatte yağış · 0,4 mm")
+        XCTAssertEqual(say([0,nil,0,1]),"Yağış 14:00 · 1 mm","The hour that is missing may be wet too")
+        XCTAssertEqual(say([0,nil,0,0]),"12:00’ye kadar yağmur yok","Nothing is promised beyond the gap")
+        XCTAssertEqual(say([nil,0,0,0]),"Yağış bilgisi eksik")
+        XCTAssertEqual(say([0,0]),"Yağış bilgisi eksik")
+        XCTAssertEqual(RainWindow.summary(hours:["21:00","22:00"],amounts:[0,0]),"22:00’ye kadar yağmur yok")
+        XCTAssertEqual(RainWindow.summary(hours:["21:00","2x:00"],amounts:[0,0]),"Yağış bilgisi eksik")
         XCTAssertEqual(RainWindow.amount(nil),"–")
         XCTAssertEqual(RainWindow.amount(0),"0 mm")
         OrbitLanguage.snapshot=OrbitFormat(choice:.english,region:Locale(identifier:"en_US"))
-        XCTAssertEqual(RainWindow.summary(hours:hours,amounts:[0,0,3.2,nil]),"First expected rain · 1:00 PM · 3.2 mm")
-        XCTAssertEqual(RainWindow.summary(hours:hours,amounts:[0,nil,0,1]),"2:00 PM · 1 mm")
-        XCTAssertEqual(RainWindow.summary(hours:hours,amounts:[0,0,0,0]),"No rain forecast in this window")
+        XCTAssertEqual(say([0,0,0,0]),"No rain until 2:00 PM")
+        XCTAssertEqual(say([0,0,3.2,nil]),"First rain 1:00 PM · 3.2 mm")
+        XCTAssertEqual(say([0.4,0,0,0]),"Rain this hour · 0.4 mm")
+        XCTAssertEqual(say([0,nil,0,1]),"Rain 2:00 PM · 1 mm")
+        XCTAssertEqual(say([nil,nil,nil,nil]),"Rain data incomplete")
     }
 
     func testTheChosenHourSurvivesARefreshAtTheNextHour() {
@@ -36,18 +44,12 @@ final class WeatherWindowTests:XCTestCase {
         XCTAssertEqual(RainWindow.follow(4,from:night,to:later),3)
     }
 
-    @MainActor func testAFailedRefreshKeepsHoursThatStillLieAhead() {
-        let saved=OrbitLanguage.snapshot
-        defer {OrbitLanguage.snapshot=saved}
+    func testAFailedRefreshKeepsHoursThatStillLieAhead() {
         let now=Date(timeIntervalSince1970:1_800_000_000)
         XCTAssertTrue(RainWindow.usable(now-900,at:now))
         XCTAssertFalse(RainWindow.usable(now-10*3600,at:now))
         XCTAssertFalse(RainWindow.usable(now+60,at:now))
         XCTAssertFalse(RainWindow.usable(nil,at:now))
-        OrbitLanguage.english=false
-        XCTAssertEqual(RainWindow.failed("14:05"),"Yenilenemedi · 14:05 verisi")
-        OrbitLanguage.english=true
-        XCTAssertEqual(RainWindow.failed("2:05 PM"),"Couldn’t refresh · data from 2:05 PM")
     }
 
     func testForecastUsesTheFollowingHourlyTotalAndPreservesUnknownValues() throws {

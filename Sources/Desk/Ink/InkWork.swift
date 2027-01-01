@@ -10,6 +10,9 @@ struct InkTask {
     var canResume=false
     var hasResumePoint=false
     var local=true
+    /// Tells the rows apart, so one that leaves does not become its neighbour.
+    var id=""
+    var key:String {id.isEmpty ? title:id}
 
     var canFocus:Bool {!done && available && local}
     func rowControl(at index:Int)->(action:InkAction,symbol:String,title:String) {
@@ -185,16 +188,19 @@ struct InkTasks:View {
         draft=row
     }
     var body:some View {
-        Group {
-            // Tasks leave a locked screen, and a session rests behind other windows.
-            // The card itself stays, or the desktop would come back with a hole in it.
-            if desk.isDesktopIdle || !visible && desk.linkedStudyTimer(for:tile) != nil {
-                InkColor.black.frame(width:320,height:168).accessibilityHidden(true)
-            } else if let timer=desk.linkedStudyTimer(for:tile),let row=session.linkedTask(for:timer) {
-                StudyTaskActive(tile:tile,timer:timer,row:row)
-                    .padding(.horizontal,22).frame(width:320,height:168).foregroundStyle(.white)
-                    .background(InkColor.black).environment(\.colorScheme,.dark)
-            } else {list}
+        // It stands around everything that a locked screen takes away, so the tasks arrive once.
+        Arriving(ready:visible) {run in
+            Group {
+                // Tasks leave a locked screen, and a session rests behind other windows.
+                // The card itself stays, or the desktop would come back with a hole in it.
+                if desk.isDesktopIdle || !visible && desk.linkedStudyTimer(for:tile) != nil {
+                    InkColor.black.frame(width:320,height:168).accessibilityHidden(true)
+                } else if let timer=desk.linkedStudyTimer(for:tile),let row=session.linkedTask(for:timer) {
+                    StudyTaskActive(tile:tile,timer:timer,row:row)
+                        .frame(width:320,height:168).foregroundStyle(.white)
+                        .background(InkColor.black).environment(\.colorScheme,.dark)
+                } else {list}
+            }.environment(\.campusRun,run)
         }
         .popover(item:$draft){row in StudyTaskSession(tile:tile,row:row,minutes:draftMinutes)}
         .popover(isPresented:Binding(get:{resumeID != nil},set:{if !$0 {resumeID=nil}})) {
@@ -219,7 +225,7 @@ struct InkTasks:View {
                     course:row.course,done:row.finished != nil,available:allowed,
                     progress:linked ? active.map{1-$0.timer.fraction(at:tick)}:nil,
                     canResume:session.resumeRow(row.id) != nil,hasResumePoint:session.hasResumePoint(for:row),
-                    local:row.remoteID==nil)
+                    local:row.remoteID==nil,id:row.id.uuidString)
             }
             InkSurface(state:.tasks(data)){event in
                 switch event {
@@ -313,9 +319,9 @@ struct InkToday:View {
             let now=store.now()
             if desk.failure != nil && desk.saveIssue?.canRetry != true {
                 Text(orbitText("Kayıt okunamadı","History unavailable"))
-                    .frame(width:320,height:320).background(Color.rgb(0x090a0d))
+                    .cardText(.label).frame(width:320,height:320).background(InkColor.hex(CardLook.ground))
             } else {
-                StudyWeekCard(now:now,archive:store.report(),live:social.counterDay ?? [],desk:desk,palette:store.palette())
+                StudyWeekCard(now:now,archive:store.report(),live:social.counterDay ?? [],desk:desk,palette:store.palette(),seen:visible)
             }
         }
     }

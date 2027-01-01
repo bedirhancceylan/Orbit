@@ -401,7 +401,7 @@ struct OrbitSettings:View {
                     .buttonStyle(ShellButton(.primary)).keyboardShortcut(.defaultAction)
             }
             ScrollView {
-                VStack(alignment:.leading,spacing:22) {
+                VStack(alignment:.leading,spacing:24) {
                     general
                     appearance
                     placement
@@ -411,7 +411,7 @@ struct OrbitSettings:View {
                         Button(orbitText("Orbit Hakkında","About Orbit")){desk.about()}
                         Button(orbitText("Yardım","Help")){desk.help()}
                     }.buttonStyle(ShellButton(.quiet))
-                }.padding(.horizontal,22).padding(.bottom,20)
+                }.padding(.horizontal,CardLook.inset).padding(.bottom,CardLook.inset)
             }
         }.frame(width:512,height:independent ? nil:min(622,max(320,(desk.window?.contentLayoutRect.height ?? 674)-38)))
             .background(style.window).foregroundStyle(style.text).tint(style.accent)

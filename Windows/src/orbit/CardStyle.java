@@ -12,18 +12,23 @@ import javax.swing.text.StyleContext;
 
 /** Shared vector controls, unscaled fonts and durable surface colors. */
 final class CardStyle {
-    static final Color FG=new Color(0xf7f9fc),SUB=new Color(0xbbc2cf),MINT=new Color(0x91f5d2),
-        ON=new Color(0x0d211c),BLUE=new Color(0x87b9ff),VIOLET=new Color(0xc0a8ff),
-        CYAN=new Color(0x65e7e1),GOLD=new Color(0xffbe70),ROSE=new Color(0xff98a0),
-        FIELD=new Color(0x1c222c),TRACK=new Color(0x333b4b),EDGE=new Color(255,255,255,26);
+    /** The names that the cards use for the colors of CardLook. BLUE is data that is neither good nor bad. */
+    static final Color FG=CardLook.TEXT,SUB=CardLook.QUIET,MINT=CardLook.ACCENT,ON=CardLook.ON_ACCENT,BLUE=CardLook.DATA,
+        CYAN=CardLook.ACCENT,GOLD=CardLook.CAUTION,ROSE=CardLook.CRITICAL,FIELD=CardLook.RAISED,EDGE=new Color(255,255,255,26);
     private static final boolean WINDOWS=System.getProperty("os.name","").startsWith("Windows");
-    private static final Font[] words={face(WINDOWS?"Segoe UI":Font.DIALOG,Font.PLAIN),face(WINDOWS?"Segoe UI":Font.DIALOG,Font.BOLD)};
+    /** Plain, strong for a number and strong for a title. Nothing on a card is bold: Segoe UI has one weight between
+     * plain and bold, other systems two. */
+    private static final Font[] words={face(WINDOWS?"Segoe UI":Font.DIALOG,Font.PLAIN),strong(WINDOWS?"Segoe UI Semibold":"Inter Medium"),strong(WINDOWS?"Segoe UI Semibold":"Inter SemiBold")};
+    private static Font strong(String family){
+        var font=face(family,Font.PLAIN);
+        return font.getFamily(Locale.ROOT).startsWith("Dialog")?face(WINDOWS?"Segoe UI":Font.DIALOG,Font.BOLD):font;
+    }
     private static final Font code=face(WINDOWS?"Consolas":Font.MONOSPACED,Font.PLAIN);
     /** A font from a style context knows where to find the letters it does not have
      * itself. Plain "Segoe UI" draws an empty box for an emoji, for a song from Japan
      * and even for a check mark. */
     private static Font face(String family,int weight){return new StyleContext().getFont(family,weight,14);}
-    static Font font(int weight,int size){return words[weight&Font.BOLD].deriveFont((float)size);}
+    static Font font(int weight,int size){return words[(weight&Font.BOLD)==0?0:size==15||size==16?2:1].deriveFont((float)size);}
     static Font mono(int size){return code.deriveFont((float)size);}
     private static final Map<Double,Graphics2D> rulers=new ConcurrentHashMap<>();
     /** The widths that Cards.quality paints with. Rounded ones pull the letters of a word
@@ -71,11 +76,20 @@ final class CardStyle {
         }
         return original.substring(0,good)+"…";
     }
+    /** A control of 36 and more is a little rounder than a small one. */
+    static int arc(int height){return height>=34?24:18;}
+    /** The next step of a surface. A light one becomes lighter, one without a plate gets its first. */
+    static Color raised(Color color){
+        if(color.getAlpha()==0)return CardLook.RAISED;
+        if(color.getAlpha()<255)return new Color(color.getRed(),color.getGreen(),color.getBlue(),Math.min(255,color.getAlpha()*2));
+        if(color.getGreen()>120)return CardLook.mix(color,Color.WHITE,.22);
+        return color.equals(CardLook.RAISED)?CardLook.ACTIVE:CardLook.mix(color,CardLook.TEXT,.1);
+    }
     static void accent(AbstractButton b,Color color){
         b.setBackground(color);b.setForeground(color.equals(FIELD)?FG:ON);
     }
     private static final Map<String,Color> WINDOW=Map.of("OptionPane.background",Cards.bg,"Panel.background",Cards.bg,"OptionPane.messageForeground",FG,
-        "Button.background",FIELD,"Button.foreground",FG,"Button.select",TRACK,"Button.focus",CYAN);
+        "Button.background",FIELD,"Button.foreground",FG,"Button.select",CardLook.ACTIVE,"Button.focus",CYAN);
     /** The look of the system for one window of its own, until tips() is called again. */
     static void plain(){
         for(String key:WINDOW.keySet())UIManager.put(key,null);
@@ -89,8 +103,8 @@ final class CardStyle {
         UIManager.put("OptionPane.messageFont",font(Font.PLAIN,14));UIManager.put("OptionPane.buttonFont",font(Font.BOLD,13));UIManager.put("Button.font",font(Font.BOLD,13));
         for(String icon:new String[]{"error","information","warning","question"})UIManager.put("OptionPane."+icon+"Icon",new ImageIcon(OrbitMark.icon(40)));
         UIManager.put("ToolTip.font",font(Font.PLAIN,12));
-        UIManager.put("ToolTip.background",new Color(0x1b212b));UIManager.put("ToolTip.foreground",FG);
-        UIManager.put("ToolTip.border",BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(0x495162)),BorderFactory.createEmptyBorder(5,8,5,8)));
+        UIManager.put("ToolTip.background",CardLook.RAISED);UIManager.put("ToolTip.foreground",FG);
+        UIManager.put("ToolTip.border",BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(CardLook.ACTIVE),BorderFactory.createEmptyBorder(5,8,5,8)));
     }
     static void scrollbar(JScrollPane pane){
         JScrollBar bar=pane.getVerticalScrollBar();
@@ -103,7 +117,7 @@ final class CardStyle {
             @Override protected void paintThumb(Graphics source,JComponent c,Rectangle r){
                 if(r.isEmpty()||!bar.isEnabled())return;
                 Graphics2D g=(Graphics2D)source.create();Cards.quality(g);
-                g.setColor(isThumbRollover()?SUB:new Color(105,115,130,180));
+                g.setColor(isThumbRollover()?SUB:CardLook.alpha(CardLook.TRACE,.7));
                 g.fillRoundRect(r.x+3,r.y,Math.max(2,r.width-4),r.height,7,7);g.dispose();
             }
         });
@@ -115,6 +129,8 @@ final class CardStyle {
         private float value,start,target;
         /** How far the plate stays away from the upper and the lower edge. The whole height still takes a press. */
         int inset;
+        /** Words on a plate of somebody else. They answer a pointer with their own light and stay without a plate. */
+        boolean quiet;
         Button(String title){
             super(title);Ui.bind(this,title);setUI(new javax.swing.plaf.basic.BasicButtonUI());
             setOpaque(false);setFocusPainted(false);setContentAreaFilled(false);setBorderPainted(false);
@@ -124,10 +140,11 @@ final class CardStyle {
             // Enter presses the button that has the keyboard, like the space bar and everywhere in Windows.
             getInputMap().put(KeyStroke.getKeyStroke("ENTER"),"pressed");getInputMap().put(KeyStroke.getKeyStroke("released ENTER"),"released");
             getModel().addChangeListener(e->{
-                float next=!isEnabled()?0:getModel().isPressed()?1f:getModel().isRollover()?.52f:0;
+                float next=!isEnabled()?0:getModel().isPressed()?1f:getModel().isRollover()?.5f:0;
                 if(target==next)return;
-                target=next;
-                if(next==1||!isEnabled()||Ink.reduced||TimeCards.locked()||!isShowing()){
+                boolean keys=target==1&&!getModel().isRollover();target=next;
+                // A press answers at once, and what the keyboard does is not animated.
+                if(next==1||keys||!isEnabled()||Ink.reduced||TimeCards.locked()||!isShowing()){
                     if(transition!=null)transition.stop();value=target;repaint();return;
                 }
                 since=System.nanoTime();start=value;
@@ -141,9 +158,9 @@ final class CardStyle {
             d.height=Math.max(28,d.height);d.width=Math.max(28,d.width);return d;
         }
         private void step(){
-            float p=(System.nanoTime()-since)/165_000_000f;
+            double p=(System.nanoTime()-since)/(double)CardLook.PRESS;
             if(!isShowing()||Ink.reduced||TimeCards.locked()||p>=1){transition.stop();value=target;}
-            else value=target+(start-target)*(1-p)*(1-p);
+            else value=(float)(target+(start-target)*(1-CardLook.ease(p)));
             repaint();
         }
         @Override public void removeNotify(){if(transition!=null)transition.stop();super.removeNotify();}
@@ -151,11 +168,13 @@ final class CardStyle {
             var g=(Graphics2D)source.create();Cards.quality(g);
             int w=getWidth(),h=getHeight(),plate=h-2*inset;
             if(!isEnabled())g.setComposite(AlphaComposite.SrcOver.derive(.87f));
-            g.setColor(getBackground());g.fillRoundRect(0,inset,w,plate,18,18);
-            if(value>0){g.setColor(new Color(255,255,255,Math.round(value*45)));g.fillRoundRect(0,inset,w,plate,18,18);}
+            // Under the pointer the surface rises by one step, under a press the button gives way a little.
+            double down=1-.03*Math.max(0,2*value-1);int arc=arc(plate);
+            g.translate(w/2.,h/2.);g.scale(down,down);g.translate(-w/2.,-h/2.);
+            if(!quiet){g.setColor(CardLook.mix(getBackground(),raised(getBackground()),2*value));g.fillRoundRect(0,inset,w,plate,arc,arc);}
             if(isFocusOwner()){
                 g.setColor(getForeground().equals(ON)?ON:CYAN);g.setStroke(new BasicStroke(2));
-                g.drawRoundRect(1,inset+1,w-2,plate-2,17,17);
+                g.drawRoundRect(1,inset+1,w-2,plate-2,arc-2,arc-2);
             }
             if(Boolean.TRUE.equals(getClientProperty("orbit.reading"))&&getClientProperty(ResultMotion.KEY) instanceof ResultMotion entry&&entry.running())
                 g.translate(0,-3*entry.rest());
@@ -164,6 +183,9 @@ final class CardStyle {
                 FontMetrics m=g.getFontMetrics();
                 String label=fit(m,getText(),w-6);
                 g.drawString(label,(w-m.stringWidth(label))/2,(h+m.getAscent()-m.getDescent())/2);
+            }else if(quiet&&value>0&&!getForeground().equals(FG)){
+                var words=getForeground();g.setFont(getFont());g.setColor(CardLook.mix(words,FG,2*value));
+                var m=g.getFontMetrics();g.drawString(getText(),(w-m.stringWidth(getText()))/2,(h+m.getAscent()-m.getDescent())/2);
             }else super.paintComponent(g);
             g.dispose();
         }

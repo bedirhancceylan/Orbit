@@ -17,6 +17,7 @@ struct CatalogGrid:View {
     let group:OrbitTab
     let width:CGFloat
     let selection:CatalogEntry?
+    @Environment(\.accessibilityReduceMotion) private var reduced
     var body:some View {
         let layout=CatalogColumns(width:width,count:entries.count)
         LazyVGrid(columns:layout.items,alignment:.leading,spacing:20) {
@@ -24,7 +25,10 @@ struct CatalogGrid:View {
                 CatalogCell(desk:desk,entry:entry,group:group,edge:layout.edge,
                             selected:entry==selection || entry.matches(desk.editing)).id(entry)
             }
-        }.frame(width:layout.span,alignment:.leading).frame(maxWidth:.infinity,alignment:.leading)
+        }
+        // A card that the next letter of a search still finds goes to its new place, so nobody has to look for it again.
+        .animation(CardLook.motion(.change,reduced:reduced),value:entries)
+        .frame(width:layout.span,alignment:.leading).frame(maxWidth:.infinity,alignment:.leading)
     }
 }
 
@@ -37,6 +41,8 @@ private struct CatalogIllustration:View {
     let key:String
     let edge:CGFloat
     let selected:Bool
+    /// Counts how often this card went to the desktop.
+    var sent=0
     @Environment(\.catalogConductor) private var conductor
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -63,13 +69,29 @@ private struct CatalogIllustration:View {
             }
         }.frame(width:width,height:height)
             .background { if !paint {shape.fill(Color.rgb(CardLook.ground))} }
-            .overlay(shape.strokeBorder(selected ? style.accent:hovered ? style.muted:style.edge,
-                                        lineWidth:selected ? 2.5:hovered ? 1.5:0.5))
-            // A lit edge and a small lift belong to the shelf, not to the card.
-            .shadow(color:style.accent.opacity(hovered || selected ? 0.22:0),radius:hovered ? 16:9,y:hovered ? 8:3)
-            .offset(y:hovered && !reduced ? -3:0)
+            .overlay(shape.strokeBorder(selected ? style.accent:hovered ? style.muted:style.edge,lineWidth:selected ? 2:1))
+            // The pointer lifts a card by one step. Only the strength of its shadow changes, so no blur is drawn again.
+            .shadow(color:.black.opacity(hovered ? 0.36:0),radius:12,y:8)
+            .offset(y:hovered && !reduced ? -4:0)
             .contentShape(Rectangle())
-            .animation(reduced ? nil:.smooth(duration:0.22),value:hovered)
+            .animation(CardLook.motion(.change,reduced:reduced),value:hovered)
+            .keyframeAnimator(initialValue:CatalogDeparture(),trigger:sent) {card,now in
+                card.scaleEffect(now.scale).offset(y:now.lift).opacity(now.light)
+            } keyframes:{_ in
+                KeyframeTrack(\.lift) {
+                    LinearKeyframe(-24.0,duration:0.2,timingCurve:CatalogDeparture.curve)
+                    MoveKeyframe(0.0)
+                }
+                KeyframeTrack(\.light) {
+                    LinearKeyframe(0.0,duration:0.2,timingCurve:CatalogDeparture.curve)
+                    LinearKeyframe(1.0,duration:0.24,timingCurve:CatalogDeparture.curve)
+                }
+                KeyframeTrack(\.scale) {
+                    LinearKeyframe(1.03,duration:0.2,timingCurve:CatalogDeparture.curve)
+                    MoveKeyframe(0.96)
+                    LinearKeyframe(1.0,duration:0.24,timingCurve:CatalogDeparture.curve)
+                }
+            }
             .onHover {inside in
                 hovered=inside
                 if inside {conductor?.interact(key)}
@@ -85,6 +107,12 @@ private struct CatalogIllustration:View {
             .frame(width:edge)
             .accessibilityElement(children:.ignore)
     }
+}
+
+/// A card that goes to the desktop rises out of its place. Then the next example lies there.
+private struct CatalogDeparture {
+    static let curve=UnitCurve.bezier(startControlPoint:.init(x:0.23,y:1),endControlPoint:.init(x:0.32,y:1))
+    var lift=0.0,light=1.0,scale=1.0
 }
 
 /// A new theme, face or language builds a new example.
@@ -118,27 +146,28 @@ private struct CatalogCell:View {
     let group:OrbitTab
     let edge:CGFloat
     let selected:Bool
+    @State private var sent=0
     @FocusState private var focused:Bool
     @Environment(\.colorScheme) private var scheme
     private func draft()->Tile {entry.draft(in:desk,group:group)}
     var body:some View {
         let look=draft()
-        VStack(alignment:.leading,spacing:7) {
+        VStack(alignment:.leading,spacing:8) {
             CatalogButton(desk:desk,key:"thumbnail."+entry.dragKey,source:draft) {
                 CatalogIllustration(size:look.size,radius:look.cardRadius,source:draft,key:entry.dragKey,
-                                    edge:edge,selected:selected || focused)
+                                    edge:edge,selected:selected || focused,sent:sent)
                     .id(CatalogLook(look))
             }.focused($focused)
                 .accessibilityLabel(entry.actionLabel(orbitText("önizleme","preview")))
                 .accessibilityAddTraits(selected ? .isSelected:[])
-            HStack(spacing:5) {
+            HStack(spacing:4) {
                 CatalogButton(desk:desk,key:entry.dragKey+".title",source:draft) {
-                    Text(entry.name).font(.system(size:14,weight:.semibold)).foregroundStyle(ShellStyle(scheme).text)
+                    Text(entry.name).font(ShellStyle.action).foregroundStyle(ShellStyle(scheme).text)
                         .multilineTextAlignment(.leading).lineLimit(2)
                         .fixedSize(horizontal:false,vertical:true)
                         .frame(maxWidth:.infinity,minHeight:32,alignment:.leading).contentShape(Rectangle())
                 }.focusable(false).accessibilityHidden(true)
-                CatalogActions(desk:desk,entry:entry,group:group)
+                CatalogActions(desk:desk,entry:entry,group:group) {sent+=1}
             }.padding(.horizontal,4)
         }.frame(width:edge,alignment:.leading).buttonStyle(.plain)
     }
@@ -168,27 +197,30 @@ private struct SavedGalleryCell:View {
     let edge:CGFloat
     let selected:Bool
     @FocusState private var focused:Bool
+    @Environment(\.colorScheme) private var scheme
     var body:some View {
         let key="placed."+tile.id.uuidString
         let show=orbitText("Karta git","Show card")
         let add=orbitText("Bu profile ekle","Add to this profile")
         let pin=orbitText("Hızlı erişim","Quick access")
-        VStack(alignment:.leading,spacing:7) {
+        VStack(alignment:.leading,spacing:8) {
             CatalogButton(desk:desk,key:key,source:{tile}) {
                 CatalogIllustration(size:tile.size,radius:tile.cardRadius,source:{tile.example},key:key,
                                     edge:edge,selected:selected || focused)
                     .id(CatalogLook(tile))
             }.focused($focused).accessibilityLabel(tile.shownTitle+", "+(current ? show:add))
-            HStack(spacing:6) {
+            HStack(spacing:4) {
                 VStack(alignment:.leading,spacing:2) {
-                    Text(tile.shownTitle).font(.system(size:14,weight:.semibold)).lineLimit(2)
-                    if current && desk.preferences.hidden {Text(orbitText("Gizli","Hidden")).font(.caption)}
-                    else if current && desk.stack(for:tile.id) != nil {Text(orbitText("Yığında","In a stack")).font(.caption)}
+                    Text(tile.shownTitle).font(ShellStyle.action).lineLimit(2)
+                    Group {
+                        if current && desk.preferences.hidden {Text(orbitText("Gizli","Hidden"))}
+                        else if current && desk.stack(for:tile.id) != nil {Text(orbitText("Yığında","In a stack"))}
+                    }.font(ShellStyle.note).foregroundStyle(ShellStyle(scheme).muted)
                 }.frame(maxWidth:.infinity,alignment:.leading)
                 if current {
                     Button {desk.togglePin(tile)} label:{
-                        Image(systemName:desk.board.pinned.contains(tile.id) ? "pin.fill":"pin").frame(width:32,height:32)
-                    }.help(pin).accessibilityLabel(pin).disabled(!desk.writable)
+                        Image(systemName:desk.board.pinned.contains(tile.id) ? "pin.fill":"pin")
+                    }.buttonStyle(ShellButton(.icon)).help(pin).accessibilityLabel(pin).disabled(!desk.writable)
                     Button(show){desk.openStoredCard(tile)}.buttonStyle(ShellButton())
                 } else {
                     Button(add){desk.pin(tile)}.buttonStyle(ShellButton())
@@ -204,6 +236,8 @@ struct CatalogActions:View {
     @ObservedObject var desk:Desktop
     let entry:CatalogEntry
     let group:OrbitTab
+    /// The card is on the desktop now. A key needs no gesture for it.
+    var sent:()->Void={}
     @Environment(\.colorScheme) private var scheme
     @State private var accepted:UUID?
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -214,19 +248,25 @@ struct CatalogActions:View {
         let add=orbitText("Masaüstüne ekle","Add to desktop")
         Button {entry.toggleFavorite(in:desk)} label:{
             Image(systemName:favorite ? "star.fill":"star").font(.system(size:15,weight:.medium))
-                .foregroundStyle(favorite ? style.gold:style.muted).frame(width:32,height:32).contentShape(Rectangle())
-        }.animation(reduce ? nil:.easeOut(duration:0.12),value:favorite).disabled(!desk.writable).help(star).accessibilityLabel(entry.actionLabel(star))
+                .foregroundStyle(favorite ? style.accent:style.muted)
+        }.buttonStyle(ShellButton(.icon)).animation(CardLook.motion(.change,reduced:reduce),value:favorite).disabled(!desk.writable).help(star).accessibilityLabel(entry.actionLabel(star))
             .accessibilityAddTraits(favorite ? .isSelected:[])
         Button {
             let draft=entry.draft(in:desk,group:group)
             desk.pin(draft)
-            if desk.current.contains(draft.id), desk.saveIssue==nil {accepted=UUID()}
+            if desk.current.contains(draft.id), desk.saveIssue==nil {
+                accepted=UUID()
+                if !reduce,NSApp?.currentEvent?.type != .keyDown {sent()}
+            }
         } label:{
-            Image(systemName:accepted==nil ? "plus":"checkmark").contentTransition(.opacity).font(.system(size:14,weight:.bold)).foregroundStyle(style.onAccent)
-                .frame(width:31,height:31).background(style.accent,in:Circle()).contentShape(Circle())
-        }.help(add).disabled(!desk.writable || desk.arranging || desk.placement != nil)
+            ZStack {
+                Image(systemName:"plus").font(.system(size:14,weight:.medium)).opacity(accepted==nil ? 1:0)
+                CheckMark().trim(from:0,to:accepted==nil ? 0:1)
+                    .stroke(style.accent,style:.init(lineWidth:2,lineCap:.round,lineJoin:.round)).frame(width:12,height:10)
+            }.foregroundStyle(style.accent)
+        }.buttonStyle(ShellButton()).help(add).disabled(!desk.writable || desk.arranging || desk.placement != nil)
             .accessibilityLabel(entry.actionLabel(add))
-            .animation(reduce ? nil:.easeOut(duration:0.16),value:accepted)
+            .animation(CardLook.motion(.arrive,reduced:reduce),value:accepted)
             .task(id:accepted) {
                 guard accepted != nil else{return}
                 do {try await Task.sleep(for:.milliseconds(840))} catch {return}

@@ -17,7 +17,7 @@ final class Ink {
     static final String flag="orbit.ink";
     static final List<String> picks=List.of("ink.pomodoro","ink.timer","ink.music","ink.cpu","ink.tasks","ink.limits");
     static final List<String> catalog=Stream.concat(picks.stream(),Cards.list.stream()).toList();
-    static final Color black=new Color(0x090b10),orange=new Color(0xff983f),lime=new Color(0xc4fa7c);
+    static final Color black=CardLook.GROUND;
     static boolean pick(String key){return picks.contains(key);}
     static boolean supports(String kind){return pick("ink."+kind);}
     static String base(String key){return pick(key)?key.substring(4):key;}
@@ -75,17 +75,16 @@ final class Ink {
         int last=dialTick(left);
         var major=new BasicStroke(3,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND);
         var minor=new BasicStroke(2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND);
-        var inactive=new Color(0x404247);
         for(int i=0;i<60;i++){
             d.setStroke(i%5==0?major:minor);
-            d.setColor(left>0&&i<=last?orange:inactive);
+            d.setColor(left>0&&i<=last?CardLook.ACCENT:CardLook.ACTIVE);
             d.drawLine(0,-54,0,i%5==0?-40:-46);
             d.rotate(Math.PI/30);
         }
-        d.setColor(new Color(0x161719));d.fillOval(-30,-30,60,60);
+        d.setColor(CardLook.RAISED);d.fillOval(-30,-30,60,60);
         d.rotate(dialAngle(left));
         d.setColor(Color.WHITE);d.setStroke(new BasicStroke(2.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));d.draw(new Line2D.Float(0,10,0,-42));
-        d.setColor(orange);d.fillOval(-5,-5,10,10);d.dispose();
+        d.setColor(CardLook.ACCENT);d.fillOval(-5,-5,10,10);d.dispose();
     }
     /** The round label of a record and the dark part of it. They are filled and nothing is cut out with them,
      * because the edge of a clip is never smooth. */
@@ -111,30 +110,6 @@ final class Ink {
         arm.setColor(new Color(0xd4d6dd));arm.setStroke(new BasicStroke(3));
         arm.drawLine(131,31,131,90);arm.drawLine(131,90,110,117);
         arm.setColor(new Color(0xeb6159));arm.setStroke(new BasicStroke(7));arm.drawLine(112,115,105,124);arm.dispose();
-    }
-    // A sequence of real CPU samples, never an invented per-core breakdown.
-    static void monitor(Graphics2D g,int w,int h,double[] state,double[] samples,double step,double oldMemory,boolean attempted){
-        Color violet=new Color(0xc3a1ff);
-        g.setFont(Tools.font(15));g.setColor(violet);g.drawString("CPU",10,23);
-        g.setFont(Tools.font(38));g.setColor(Color.WHITE);g.drawString(state[0]<0?"—":Ui.percent(Math.round(state[0]*100)),8,68);
-        int x=w-172;
-        for(int i=0;i<12;i++){
-            double n=samples[samples.length-12+i];
-            if(n<0)continue;
-            double xx=x+(i+1-step)*14;int y=h-57;double bar=Math.max(3,Math.min(1,n)*(h-70));
-            g.setPaint(new GradientPaint(0,(float)(y-bar),violet,0,y,new Color(0x5831ac)));
-            g.fill(new RoundRectangle2D.Double(xx,y-bar,11,bar,4,4));
-            g.setColor(new Color(0xd7c3ff));g.fill(new RoundRectangle2D.Double(xx,y-bar,11,3,3,3));
-        }
-        g.setFont(Tools.font(14));g.setColor(new Color(0xc0c3c9));
-        g.drawString(state[1]<0?"RAM   ·   "+ToolVisual.unavailable(state,1,attempted):
-            "RAM    "+ToolVisual.capacityText(state[3],state[4]),10,h-31);
-        long filled=Math.round(ResultMotion.between(oldMemory,state[1],step)*38);
-        var empty=new Color(0x32283c);
-        for(int i=0;i<38;i++){
-            g.setColor(i<filled?violet:empty);
-            g.fill(new RoundRectangle2D.Double(10+i*(w-20)/38.,h-21,6,12,3,3));
-        }
     }
     static Icon notebook(int i){
         return new Icon(){

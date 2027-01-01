@@ -21,6 +21,21 @@ final class LimitClockTests:XCTestCase {
         XCTAssertTrue(quotas.first!.refreshing)
     }
 
+    /// A week needs no seconds. They come back only as minutes, and a minute that has begun still counts.
+    func testTheShortSpanNamesTwoUnitsAtMost() {
+        let saved=OrbitLanguage.snapshot,now=Date(timeIntervalSince1970:1_800_000_000)
+        defer {OrbitLanguage.snapshot=saved}
+        for (seconds,turkish,english) in [(602_719.0,"6 g 23 sa","6 d 23 h"),(518_400,"6 g","6 d"),(83_520,"23 sa 12 dk","23 h 12 min"),
+                                          (7200,"2 sa","2 h"),(3599,"1 sa","1 h"),(1500.5,"26 dk","26 min"),(1,"1 dk","1 min")] {
+            OrbitLanguage.english=false
+            XCTAssertEqual(LimitClock.span(until:now+seconds,at:now),turkish)
+            OrbitLanguage.english=true
+            XCTAssertEqual(LimitClock.span(until:now+seconds,at:now),english)
+        }
+        XCTAssertNil(LimitClock.span(until:nil,at:now))
+        XCTAssertNil(LimitClock.span(until:now,at:now))
+    }
+
     func testRetryAndMissingReset() {
         let now=Date(timeIntervalSince1970:1_800_000_000)
         XCTAssertNil(LimitClock.remaining(until:nil,at:now))

@@ -338,32 +338,38 @@ enum ForecastLabels {
 /// The labels already refer to the forecast city's wall clock. Missing amounts
 /// stay missing, including when an earlier hour might have been wet.
 enum RainWindow {
-    static func amount(_ mm:Double?) -> String {
-        guard let mm else {return "–"}
-        let value=SourceFormatting.number(mm,format:.current,digits:0...6)
-        return value+" mm"
-    }
+    static func amount(_ mm:Double?) -> String {mm.map {figure($0)+" mm"} ?? "–"}
+    static func figure(_ mm:Double) -> String {SourceFormatting.number(mm,format:.current,digits:0...6)}
 
     /// The rain of one hour in words: how strong it is and how much falls.
     static func hour(_ mm:Double?) -> String {
         guard let mm else {return orbitText("Yağış bilgisi yok","No rain data")}
-        guard let strength=RainScale.strength(mm) else {return orbitText("Bu saatte yağış görünmüyor","No rain forecast this hour")}
+        guard let strength=RainScale.strength(mm) else {return orbitText("Bu saatte yağmur yok","No rain this hour")}
         return strength.name+orbitText(" yağış"," rain")+" · "+amount(mm)
     }
 
+    /// One sentence about the rain ahead. It promises only those hours that are known to stay dry.
     static func summary(hours:[String],amounts:[Double?]) -> String {
-        guard !hours.isEmpty,amounts.count==hours.count else {return "–"}
-        var unknown=false
-        for (hour,value) in zip(hours,amounts) {
-            guard let value else {unknown=true;continue}
-            if value > 0 {
-                let time=ForecastLabels.clock(hour)
-                guard time != "–" else {return "–"}
-                let label=unknown ? "" : orbitText("İlk yağış tahmini","First expected rain")+" · "
-                return label+time+" · "+amount(value)
-            }
+        let unknown=orbitText("Yağış bilgisi eksik","Rain data incomplete")
+        guard !hours.isEmpty,amounts.count==hours.count else {return unknown}
+        let gap=amounts.firstIndex {$0 == nil}
+        if let wet=amounts.firstIndex(where:{($0 ?? 0)>0}) {
+            let time=ForecastLabels.clock(hours[wet])
+            guard time != "–" else {return unknown}
+            if wet==0 {return orbitText("Bu saatte yağış","Rain this hour")+" · "+amount(amounts[wet])}
+            // Before a rain behind a gap there may be another one.
+            let name=(gap ?? wet)<wet ? orbitText("Yağış ","Rain "):orbitText("İlk yağış ","First rain ")
+            return name+time+" · "+amount(amounts[wet])
         }
-        return unknown ? "–" : orbitText("Bu aralıkta yağış görünmüyor","No rain forecast in this window")
+        guard gap != 0 else {return unknown}
+        return dry(until:hours[gap ?? hours.count-1]) ?? unknown
+    }
+    /// 22:00’ye kadar yağmur yok, No rain until 10:00 PM. The label is a wall time of the chosen place.
+    private static func dry(until hour:String)->String? {
+        let parts=hour.split(separator:":",omittingEmptySubsequences:false).map {Int($0) ?? -1}
+        guard parts.count==2,(0...23).contains(parts[0]),(0...59).contains(parts[1]) else {return nil}
+        let date=Date(timeIntervalSince1970:Double(parts[0]*3600+parts[1]*60)),format=OrbitFormat.current
+        return format.english ? "No rain until "+format.time(date,zone:.gmt):format.until(date,zone:.gmt)+" yağmur yok"
     }
 
     /// The chosen hour after a refresh. The new list starts at the present hour,
@@ -380,9 +386,6 @@ enum RainWindow {
     /// but not when its last hours have begun.
     static func usable(_ received:Date?,at now:Date) -> Bool {
         received.map {(0..<36_000).contains(now.timeIntervalSince($0))} ?? false
-    }
-    static func failed(_ stamp:String) -> String {
-        orbitText("Yenilenemedi · \(stamp) verisi","Couldn’t refresh · data from \(stamp)")
     }
 
     static func tick(_ hour:String) -> String {

@@ -37,7 +37,7 @@ final class TimeEditor extends JPanel {
         super(new BorderLayout(6,5));
         this.clock=model;this.sound=sound;this.repeat=repeat;this.save=save;this.cancel=cancel;
         setOpaque(false);setBorder(BorderFactory.createEmptyBorder(13,17,13,17));
-        this.accent=model.focus?Ink.lime:Ink.orange;auto=Boolean.parseBoolean(model.data.getProperty("time.auto","true"));
+        this.accent=CardLook.ACCENT;auto=Boolean.parseBoolean(model.data.getProperty("time.auto","true"));
         JPanel menu=Tools.grid(1,3);
         String[] titles={"Süre",model.focus?"Konu":"Etiket","Ses"};
         for(int i=0;i<3;i++){

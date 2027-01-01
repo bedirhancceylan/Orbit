@@ -32,6 +32,17 @@ final class WorkCalculationTests:XCTestCase {
         }
     }
 
+    /// A result never loses a digit without saying so. Only one that is too long is cut, and its help says all of it.
+    func testEveryDigitOfAResultIsSeen() {
+        XCTAssertEqual(WorkCalculator.size("220"),28)
+        for count in 1...25 {
+            let size=WorkCalculator.size(String(repeating:"8",count:count)) ?? 0
+            XCTAssertGreaterThanOrEqual(size,15)
+            XCTAssertLessThanOrEqual(CGFloat(count)*size*0.64,240.001)
+        }
+        XCTAssertNil(WorkCalculator.size(String(repeating:"8",count:26)))
+    }
+
     func testRegionalNumbersPreserveSeparators() throws {
         XCTAssertEqual(try WorkMath.number("1.234,50",format:tr),1234.5)
         XCTAssertEqual(try WorkMath.number("1,234.50",format:en),1234.5)
@@ -124,10 +135,31 @@ final class WorkCalculationTests:XCTestCase {
         for room in [CGFloat(160),194] {
             let sizes=(1...30).map {WorkConverter.size(String(repeating:"8",count:$0),room:room)}
             XCTAssertEqual(sizes,sizes.sorted(by:>))
-            XCTAssertEqual(sizes[0],40)
+            XCTAssertEqual(sizes[0],44)
             XCTAssertEqual(sizes[29],17)
             for (n,size) in sizes.enumerated() where size>17 {XCTAssertLessThanOrEqual(CGFloat(n+1)*size*0.62,room+0.001)}
         }
-        XCTAssertEqual(WorkConverter.size("",room:194),40)
+        XCTAssertEqual(WorkConverter.size("",room:194),44)
+        // The number that is typed never outgrows the result.
+        for count in 1...30 {
+            let text=String(repeating:"8",count:count)
+            XCTAssertLessThanOrEqual(WorkConverter.size(text,room:186,most:28),WorkConverter.size(text,room:186))
+        }
+    }
+
+    /// Two lines that change places never jump, also when somebody swaps them again on the way.
+    func testSwappedLinesGoAroundEachOther() {
+        let way:CGFloat=94
+        for line in [way,-way] {
+            XCTAssertEqual(WorkTurn.offset(0,way:line).height,0,accuracy:1e-9)
+            XCTAssertEqual(WorkTurn.offset(0,way:line).width,0,accuracy:1e-9)
+            XCTAssertEqual(WorkTurn.offset(1,way:line).height,line,accuracy:1e-9,"It starts at the place of the other line")
+        }
+        for left in stride(from:0.0,through:1,by:0.1) {
+            // The lower line becomes the upper one. Its place on the card stays the same.
+            let before=WorkTurn.offset(left,way:-way),after=WorkTurn.offset(left+1,way:way)
+            XCTAssertEqual(way+before.height,after.height,accuracy:1e-9)
+            XCTAssertEqual(before.width,after.width,accuracy:1e-9)
+        }
     }
 }

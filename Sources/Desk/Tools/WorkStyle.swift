@@ -5,21 +5,34 @@ import AppKit
 // existing widget families. LegacyFace provides the sole outer background.
 typealias WorkInk=ClockInk
 
-// The tool cards share these roles. The room is 288 x 288 or 288 x 136.
-// Title: 17 bold on square cards, 16 bold on wide ones. The quiet name of an
-// object or a place: 15 semibold.
+// The tool cards share the five roles of CardLook. The room is 288 x 288 or 288 x 136.
+// Title: 15 semibold. The quiet name of an object or a place: 13 medium and gray.
 // Main value: clockType with 56, 40, 34 or 28. A value never becomes smaller
 // than 28, its unit is 17 medium and gray on the same baseline.
-// Row: title 15 semibold, detail 12 medium and gray. Table: 13 medium and 13 semibold.
-// Running text: 13 medium and gray. Footer and axis: 11 medium and gray. Nothing is smaller than 11.
+// Row: title 15 semibold, detail 12 and faint. Table: 13 medium, the value white and its name gray.
+// Running text: 13 medium and gray. Footer and axis: 11 or 12. Nothing is smaller than 11.
 // ice: the one main action, focus, selection, drop target and a neutral measure.
 // mint: good, running, new. gold: caution and old data. ember: failed or late.
 // pink: taken away. violet: reading and quotes.
 
+extension CardLook {
+    /// Size makes the order and the weight only follows it: a note is regular, a label medium, a title semibold and a
+    /// number medium. Who asks for more in a small size gets medium, and nothing is heavier than a title.
+    static func weight(_ wanted:Font.Weight,at size:CGFloat)->Font.Weight {
+        let strong:[Font.Weight]=[.semibold,.bold,.heavy,.black]
+        if strong.contains(wanted) {return size>=15 && size<20 ? .semibold:.medium}
+        return wanted == .medium && size<=12 ? .regular:wanted
+    }
+    /// The corner of a control for its height: 12 at 36, 9 at 28.
+    static func corner(_ height:CGFloat)->RoundedRectangle {
+        RoundedRectangle(cornerRadius:(height/3).rounded(),style:.continuous)
+    }
+}
+
 extension View {
     func workType(_ size:CGFloat,_ color:Color=WorkInk.white,_ weight:Font.Weight = .medium,
                   minimum:CGFloat=0.74)->some View {
-        font(.system(size:size,weight:weight)).foregroundStyle(color)
+        font(.system(size:size,weight:CardLook.weight(weight,at:size))).foregroundStyle(color)
             .lineLimit(1).minimumScaleFactor(minimum)
     }
     func workHideSensitive(_ action:@escaping ()->Void)->some View {
@@ -76,26 +89,29 @@ struct WorkButton:View {
     private var ground:Color {
         if let color {return color}
         if quiet {return .clear}
-        return over && size != .classic ? WorkInk.track:plate
+        return over ? WorkInk.track:plate
     }
     var body:some View {
+        let shape=CardLook.corner(size.drawn)
         Button {if !busy {action()}} label:{
             HStack(spacing:5) {
                 if busy {ProgressView().controlSize(size == .small ? .mini:.small).frame(width:16,height:16)}
                 else if let symbol {
-                    Image(systemName:symbol).font(.system(size:iconOnly ? size.symbol:13,weight:.semibold))
+                    Image(systemName:symbol).font(.system(size:iconOnly ? size.symbol:13,weight:.medium))
                         .offset(x:iconOnly && symbol=="play.fill" ? 1:0)
                 }
                 if !iconOnly {Text(title)}
-            }.workType(13,ink,.semibold)
+            }.workType(13,ink)
                 .padding(.horizontal,iconOnly ? 0:quiet ? 0:size == .classic ? 11:12)
                 .frame(minWidth:size.drawn,minHeight:size.drawn)
-                .background(ground,in:Capsule())
+                // The main action has the brightest plate already. The pointer makes it a little lighter.
+                .background(.white.opacity(over && color != nil ? 0.18:0),in:shape)
+                .background(ground,in:shape)
                 .overlay(alignment:.topTrailing) {
-                    if automatic {Circle().fill(WorkInk.ice).frame(width:6,height:6).padding(2)}
+                    if automatic {Circle().fill(WorkInk.ice).frame(width:6,height:6).padding(3)}
                 }
-                .frame(minWidth:size.side,minHeight:size.side).contentShape(Capsule())
-                .animation(still || reduced ? nil:.easeOut(duration:0.12),value:over)
+                .frame(minWidth:size.side,minHeight:size.side).contentShape(Rectangle())
+                .animation(CardLook.motion(.press,reduced:still || reduced),value:over)
         }.buttonStyle(ClockPressure()).keyboardRest(busy).accessibilityLabel(title)
             .help(hint ?? (automatic ? title+" · "+orbitText("15 dakikada bir","every 15 minutes"):title))
             .onHover {over=$0}
@@ -115,20 +131,43 @@ enum WorkPrivatePasteboard {
 private struct WorkArrival:ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.workStill) private var still
+    @Environment(\.cardIsLive) private var live
     @State private var settled=false
-    private var reduced:Bool {reduceMotion || still}
+    /// Examples and pictures show the end at once.
+    private var reduced:Bool {reduceMotion || still || !live}
     func body(content:Content)->some View {
-        content.opacity(reduced || settled ? 1:0.76)
+        content.opacity(reduced || settled ? 1:0).offset(y:reduced || settled ? 0:WorkWave.rise)
             .onAppear {
                 guard !settled else{return}
-                withAnimation(reduced ? nil:.easeOut(duration:0.18)) {settled=true}
+                withAnimation(CardLook.motion(.arrive,reduced:reduced || WorkKeys.pressed)) {settled=true}
             }
+    }
+}
+
+/// One part of a group that arrives once, in the order of the group. The group says when it is there.
+struct WorkWave:ViewModifier {
+    /// From below to the place.
+    static let rise:CGFloat=6
+    let there:Bool
+    let index:Int
+    let count:Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.workStill) private var still
+    @Environment(\.cardIsLive) private var live
+    func body(content:Content)->some View {
+        let reduced=reduceMotion || still || !live,shown=there || reduced
+        content.opacity(shown ? 1:0).offset(y:shown ? 0:Self.rise)
+            .animation(CardLook.motion(.arrive,reduced:reduced)?.delay(CardLook.wave(index,of:count)),value:there)
     }
 }
 
 extension View {
     func workArrival()->some View {
         modifier(WorkArrival())
+    }
+    /// For the parts of a group: rows, cells or bars. `there` turns true once, with the first data.
+    func workWave(_ there:Bool,_ index:Int,of count:Int)->some View {
+        modifier(WorkWave(there:there,index:index,count:count))
     }
 }
 
@@ -168,7 +207,7 @@ struct WorkInputDrawing:View {
         WorkInputArt(kind:kind,amount:active ? 1:0)
             .aspectRatio(1.6,contentMode:.fit)
             .frame(height:height)
-            .animation(reduced ? nil:.easeOut(duration:0.18),value:active)
+            .animation(CardLook.motion(.change,reduced:reduced),value:active)
             .accessibilityHidden(true).allowsHitTesting(false)
     }
 }

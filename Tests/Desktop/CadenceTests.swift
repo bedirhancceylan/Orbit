@@ -96,22 +96,22 @@ final class NetworkTraceShapeTests: XCTestCase {
     }
     func testEveryPointStandsWhereTheFrameByFrameCurveHadIt() throws {
         let frame = Frame(samples: readings([1, 4, 2, 6, 3, 5, 5, 0.5]), now: 8, status: .active)
-        let shape = NetworkTraceShape(frame, plot: plot), motion = NetworkPlotMotion(frame)
-        for curve in shape.curves {
+        let motion = NetworkPlotMotion(frame)
+        for mirrored in [false, true] { for curve in NetworkTraceShape(frame, plot: plot, mirrored: mirrored).curves {
             let ends = points(curve.path)
             XCTAssertEqual(ends.count, frame.samples.count)
             for (point, sample) in zip(ends, frame.samples) {
-                let before = motion.point(sample, incoming: curve.incoming, frame: frame, cursor: frame.historyEdge, plot: plot)
+                let before = motion.point(sample, incoming: curve.incoming, frame: frame, cursor: frame.historyEdge, plot: plot, mirrored: mirrored)
                 // A path keeps its points in single precision.
                 XCTAssertEqual(point.x, before.x, accuracy: 0.001)
                 XCTAssertEqual(point.y, before.y, accuracy: 0.001)
             }
-        }
+        } }
     }
     /// The way to a new reading at its start, in the middle and at its end, while a peak changes the scale.
     func testTheMovingTraceStandsOnThePaintedOneAllTheWay() throws {
         let frame = Frame(samples: readings([1, 4, 2, 6, 3, 40]), now: 6, status: .active)
-        let shape = NetworkTraceShape(frame, plot: plot), edge = frame.historyEdge, before = try XCTUnwrap(edge.previous)
+        let shape = NetworkTraceShape(frame, plot: plot, mirrored: true), edge = frame.historyEdge, before = try XCTUnwrap(edge.previous)
         XCTAssertTrue(shape.rescaled)
         XCTAssertEqual(shape.curves.count, 2)
         for share in [0.0, 0.5, 1.0] {
@@ -122,7 +122,7 @@ final class NetworkTraceShapeTests: XCTestCase {
                 let then = points(curve.before), now = points(curve.path)
                 // The newest piece still lies behind the right edge. Everything before it is in sight.
                 for (n, sample) in frame.samples.enumerated().dropLast() {
-                    let painted = motion.point(sample, incoming: curve.incoming, frame: frame, cursor: edge, plot: plot)
+                    let painted = motion.point(sample, incoming: curve.incoming, frame: frame, cursor: edge, plot: plot, mirrored: true)
                     // Core Animation moves the belt and the outline in straight lines.
                     XCTAssertEqual(now[n].x + shape.shift * (1 - part), painted.x, accuracy: 0.001)
                     XCTAssertEqual(then[n].y + (now[n].y - then[n].y) * part, painted.y, accuracy: 0.001)
