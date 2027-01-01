@@ -160,6 +160,10 @@ final class ClockCoverageTests:XCTestCase {
         XCTAssertEqual(ClockBreakWait(elapsed:1380,period:3000,from:from.stand,back:nil).left,1620)
         // The same second cannot bring it a second time.
         XCTAssertNil(ClockBreakCue(previous:1379,elapsed:1380,eyes:1200,stand:3000,active:true,from:from,soundEnabled:true,studyBreak:false))
+        // The card can still show the second before, and a clock that is set right by some seconds brings no second call.
+        XCTAssertEqual(ClockBreakWait(elapsed:1379,period:1200,from:1380,back:nil).left,1200)
+        XCTAssertNil(ClockBreakCue(previous:2399,elapsed:2400,eyes:1200,stand:3600,active:true,from:ClockBreakStart(["eyeFrom":"2403"]),
+                                   soundEnabled:true,studyBreak:false))
         // A clock that was set back counts from the start, and nonsense is no beginning.
         XCTAssertEqual(ClockBreakWait(elapsed:60,period:1200,from:9000,back:nil).left,1140)
         XCTAssertEqual(ClockBreakStart(["eyeFrom":"nan","standFrom":"-4"]),ClockBreakStart())

@@ -58,8 +58,9 @@ struct ClockBreakStart:Equatable {
             options[ClockSnooze.keys[index]]=nil
         }
     }
-    /// Seconds since then. A clock that was set back would hold the interval for hours, so it counts from the start then.
-    static func passed(_ elapsed:Int,since from:Int)->Int {from<=elapsed ? elapsed-from:elapsed}
+    /// Seconds since then. The card can still show the second before the break, and a clock is set right by a few of them:
+    /// the interval has just begun then. One that was set back further would hold it for hours, so it counts from the start.
+    static func passed(_ elapsed:Int,since from:Int)->Int {from-elapsed>60 ? elapsed:max(0,elapsed-from)}
 }
 
 /// What the card says about the next reminder of one kind.
