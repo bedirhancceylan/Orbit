@@ -88,7 +88,7 @@ class ReleaseNotice extends JWindow {
         commands.add(Gallery.button(install==null?ReleaseMenu.text("Kapat","Close"):ReleaseMenu.text("Daha sonra","Later"),()->{close();later.run();}));
         commands.add(more);
         if(install!=null){
-            var now=Gallery.button(ReleaseMenu.text("Şimdi Güncelle","Update now"),install);
+            var now=Gallery.button(ReleaseMenu.text("Şimdi güncelle","Update now"),install);
             now.setBackground(ACCENT);now.setForeground(new Color(0x0d211c));commands.add(now);
         }
         card.add(commands,BorderLayout.SOUTH);

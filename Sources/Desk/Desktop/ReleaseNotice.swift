@@ -213,7 +213,7 @@ struct ReleaseNoticeView: View {
             }
             switch model.subject {
             case .offer:
-                Button(orbitText("Şimdi Güncelle", "Update Now")) { desk.chooseRelease() }.buttonStyle(ShellButton(.primary))
+                Button(orbitText("Şimdi güncelle", "Update now")) { desk.chooseRelease() }.buttonStyle(ShellButton(.primary))
                     .accessibilityIdentifier("Orbit.Update.Now")
             case .updated:
                 Button(orbitText("Tamam", "OK")) { desk.dismissReleaseNotice() }.buttonStyle(ShellButton(.primary))
