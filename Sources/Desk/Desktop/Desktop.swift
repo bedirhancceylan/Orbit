@@ -106,8 +106,12 @@ final class DeskPanel: NSPanel {
     /// The app that was in front when somebody pressed a card or a card got the keys. The window of a question can bring
     /// Orbit itself forward. Then no other app is in front that could take the keys, and only this one tells the way back.
     private static var former:Int32?
-    private static func remember() {
-        if let app=front(),DeskKeys.returns(front:app,own:ProcessInfo.processInfo.processIdentifier) {former=app}
+    private static func remember(press:Bool=false) {
+        former=DeskKeys.former(former,front:front(),own:ProcessInfo.processInfo.processIdentifier,window:press && DeskQuestion.windowsOpen)
+    }
+    /// Somebody has gone on to a third app. The one from the last press is not where they come from any more.
+    static func anotherAppCame() {
+        if let app=front(),app != former,DeskKeys.returns(front:app,own:ProcessInfo.processInfo.processIdentifier) {former=nil}
     }
     @discardableResult static func returnKeys(to former:Int32?=nil)->Bool {
         let own=ProcessInfo.processInfo.processIdentifier
@@ -600,7 +604,7 @@ final class DeskPanel: NSPanel {
             if let press {trackPress(press,event);return}
         case .leftMouseDown,.rightMouseDown,.otherMouseDown:
             Self.pressed=self
-            Self.remember()
+            Self.remember(press:true)
             // Without keyboard navigation the keys stay in the app in front, unless the click is on a text or a place
             // that asks for them. The setting of macOS can change while Orbit runs.
             becomesKeyOnlyIfNeeded = !Self.navigation()
