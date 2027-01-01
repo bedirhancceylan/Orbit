@@ -10,6 +10,12 @@ final class CadenceTests: XCTestCase {
         XCTAssertEqual(Cadence.interval(Cadence.sky, saving: true), 1 / 7.5, accuracy: 1e-9)
     }
 
+    /// Half a point from one frame to the next. Only what moves faster gets more of them.
+    func testTheFramesFollowTheSpeed() {
+        for speed in [0.0, 0.08, 5.7, -7.5] { XCTAssertEqual(Cadence.pace(speed), 15, "\(speed)") }
+        for speed in [7.6, -40, .infinity] { XCTAssertEqual(Cadence.pace(speed), 30, "\(speed)") }
+    }
+
     /// A schedule without a limit runs as fast as the display, up to 144 times a second.
     func testNoEndlessMotionRunsAtThePaceOfTheDisplay() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

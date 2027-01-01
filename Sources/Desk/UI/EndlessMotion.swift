@@ -73,6 +73,13 @@ class LayerStage: NSView {
     func changePace() { rebuild() }
     /// Pixels for one point of a layer.
     var density: CGFloat { window?.backingScaleFactor ?? 2 }
+    /// Points on the display for one point of this stage. A card is shown in the size that its owner chose.
+    final var zoom: CGFloat {
+        guard let layer, let whole = window?.contentView?.layer else { return 1 }
+        // The scale can lie in the views or only in their layers. The one without it says one.
+        let point = CGRect(x: 0, y: 0, width: 1, height: 1), sides = [layer.convert(point, to: whole).width, convert(point, to: nil).width]
+        return sides.filter { $0.isFinite && $0 > 0 }.max { abs(log($0)) < abs(log($1)) } ?? 1
+    }
     /// Rebuilds without the implicit fades of new layers.
     final func rebuild() {
         CATransaction.begin()

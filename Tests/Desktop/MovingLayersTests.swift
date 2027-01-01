@@ -1,4 +1,5 @@
 import AppKit
+import Engine
 import SwiftUI
 import XCTest
 @testable import Desk
@@ -317,6 +318,145 @@ import XCTest
             let new = motions(stage.1)
             XCTAssertTrue(new.allSatisfy { $0.preferredFrameRateRange.maximum == 15 }, stage.0)
             XCTAssertEqual(new.map(\.beginTime), old.map(\.beginTime), stage.0)
+        }
+    }
+
+    private func dial(_ timer: Countdown, _ now: Date, reduced: Bool = false) -> DialStage.Look {
+        .init(timer: timer, now: now, tint: Color.mint.resolve(in: EnvironmentValues()), reduced: reduced)
+    }
+
+    func testTheRingOfTheCounterLooksLikeThePaintedRing() throws {
+        let size = CGSize(width: 66, height: 66), start = Date(timeIntervalSinceReferenceDate: 820_497_600)
+        // Put in its place with every second, and played by Core Animation.
+        for (seconds, passed) in [(1500, 437.0), (60, 12.3)] {
+            var timer = Countdown()
+            timer.configure(seconds: seconds)
+            func ring(_ timer: Countdown, _ now: Date) throws -> NSBitmapImageRep {
+                _ = hold(now.timeIntervalSinceReferenceDate)
+                return try picture(DialLayers(timer: timer, now: now, tint: .mint, reduced: false), size)
+            }
+            func compare(_ layers: NSBitmapImageRep, _ fraction: Double, _ name: String) throws {
+                let result = distance(layers, try picture(DialTrace(progress: fraction, tint: .mint), size))
+                XCTAssertLessThan(result.worst, 0.5, "\(seconds) \(name)")
+                XCTAssertLessThan(result.mean, 0.008, "\(seconds) \(name)")
+                // A ring that is two ticks further is far beyond that.
+                let other = distance(layers, try picture(DialTrace(progress: fraction > 0.5 ? fraction - 1.0 / 30 : fraction + 1.0 / 30, tint: .mint), size))
+                XCTAssertGreaterThan(other.worst, 0.5, "\(seconds) \(name)")
+                XCTAssertGreaterThan(other.mean, 2 * result.mean, "\(seconds) \(name)")
+            }
+            try compare(ring(timer, start), 1, "ready")
+            timer.toggle(at: start)
+            let now = start + passed, fraction = 1 - passed / Double(seconds)
+            try compare(ring(timer, now), fraction, "running")
+            timer.toggle(at: now)
+            try compare(ring(timer, now + 40), fraction, "paused")
+        }
+    }
+
+    /// What the ring of a running counter costs in a minute. Painted, it was drawn for every frame of the display.
+    func testARunningRingIsTouchedOnceASecond() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        let start = Date(timeIntervalSinceReferenceDate: 820_497_600)
+        for (seconds, most) in [(5400, 1.05), (1500, 1.05), (300, 2.6)] {
+            var timer = Countdown(), last: Date?, looks = 0, share = 1.0, leap = 0.0
+            timer.configure(seconds: seconds)
+            timer.toggle(at: start)
+            let clock = TimerRenderClock(), stage = DialStage(frame: CGRect(x: 0, y: 0, width: 66, height: 66))
+            // The desktop looks at its counters five times a second.
+            for tick in 0..<300 {
+                let now = start + 0.03 + Double(tick) / 5
+                EndlessMotion.held = .init(media: 5000 + Double(tick) / 5, date: now.timeIntervalSinceReferenceDate)
+                clock.sample(timer, at: now)
+                guard clock.date != last else { continue }
+                last = clock.date
+                looks += 1
+                stage.show(dial(timer, clock.date))
+                let next = timer.fraction(at: clock.date)
+                leap = max(leap, (share - next) * 2 * .pi * DialRing.way(66))
+                share = next
+            }
+            XCTAssertLessThanOrEqual(Double(looks) / 60, most, "\(seconds)")
+            XCTAssertGreaterThanOrEqual(looks, 59, "\(seconds): the digits change with every second")
+            XCTAssertEqual(stage.steps, looks, "\(seconds)")
+            XCTAssertEqual(stage.starts, 0, "\(seconds)")
+            XCTAssertLessThan(leap, 0.5, "\(seconds) would be seen to jump")
+            XCTAssertTrue((stage.layer?.sublayers ?? []).allSatisfy { $0.animationKeys() == nil }, "\(seconds)")
+        }
+    }
+
+    /// A short counter is played once, from its start to its end. Pause and reset stop it at once.
+    func testAShortRunIsPlayedOnce() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        let start = Date(timeIntervalSinceReferenceDate: 820_497_600), stage = DialStage(frame: CGRect(x: 0, y: 0, width: 66, height: 66))
+        var timer = Countdown()
+        func show(_ seconds: Double, reduced: Bool = false) {
+            EndlessMotion.held = .init(media: 5000 + seconds, date: start.timeIntervalSinceReferenceDate + seconds)
+            stage.show(dial(timer, start + seconds, reduced: reduced))
+        }
+        func playing() -> [CAAnimation] { (stage.layer?.sublayers ?? []).flatMap { layer in (layer.animationKeys() ?? []).compactMap(layer.animation) } }
+        timer.configure(seconds: 60)
+        show(0)
+        XCTAssertTrue(playing().isEmpty)
+        timer.toggle(at: start)
+        for second in 0..<30 { show(Double(second)) }
+        XCTAssertEqual(stage.starts, 1)
+        XCTAssertEqual(playing().count, DialRing.count + 1)
+        XCTAssertTrue(playing().allSatisfy { $0.preferredFrameRateRange.maximum == 15 && $0.beginTime == 5000 })
+        // It stays empty at its end until the card hears of it, and does not begin again.
+        XCTAssertTrue(playing().allSatisfy { $0.duration > 61 })
+        timer.toggle(at: start + 30)
+        show(30)
+        XCTAssertTrue(playing().isEmpty)
+        let tip = try XCTUnwrap(stage.layer?.sublayers?.last)
+        XCTAssertEqual(tip.transform.m11, -1, accuracy: 1e-6)
+        timer.toggle(at: start + 45)
+        show(45)
+        XCTAssertEqual(stage.starts, 2)
+        show(46, reduced: true)
+        XCTAssertTrue(playing().isEmpty)
+        timer.reset()
+        show(47)
+        XCTAssertTrue(tip.isHidden)
+        XCTAssertTrue(playing().isEmpty)
+    }
+
+    /// The old moment of the card with the new end of a counter would show more time than is left.
+    func testTheClockOfACardHearsOfAShortPause() {
+        let start = Date(timeIntervalSinceReferenceDate: 820_497_600), clock = TimerRenderClock()
+        var timer = Countdown()
+        timer.configure(seconds: 1500)
+        timer.toggle(at: start)
+        clock.sample(timer, at: start + 10.1)
+        timer.toggle(at: start + 10.3)
+        timer.toggle(at: start + 10.9)
+        clock.sample(timer, at: start + 10.9)
+        XCTAssertEqual(clock.date, start + 10.9)
+        XCTAssertEqual(timer.display(at: clock.date), "24:50")
+    }
+
+    /// The frames of a motion follow from its speed on the display, so a larger card can need more of them.
+    func testAStageKnowsHowLargeItsCardIsShown() throws {
+        struct Probe: NSViewRepresentable {
+            func makeNSView(context: Context) -> LayerStage { LayerStage(frame: .zero) }
+            func updateNSView(_ view: LayerStage, context: Context) {}
+        }
+        func stage(_ view: NSView) -> LayerStage? {
+            if let found = view as? LayerStage { return found }
+            for child in view.subviews { if let found = stage(child) { return found } }
+            return nil
+        }
+        for scale in [0.68, 1, 2] {
+            let host = NSHostingView(rootView: Probe().frame(width: 50, height: 50).scaleEffect(scale).frame(width: 200, height: 200))
+            host.frame = CGRect(x: 0, y: 0, width: 200, height: 200)
+            let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            defer { window.contentView = nil; window.close() }
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: .now + 0.05)
+            XCTAssertEqual(Double(try XCTUnwrap(stage(host)).zoom), scale, accuracy: 0.01)
         }
     }
 
