@@ -24,6 +24,18 @@ final class GapWindowTests:XCTestCase {
         }
     }
 
+    /// 30 December 2026 is a Wednesday.
+    @MainActor func testTheFirstHourAfterMidnightNamesItsDay() throws {
+        var calendar=Calendar(identifier:.gregorian)
+        let zone=try XCTUnwrap(TimeZone(identifier:"Europe/Istanbul"))
+        calendar.timeZone=zone
+        let date=try XCTUnwrap(calendar.date(from:DateComponents(year:2026,month:12,day:30,hour:22,minute:51)))
+        let tr=OrbitFormat(choice:.turkish),en=OrbitFormat(choice:.english,region:Locale(identifier:"en_US"))
+        XCTAssertEqual(GapHourRow.spoken(from:date,format:tr,zone:zone,twelveHour:false),["22:51","23:21","23:51","Perşembe 00:21","00:51"])
+        XCTAssertEqual(GapHourRow.spoken(from:date,format:en,zone:zone,twelveHour:true)[3],"Thursday 12:21 AM")
+        XCTAssertEqual(GapHourRow.spoken(from:date-3600,format:tr,zone:zone,twelveHour:false).last,"23:51","The same day needs no name")
+    }
+
     @MainActor final class Scenario {
         final class Time {
             let base:Date
