@@ -38,7 +38,18 @@ struct InkEvent {
     var copy:CampusCopy?
     /// Where the entry comes from. An example has no such place.
     var origin:String?
+    /// Minutes until it begins, within one day.
+    var left:Int?
+    var id=""
 
+    /// The time that the card counts down. An example knows only its place in the last hour.
+    var minutes:Int? {
+        if let left {return left}
+        guard let position,position>0,position<1 else {return nil}
+        return Int((60*(1-position)).rounded(.up))
+    }
+    /// The same entry keeps its words while time passes. Another one takes their place.
+    var key:String {id.isEmpty ? title+"|"+stamp:id}
     /// The whole title, which the face may cut, and the origin.
     var help:String {[title,origin].compactMap(\.self).joined(separator:"\n")}
     var nextIndex:Int? {count>1 ? page%count:nil}
@@ -66,14 +77,15 @@ extension CampusAgenda {
         let time=item.timeLeft(at:now)
         let copy=doubtful([item],at:now,failed:failed),origin=origin(of:item,calendar:calendar)
         let text=item.allDay || delta<=0 || delta>86400 ? time:orbitText("\(time) kaldı","\(time) left")
+        let left=item.allDay || delta<=0 || delta>=86400 ? nil:Int(ceil(delta/60))
         if item.kind == .homework {
             let remaining=item.pastDue(at:now) ? time:(!item.allDay && delta>0 && delta<86400 ? text:"")
             return .upcoming(.init(title:item.title,stamp:item.deadlineStamp(at:now),detail:remaining,
-                position:nil,page:i+1,count:items.count,denied:denied,partial:permitted && partial,assignment:item,copy:copy,origin:origin))
+                position:nil,page:i+1,count:items.count,denied:denied,partial:permitted && partial,assignment:item,copy:copy,origin:origin,left:left,id:item.id))
         }
         let stamp=item.allDay ? CampusClock.format(item.start,"d MMM",zone:item.zone):item.timeLabel
         return .upcoming(.init(title:item.title,stamp:stamp,detail:text,
-            position:item.allDay ? nil:min(1,max(0,1-delta/3600)),page:i+1,count:items.count,denied:denied,partial:permitted && partial,copy:copy,origin:origin))
+            position:item.allDay ? nil:min(1,max(0,1-delta/3600)),page:i+1,count:items.count,denied:denied,partial:permitted && partial,copy:copy,origin:origin,left:left,id:item.id))
     }
 }
 
@@ -261,15 +273,33 @@ struct InkUpcoming:View {
     let visible:Bool
     /// Nothing until somebody turns the page. Then the card shows what comes first.
     @State private var page:CampusPage?
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private func turn(_ event:InkEvent,_ items:[CampusEvent]) {
-        if let next=event.nextIndex {page=next>0 && items.indices.contains(next) ? CampusPage(items[next],at:.now):nil}
-        else {tile.desktop?.show(tile)}
+        if let next=event.nextIndex {
+            withTransaction(PagePassage.change(still:reduced,after:NSApp?.currentEvent?.type)) {
+                page=next>0 && items.indices.contains(next) ? CampusPage(items[next],at:.now):nil
+            }
+        } else {tile.desktop?.show(tile)}
     }
     private func doubt(_ state:InkState,agenda:CampusAgenda,at now:Date)->CampusCopy? {
         if case .upcoming(let data)=state {return data.copy}
         return session.badAgenda ? nil:agenda.doubtful([],at:now,failed:session.failedCopy)
     }
     var body:some View {
+        Arriving(ready:visible) {run in face.environment(\.campusRun,run)}
+        .task(id:visible ? tile.campusAgenda.calendarID:nil) {
+            guard visible,tile.campusAgenda.calendarID != nil else{return}
+            while !Task.isCancelled {
+                session.refresh(tile)
+                do {try await Task.sleep(for:.seconds(30))} catch {return}
+            }
+        }.onReceive(NotificationCenter.default.publisher(for:.EKEventStoreChanged)){_ in
+            if visible {session.refresh(tile,force:true)}
+        }.onReceive(NotificationCenter.default.orbitVisits){_ in
+            if visible {session.refresh(tile)}
+        }
+    }
+    private var face:some View {
         InkReadings(minimumInterval:15,paused:!visible){tick in
             let agenda=tile.campusAgenda
             let granted=visible && agenda.calendarID != nil && session.accessError==nil &&
@@ -294,16 +324,6 @@ struct InkUpcoming:View {
                         .frame(width:320,height:168,alignment:place.alignment)
                 }
             }
-        }.task(id:visible ? tile.campusAgenda.calendarID:nil) {
-            guard visible,tile.campusAgenda.calendarID != nil else{return}
-            while !Task.isCancelled {
-                session.refresh(tile)
-                do {try await Task.sleep(for:.seconds(30))} catch {return}
-            }
-        }.onReceive(NotificationCenter.default.publisher(for:.EKEventStoreChanged)){_ in
-            if visible {session.refresh(tile,force:true)}
-        }.onReceive(NotificationCenter.default.orbitVisits){_ in
-            if visible {session.refresh(tile)}
         }
     }
 }
