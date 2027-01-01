@@ -131,9 +131,15 @@ extension CardStateTests {
                 ("Empty with rules", fileCard(empty, ShelfTile(tile: empty)))
             ])
             let panel = CGSize(width: 336, height: 280)
+            @MainActor func typing(_ text: String) -> AnyView {
+                var draft = ShelfRuleDraft(three)
+                draft.limit = text
+                return AnyView(ShelfRulesPanel(current: three, draft: draft, save: { _ in }, close: {}).background(Color(white: 0.16)))
+            }
             try export("files-shelf-rules" + ending, columns: 2, cell: panel, [
                 ("First", AnyView(ShelfRulesPanel(current: nil, save: { _ in }, close: {}).background(Color(white: 0.16)))),
-                ("Set", AnyView(ShelfRulesPanel(current: three, save: { _ in }, close: {}).background(Color(white: 0.16))))
+                ("Set", AnyView(ShelfRulesPanel(current: three, save: { _ in }, close: {}).background(Color(white: 0.16)))),
+                ("Typed 10,125", typing("10,125")), ("Typed 10.125", typing("10.125")), ("Typed 1234,5678", typing("1234,5678")), ("Not a size", typing("on"))
             ])
         }
     }

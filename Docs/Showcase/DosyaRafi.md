@@ -17,7 +17,7 @@ macOS · [Kart dizini](README.md#kartlar) · [Kart ekle ve düzenle](Arayuz.md) 
 Yanlış, eksik veya çok büyük dosyayı yüklemeden önce gör. Kuralları bir kez yazarsın, kart onları saklar.
 
 1. Teslim edeceğin dosyaları rafa bırak. Karta veya bir dosyaya sağ tıkla ve **Teslim kontrolü…** seçeneğini aç. Klavyeyle dosyanın üç nokta menüsünden de açılır.
-2. Beklenen biçimi, dosya sayısını ve dosya başına üst sınırı yaz. Örneğin `pdf`, `3` ve `10`. Boş bıraktığın kurala bakılmaz. **Kaydet**’i seç.
+2. Beklenen biçimi, dosya sayısını ve dosya başına üst sınırı yaz. Örneğin `pdf`, `3` ve `10`. Boş bıraktığın kurala bakılmaz. Sınırı megabayt olarak yaz. Alanın yanında Orbit’in anladığı boyut görünür, örneğin `10,125` için **= 10,125 MB**, `10.125` için **= 10,125 GB**. **Kaydet**’i seç.
 3. Başlığı oku. **3 dosya uygun** hepsinin kurala uyduğunu, **3 dosyadan 1’i sorunlu** birine bakman gerektiğini söyler. Sorun dosyanın altında yazar: **24,3 MB, büyük**, **PDF değil** veya **Boş dosya** gibi. İmleci adın üzerinde tutunca ayrıntısı görünür.
 4. Birden fazla sayfan varsa başlığa tıkla. Rafta yalnız uygun olmayanlar kalır. Yeniden tıklayınca hepsi döner.
 
@@ -47,7 +47,7 @@ Yanlış, eksik veya çok büyük dosyayı yüklemeden önce gör. Kuralları bi
 See a wrong, missing or oversized file before you upload it. You enter the rules once and the card keeps them.
 
 1. Drop the files you will submit on the shelf. Right-click the card or a file and choose **Submission check…**. With the keyboard, open it from the three-dot menu of a file.
-2. Enter the expected format, the number of files and the largest size per file, for example `pdf`, `3` and `10`. A rule you leave empty is not checked. Choose **Save**.
+2. Enter the expected format, the number of files and the largest size per file, for example `pdf`, `3` and `10`. A rule you leave empty is not checked. Enter the limit in megabytes. Beside the field you see the size that Orbit has understood, for example **= 10.125 MB** for `10.125` and **= 10.125 GB** for `10,125`. Choose **Save**.
 3. Read the title. **All 3 files pass** means that everything fits, **1 of 3 has a problem** means that one file needs a look. The problem stands below the file, like **24.3 MB, too big**, **Not PDF** or **Empty file**. Hold the pointer over the name for the details.
 4. With more than one page, click the title to keep only the files that didn’t pass on the shelf. Click again to see all of them.
 
