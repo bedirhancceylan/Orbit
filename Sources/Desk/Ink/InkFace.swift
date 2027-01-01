@@ -247,7 +247,7 @@ private struct InkWeather: View {
             return .empty(.rain,feed.error,action:orbitText("Tekrar dene","Retry"))
         }
         guard known,case .weather(let reading)=feed.value else {
-            return .empty(.rain,feed.loading ? orbitText("Yükleniyor…","Loading…"):orbitText("Yağış verisi yok","No rain data"),action:feed.loading ? nil:orbitText("Yenile","Refresh"))
+            return .empty(.rain,feed.loading ? orbitText("Yükleniyor…","Loading…"):orbitText("Yağış bilgisi yok","No rain data"),action:feed.loading ? nil:orbitText("Yenile","Refresh"))
         }
         let rows=reading.hourlyRain
         // The line of a failed refresh takes the place of the calm hour.
@@ -324,7 +324,7 @@ private struct InkMusic:View {
             } else {
                 let none=tile.musicSource == nil
                 InkSurface(state:.empty(.music,none ? orbitText("Oynatıcı seçilmedi","No player selected"):orbitText("Bağlanıyor…","Connecting…"),
-                                        action:none ? orbitText("Oynatıcı seç","Choose a player"):nil)){_ in tile.desktop?.show(tile)}
+                                        action:none ? orbitText("Oynatıcı seç","Choose player"):nil)){_ in tile.desktop?.show(tile)}
             }
         }.onChange(of:visible,initial:true){_,shown in player.display(client,visible:shown)}
         .onChange(of:tile.musicSource){_,_ in player.display(client,visible:visible)}

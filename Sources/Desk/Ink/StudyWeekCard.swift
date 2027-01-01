@@ -241,7 +241,7 @@ struct StudyWeekCard:View {
         } else if let progress {
             Text(progress.reached ? orbitText("Günlük hedef tamam","Daily goal reached"):Self.missing(progress,over:day.day<page.today)).monospacedDigit()
         } else {
-            link(orbitText("Günlük hedef koy","Set a daily goal")) {editsGoal=true}
+            link(orbitText("Günlük hedef belirle","Set a daily goal")) {editsGoal=true}
         }
     }
     private func link(_ title:String,_ action:@escaping ()->Void)->some View {
@@ -350,7 +350,7 @@ struct StudyWeekCard:View {
     private func options(_ day:StudyColumn,_ item:Request)->some View {
         Menu {
             Button(orbitText("Geçmişi aç","Open history"),systemImage:"clock.arrow.circlepath") {desk?.showFocusHistory(on:day.day)}.disabled(day.future)
-            Button(archive.goal==nil ? orbitText("Günlük hedef koy…","Set a daily goal…"):orbitText("Günlük hedefi değiştir…","Change the daily goal…"),systemImage:"target") {editsGoal=true}
+            Button(archive.goal==nil ? orbitText("Günlük hedef belirle…","Set a daily goal…"):orbitText("Günlük hedefi değiştir…","Change the daily goal…"),systemImage:"target") {editsGoal=true}
             if day.reset {Button(orbitText("Sıfırlamayı geri al","Undo reset"),systemImage:"arrow.uturn.backward") {apply(item,undo:true)}.disabled(!mayEdit)}
             Divider()
             Button(orbitText("Günü sıfırla…","Reset day…"),systemImage:"arrow.counterclockwise",role:.destructive) {request=item}

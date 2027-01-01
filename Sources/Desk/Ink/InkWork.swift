@@ -71,7 +71,7 @@ extension CampusAgenda {
             let expired=saved.contains{enabled.contains($0.kind) && !$0.active(at:now)}
             let message=denied ? orbitText("Takvim erişimi yok","Calendar unavailable"):
                 expired ? orbitText("Kayıtların süresi geçti","Past events only"):orbitText("Takvim boş","Calendar empty")
-            return .empty(.upcoming,message,action:orbitText("Kayıt ekle","Add event"))
+            return .empty(.upcoming,message,action:orbitText("Etkinlik ekle","Add event"))
         }
         let item=items[i],delta=item.start.timeIntervalSince(now)
         let time=item.timeLeft(at:now)

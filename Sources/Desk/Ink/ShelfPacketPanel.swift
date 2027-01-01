@@ -25,7 +25,7 @@ struct ShelfPacketPanel:View {
                 HStack {
                     Button(orbitText("Kapat","Close")){finish(nil)}.keyboardShortcut(.cancelAction)
                     Spacer()
-                    Button(orbitText("Finder'da göster","Show in Finder")) {
+                    Button(orbitText("Finder’da göster","Show in Finder")) {
                         NSWorkspace.shared.activateFileViewerSelecting([saved])
                         finish(nil)
                     }.buttonStyle(.borderedProminent)

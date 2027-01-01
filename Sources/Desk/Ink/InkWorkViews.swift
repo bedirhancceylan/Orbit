@@ -285,7 +285,7 @@ struct InkEventView:View {
     private var begun:Bool {event.minutes == nil && event.position == 1}
     private var hint:String {
         if event.partial {return orbitText("Takvim eksik okundu","Calendar incomplete")}
-        return event.denied ? orbitText("Takvim erişimi yok","Calendar unavailable"):orbitText("Kayıt ekle","Add event")
+        return event.denied ? orbitText("Takvim erişimi yok","Calendar unavailable"):orbitText("Etkinlik ekle","Add event")
     }
     var body:some View {
         ZStack {
