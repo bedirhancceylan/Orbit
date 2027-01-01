@@ -40,7 +40,6 @@ struct HourglassCard: View {
     @State var over = false
     @State private var angle = IslandPose.front
     @State private var overTime = false
-    @State private var overReset = false
     @State private var editing = false
     @State private var request: UUID?
     @State private var returns = false
@@ -56,15 +55,15 @@ struct HourglassCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 SceneHeader(title: tile.title, over: over, knobs: stage.supports3D && (over || !tile.isPreview) ? [.turn($angle)] : [])
                 time.padding(.top, 60)
-                Text(verbatim: HourglassNote.text(timer, now: now)).font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(timer.ringing ? WorkInk.ember : WorkInk.gray)
-                    .lineLimit(2).frame(width: 128, height: 34, alignment: .topLeading).padding(.top, 4)
+                note.padding(.top, 4)
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
                     start
                     reset
                 }.disabled(!writable)
             }
+            // The content room already keeps 16 points.
+            .padding(.horizontal, 4).padding(.bottom, 4)
         }
         .sceneRoom($over)
         .onChange(of: timer.ringing) { _, ringing in if ringing { editing = false } }
@@ -108,16 +107,18 @@ struct HourglassCard: View {
 
     private var time: some View {
         Button(action: edit) {
-            Text(verbatim: timer.display(at: now)).clockType(40, timer.ringing ? WorkInk.ember : WorkInk.white, .semibold, minimum: 0.7)
-                .frame(width: 128, height: 50, alignment: .leading).contentShape(Rectangle())
+            // It counts up once when the card arrives, and the last ten seconds beat once each.
+            Arriving(ready: true) { run in
+                CounterFigure(run: run, seconds: timer.remaining(at: now), running: timer.running, still: still || tile.isPreview, color: WorkInk.white)
+            }.frame(width: 128, height: 50, alignment: .leading).contentShape(Rectangle())
         }
         .focused($focused, equals: .time)
         .disabled(!writable)
         .overlay(alignment: .topTrailing) {
-            Image(systemName: "pencil").font(.system(size: 13, weight: .semibold)).foregroundStyle(WorkInk.gold)
+            Image(systemName: "pencil").font(.system(size: 13, weight: .medium)).foregroundStyle(WorkInk.gray)
                 .frame(width: 14, height: 14).offset(y: -18)
                 .opacity(!timer.ringing && (overTime || focused == .time) ? 1 : 0)
-                .animation(still ? nil : .easeOut(duration: 0.12), value: overTime)
+                .animation(CardLook.motion(.press, reduced: still), value: overTime)
                 .allowsHitTesting(false).accessibilityHidden(true)
         }
         .onHover { overTime = $0 }
@@ -130,28 +131,29 @@ struct HourglassCard: View {
         }
     }
 
+    /// What the time stands for. At the end a check draws itself beside it.
+    private var note: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if timer.ringing || timer.phase == .finished {
+                DoneCheck(tint: timer.ringing ? WorkInk.gold : WorkInk.mint, still: still || tile.isPreview).frame(width: 11, height: 9).accessibilityHidden(true)
+            }
+            Text(verbatim: HourglassNote.text(timer, now: now)).font(CardLook.Role.label.font)
+                .foregroundStyle(timer.ringing ? WorkInk.gold : WorkInk.gray).lineLimit(2)
+        }.frame(width: 128, height: 34, alignment: .topLeading)
+    }
+
     // MARK: Buttons
 
     private var start: some View {
-        let symbol = timer.ringing ? "stop.fill" : timer.running ? "pause.fill" : "play.fill"
-        return Button(action: tile.toggleInstalledTimer) {
-            Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).offset(x: symbol == "play.fill" ? 1 : 0)
-                .foregroundStyle(WorkInk.black).frame(width: 80, height: 36).background(WorkInk.gold, in: Capsule()).contentShape(Capsule())
-        }
-        .focused($focused, equals: .start)
-        .accessibilityLabel(tile.timerActionLabel).help(tile.timerActionLabel)
+        CounterButton(icon: "stop.fill", title: "", hint: tile.timerActionLabel, main: true, playing: timer.ringing ? nil : timer.running) { tile.toggleInstalledTimer() }
+            .frame(width: 80).focused($focused, equals: .start)
+            .animation(CardLook.travel(reduced: still), value: timer.running)
     }
 
     private var reset: some View {
-        Button { if !tile.isPreview { tile.reset() } } label: {
-            Image(systemName: "arrow.counterclockwise").font(.system(size: 15, weight: .semibold)).foregroundStyle(WorkInk.white)
-                .frame(width: 36, height: 36).background(overReset ? WorkInk.track : WorkInk.plate, in: Circle()).contentShape(Circle())
-                .animation(still ? nil : .easeOut(duration: 0.12), value: overReset)
-        }
-        .focused($focused, equals: .reset)
-        // Off at once, it would drop the keyboard that has just pressed it.
-        .disabled(timer.phase == .ready && focused != .reset).opacity(timer.phase == .ready && focused == .reset ? 0.42 : 1)
-        .onHover { overReset = $0 }
-        .accessibilityLabel(tile.resetDestination).help(tile.resetDestination)
+        CounterButton(icon: "arrow.counterclockwise", hint: tile.resetDestination) { if !tile.isPreview { tile.reset() } }
+            .focused($focused, equals: .reset)
+            // Off at once, it would drop the keyboard that has just pressed it.
+            .disabled(timer.phase == .ready && focused != .reset).opacity(timer.phase == .ready && focused == .reset ? 0.42 : 1)
     }
 }

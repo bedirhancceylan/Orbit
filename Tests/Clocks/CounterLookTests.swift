@@ -79,6 +79,10 @@ final class CounterLookTests: XCTestCase {
             CardMotionTests.check(try CardMotionTests.ink(timer(5400, label: "Algoritma analizi ve dinamik programlama")), "timer with a name \(language)")
         }
     }
+    /// The large size belongs to the times that people set most. A longer one stays on its card.
+    func testALongTimeGetsSmallerDigits() {
+        XCTAssertEqual(["5:00", "25:00", "120:00", "1440:00"].map { CounterFigure.size($0) }, [44, 44, 35, 29])
+    }
     @MainActor func testTheControlsOfTheTimerStandOnTheSameEdges() {
         let zoom = WidgetSize.sheetZoom, last = DialLayout.preset(Countdown.presets.count - 1)
         XCTAssertEqual(DialLayout.preset(0).minX * zoom, CardLook.inset, accuracy: 0.01)
