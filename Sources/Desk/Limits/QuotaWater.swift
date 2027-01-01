@@ -204,6 +204,8 @@ private struct QuotaFlow: View {
     @State private var change: QuotaLevelChange?
     /// The wells were filled once. A window that goes away does not fill them again.
     @State private var filled = false
+    /// The card remembers it too, for a way into one provider and back builds these wells anew.
+    @Environment(\.cardArrival) private var memory
 
     var body: some View {
         // Only a new level and a request paint frames. The water at rest moves by itself.
@@ -253,9 +255,10 @@ private struct QuotaFlow: View {
         }
     }
 
-    private func fill() {
+    @MainActor private func fill() {
         guard water.fills, water.live, !filled, let first = QuotaLevelChange(filling: water.rings, at: Date.timeIntervalSinceReferenceDate) else { return }
         filled = true
+        guard memory?.joins(at: EndlessMotion.moment.media) ?? true else { return }
         // A reading that changed the level just now is a better beginning.
         if change == nil { change = first }
     }

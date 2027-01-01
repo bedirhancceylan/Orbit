@@ -165,7 +165,7 @@ struct ForecastWeather:View {
     private var rain:String {
         if index>0 {return RainWindow.hour(model.rain(at:index))}
         let window=model.hourlyRain.prefix(model.hours.count)
-        return RainWindow.summary(hours:window.map(\.hour),amounts:window.map(\.mm))
+        return RainWindow.summary(hours:window.map(\.hour),amounts:window.map(\.mm),stale:stale)
     }
     /// With the minus of a number and not with a hyphen.
     static func signed(_ value:Int)->String {value<0 ? "−"+String(-value):String(value)}

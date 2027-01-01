@@ -352,14 +352,15 @@ enum RainWindow {
     }
 
     /// One sentence about the rain ahead. It promises only those hours that are known to stay dry.
-    static func summary(hours:[String],amounts:[Double?]) -> String {
+    /// The first hour is only this hour while the values are fresh. Old ones name their time.
+    static func summary(hours:[String],amounts:[Double?],stale:Bool=false) -> String {
         let unknown=orbitText("Yağış bilgisi eksik","Rain data incomplete")
         guard !hours.isEmpty,amounts.count==hours.count else {return unknown}
         let gap=amounts.firstIndex {$0 == nil}
         if let wet=amounts.firstIndex(where:{($0 ?? 0)>0}) {
             let time=ForecastLabels.clock(hours[wet])
             guard time != "–" else {return unknown}
-            if wet==0 {return orbitText("Bu saatte yağış","Rain this hour")+" · "+amount(amounts[wet])}
+            if wet==0,!stale {return orbitText("Bu saatte yağış","Rain this hour")+" · "+amount(amounts[wet])}
             // Before a rain behind a gap there may be another one.
             let name=(gap ?? wet)<wet ? orbitText("Yağış ","Rain "):orbitText("İlk yağış ","First rain ")
             return name+time+" · "+amount(amounts[wet])

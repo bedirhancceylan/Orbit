@@ -10,6 +10,8 @@ struct ProcessorCard: View {
     @FocusState private var focused: Control?
 
     private func toggle() { held = held == nil ? data : nil }
+    /// A held measurement is never shown or spoken without its time.
+    private var stamp: String { held?.measuredAt.map { " · " + OrbitFormat.current.time($0) } ?? "" }
 
     var body: some View {
         let value = held ?? data
@@ -30,15 +32,15 @@ struct ProcessorCard: View {
     }
 
     private func load(_ value: MeterReadings, _ run: Double) -> some View {
-        Button(action: toggle) {
+        let missing = value.unavailable ? SystemText.unavailable : SystemText.wait
+        return Button(action: toggle) {
             VStack(alignment: .leading, spacing: 6) {
-                // A held measurement is never shown without its time.
-                Text(orbitText("İşlemci", "CPU") + (held?.measuredAt.map { " · " + OrbitFormat.current.time($0) } ?? "")).cardText(.label)
+                Text(orbitText("İşlemci", "CPU") + stamp).cardText(.label)
                 if let cpu = value.cpu { ProcessorLoad(load: cpu, run: run) }
-                else { Text(value.unavailable ? SystemText.unavailable : SystemText.wait).cardText(.title).frame(height: 44) }
+                else { Text(missing).cardText(.title).frame(height: 44) }
             }.contentShape(Rectangle())
         }.disabled(value.cpu == nil).focused($focused, equals: .load)
-            .accessibilityLabel(orbitText("İşlemci yükü", "CPU load")).accessibilityValue(SystemText.percent(value.cpu))
+            .accessibilityLabel(orbitText("İşlemci yükü", "CPU load") + stamp).accessibilityValue(value.cpu == nil ? missing : SystemText.percent(value.cpu))
             .accessibilityHint(held == nil ? orbitText("Ölçümü incele", "Inspect sample") : SystemText.resume)
     }
     @ViewBuilder private func cores(_ cores: [Double], _ run: Double) -> some View {

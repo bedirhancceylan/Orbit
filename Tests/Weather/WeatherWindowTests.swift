@@ -11,6 +11,7 @@ final class WeatherWindowTests:XCTestCase {
         XCTAssertEqual(say([0,0,0,0]),"14:00’e kadar yağmur yok")
         XCTAssertEqual(say([0,0,3.2,nil]),"İlk yağış 13:00 · 3,2 mm")
         XCTAssertEqual(say([0.4,0,0,0]),"Bu saatte yağış · 0,4 mm")
+        XCTAssertEqual(RainWindow.summary(hours:hours,amounts:[0.4,0,0,0],stale:true),"İlk yağış 11:00 · 0,4 mm","After a failed refresh the first hour is no longer now")
         XCTAssertEqual(say([0,nil,0,1]),"Yağış 14:00 · 1 mm","The hour that is missing may be wet too")
         XCTAssertEqual(say([0,nil,0,0]),"12:00’ye kadar yağmur yok","Nothing is promised beyond the gap")
         XCTAssertEqual(say([nil,0,0,0]),"Yağış bilgisi eksik")
