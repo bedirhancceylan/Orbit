@@ -73,7 +73,8 @@ extension SystemWidget {
         StaticConfiguration(kind: rawValue, provider: OrbitProvider(kind: self)) { entry in
             OrbitSheet(kind: self, entry: entry, face: { face($0, entry.date, $1) }, ground: { ground(entry.feed, entry.date) })
         }
-        .configurationDisplayName(title).description(about).supportedFamilies(families)
+        // Every face keeps the same distance to all four sides by itself.
+        .configurationDisplayName(title).description(about).supportedFamilies(families).contentMarginsDisabled()
     }
 }
 
