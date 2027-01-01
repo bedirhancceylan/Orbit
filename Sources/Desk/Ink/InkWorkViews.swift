@@ -304,7 +304,8 @@ struct InkEventView:View {
                     }
                     Group {
                         if let position=event.position {
-                            InkLastHour(position:position,run:run).animation(CardLook.travel(reduced:reduced),value:position)
+                            // It is asked four times a minute. Between two minutes the mark moves by a hair and needs no motion.
+                            InkLastHour(position:position,run:run).animation(CardLook.travel(reduced:reduced),value:event.minutes)
                         } else {Text(orbitText("Tüm gün","All day")).cardText(.label)}
                     }.frame(height:16).padding(.top,3)
                     Spacer(minLength:0)
