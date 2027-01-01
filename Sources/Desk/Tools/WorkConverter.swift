@@ -68,8 +68,10 @@ struct WorkConverter:View {
     @State private var text:String
     @State private var editing:OrbitFormat?
     @State private var base:Double?
-    @State private var turns=0
+    /// Each swap is half a circle.
+    @State private var turns=0.0
     @FocusState private var typing:Bool
+    @Environment(\.workStill) private var still
     init(tile:Tile,text:String="1") {
         self.tile=tile
         _text=State(initialValue:text)
@@ -114,8 +116,9 @@ struct WorkConverter:View {
         text=raw
     }
 
-    /// Large for the usual few digits. A field cannot shrink by itself, so a long number asks for a smaller size.
-    static func size(_ text:String,room:CGFloat)->CGFloat {min(40,max(17,room/(CGFloat(max(1,text.count))*0.62)))}
+    /// The result is the number of the card and the one that is typed stands beside it. A field cannot shrink by itself,
+    /// so a long number asks for a smaller size.
+    static func size(_ text:String,room:CGFloat,most:CGFloat=44)->CGFloat {min(most,max(17,room/(CGFloat(max(1,text.count))*0.62)))}
     /// Both units of a group keep the same width, so the numbers begin in one place.
     static func plate(_ units:[WorkUnit])->CGFloat {
         let longest=units.map(\.title.count).max() ?? 0
@@ -127,41 +130,70 @@ struct WorkConverter:View {
         return source+" "+from.title+" = "+output.full+" "+to.title
     }
 
+    /// From the middle of one line to the middle of the other: a line, the button between them and its distances.
+    private static let way:CGFloat=94
+
     var body:some View {
-        let output=converted(to),plate=Self.plate(units),room=WidgetSize.square.content.width-plate-10
-        return VStack(spacing:0) {
-            WorkTitleMenu(title:WorkUnit.groupTitle(group),label:orbitText("Ölçü","Measurement"),detail:orbitText("Birim çevirici","Unit converter"),
-                          commands:WorkUnit.sets.indices.map {index in
-                WorkCommand(WorkUnit.groupTitle(index),checked:index==group) {
-                    preserveSource()
-                    tile.options["group"]=String(index)
-                }
-            })
-            HStack(spacing:10) {
-                choice(from,source:true,plate)
-                field(room).frame(maxWidth:.infinity,alignment:.trailing)
-            }.frame(height:52).padding(.top,12)
-            HStack(spacing:4) {
-                line
-                turn(output != nil)
-                line
-            }.padding(.top,6)
-            HStack(spacing:10) {
-                choice(to,source:false,plate)
-                let text=output?.short ?? "–"
-                Text(verbatim:text).clockType(Self.size(text,room:room),output == nil ? WorkInk.gray:WorkInk.ice,.semibold,minimum:0.6)
-                    .workReading(text).frame(maxWidth:.infinity,alignment:.trailing).help(output?.full ?? "")
-            }.frame(height:52).padding(.top,4)
-            Text(verbatim:Self.sentence(sourceText,from,output,to)).font(.system(size:13,weight:.medium)).foregroundStyle(WorkInk.gray)
-                .monospacedDigit().lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth:.infinity,alignment:.leading).padding(.top,14)
-            Spacer(minLength:0)
-            HStack {
+        let output=converted(to),plate=Self.plate(units),room=WidgetSize.width-2*CardLook.inset-plate-10
+        return Arriving(ready:true) {run in
+            VStack(spacing:0) {
+                title
+                source(plate,room).modifier(WorkTurn(turns:turns,goal:turns,way:Self.way))
+                    .workPart(run,0,of:4).padding(.top,12)
+                HStack(spacing:4) {
+                    line
+                    turn(output != nil)
+                    line
+                }.workPart(run,1,of:4).padding(.top,6)
+                result(output,plate,room).modifier(WorkTurn(turns:turns,goal:turns,way:-Self.way))
+                    .workPart(run,2,of:4).padding(.top,4)
+                Text(verbatim:Self.sentence(sourceText,from,output,to)).font(CardLook.Role.label.font).foregroundStyle(WorkInk.gray)
+                    .monospacedDigit().lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth:.infinity,alignment:.leading)
+                    .workPart(run,3,of:4).padding(.top,12)
                 Spacer(minLength:0)
-                WorkButton(orbitText("Kopyala","Copy"),WorkInk.ice,symbol:"doc.on.doc",size:.regular) {
-                    if let output {workCopy(output.full)}
-                }.disabled(output==nil)
+                HStack {
+                    Spacer(minLength:0)
+                    WorkButton(orbitText("Kopyala","Copy"),WorkInk.ice,symbol:"doc.on.doc",size:.regular) {
+                        if let output {workCopy(output.full)}
+                    }.disabled(output==nil)
+                }
             }
-        }
+            // The name on top begins four points below its box.
+        }.padding([.horizontal,.bottom],CardLook.inset-WidgetSize.inset)
+    }
+    private var title:some View {
+        WorkTitleMenu(title:WorkUnit.groupTitle(group),label:orbitText("Ölçü","Measurement"),detail:orbitText("Birim çevirici","Unit converter"),
+                      commands:WorkUnit.sets.indices.map {index in
+            WorkCommand(WorkUnit.groupTitle(index),checked:index==group) {
+                preserveSource()
+                tile.options["group"]=String(index)
+            }
+        })
+    }
+    private func source(_ plate:CGFloat,_ room:CGFloat)->some View {
+        HStack(spacing:10) {
+            choice(from,source:true,plate)
+            field(room).frame(maxWidth:.infinity,alignment:.trailing)
+        }.frame(height:52)
+    }
+    private func result(_ output:WorkConversion?,_ plate:CGFloat,_ room:CGFloat)->some View {
+        HStack(spacing:10) {
+            choice(to,source:false,plate)
+            amount(output?.short ?? "–",output == nil ? WorkInk.gray:WorkInk.white,room)
+                .frame(maxWidth:.infinity,alignment:.trailing).help(output?.full ?? "")
+        }.frame(height:52)
+    }
+    /// Another unit lets the digits roll on. What somebody types is there at once, and a swap moves the whole line.
+    @ViewBuilder private func amount(_ text:String,_ tint:Color,_ room:CGFloat)->some View {
+        let size=Self.size(text,room:room)
+        Group {
+            if CGFloat(text.count)*size*0.62>room+1 {
+                Text(verbatim:text).lineLimit(1).minimumScaleFactor(0.6)
+            } else {
+                RollingDigits(text:text,height:size,down:false,still:still || NSApp?.currentEvent?.type == .keyDown).fixedSize()
+                    .id(turns).transition(.identity)
+            }
+        }.font(.system(size:size,weight:.medium)).tracking(size>26 ? -size*0.02:0).monospacedDigit().foregroundStyle(tint)
     }
     private func choice(_ unit:WorkUnit,source:Bool,_ width:CGFloat)->some View {
         let key="\(group)"+(source ? "from":"to")
@@ -173,13 +205,13 @@ struct WorkConverter:View {
         })
     }
     @ViewBuilder private func field(_ room:CGFloat)->some View {
-        let size=Self.size(sourceText,room:room)
+        let size=Self.size(sourceText,room:room,most:28)
         // A preview takes no typing, and a field that is switched off is dimmer than the one on the desktop.
         if tile.isPreview {
-            Text(verbatim:sourceText).clockType(size,WorkInk.white,.semibold,minimum:1)
+            Text(verbatim:sourceText).clockType(size,WorkInk.white,.medium,minimum:1)
         } else {
             TextField(orbitText("Değer","Value"),text:number).textFieldStyle(.plain).multilineTextAlignment(.trailing)
-                .clockType(size,WorkInk.white,.semibold,minimum:1).disableAutocorrection(true).widgetInput().focused($typing)
+                .clockType(size,WorkInk.white,.medium,minimum:1).disableAutocorrection(true).widgetInput().focused($typing)
                 .overlay(alignment:.bottom) {Capsule().fill(WorkInk.ice).frame(height:2).opacity(typing ? 1:0).allowsHitTesting(false)}
                 .onSubmit {if let canonical {base=canonical;editing=nil}}
         }
@@ -195,12 +227,13 @@ struct WorkConverter:View {
             base=canonical
             editing=nil
             tile.options=next
-            turns+=1
+            // The eye follows a click. A key changes both lines at once.
+            withAnimation(CardLook.travel(reduced:still || NSApp?.currentEvent?.type == .keyDown)) {turns+=1}
         } label:{
-            Image(systemName:"arrow.up.arrow.down").font(.system(size:WidgetSize.symbol,weight:.semibold)).foregroundStyle(WorkInk.ice)
-                .rotationEffect(.degrees(Double(turns)*180)).workChange(turns)
+            Image(systemName:"arrow.up.arrow.down").font(.system(size:WidgetSize.symbol,weight:.semibold)).foregroundStyle(WorkInk.white)
+                .rotationEffect(.degrees(turns*180))
                 .frame(width:WidgetSize.buttonHeight,height:WidgetSize.buttonHeight).background(WorkInk.plate,in:Circle()).contentShape(Circle())
-        }.buttonStyle(ClockPressure()).disabled(!possible)
+        }.buttonStyle(CardPress()).disabled(!possible).opacity(possible ? 1:0.42)
             .accessibilityLabel(orbitText("Yönü değiştir","Swap units")).help(orbitText("Yönü değiştir","Swap units"))
     }
 }
