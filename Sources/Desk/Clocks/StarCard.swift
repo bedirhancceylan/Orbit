@@ -15,6 +15,8 @@ struct StarCard: View {
     @State private var flying = false
     @State private var restored = false
     @State private var saving = ProcessInfo.processInfo.isLowPowerModeEnabled
+    /// The sky is pressed.
+    @State private var down = false
     @FocusState private var focused: Bool
     @State private var ring = false
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -25,14 +27,16 @@ struct StarCard: View {
     private var action: String { tile.motionPaused ? orbitText("Hareketi sürdür", "Resume motion") : orbitText("Hareketi durdur", "Pause motion") }
 
     var body: some View {
-        Group {
+        // The stars come out once, when the sky is seen for the first time. This lies around both forms of the card, so
+        // another power mode never lets them come out again.
+        Arriving(ready: visible) { run in
             if held {
-                sky.accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityAddTraits(.isImage)
+                sky(run).accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityAddTraits(.isImage)
                     .help(reduced ? orbitText("Hareketi Azalt açıkken gökyüzü durur.", "The sky stays still while Reduce Motion is on.")
                           : orbitText("Düşük Güç Modu’nda gökyüzü durur.", "The sky stays still in Low Power Mode."))
             } else {
-                Button(action: toggle) { sky.overlay(alignment: .bottomTrailing) { control } }
-                    .buttonStyle(SkyPress()).focused($focused).focusEffectDisabled().keyboardMark($ring, focused: focused)
+                Button(action: toggle) { sky(run).overlay(alignment: .bottomTrailing) { control } }
+                    .buttonStyle(SkyPress(down: $down)).focused($focused).focusEffectDisabled().keyboardMark($ring, focused: focused)
                     .help(action).accessibilityLabel(name).accessibilityHint(action)
             }
         }
@@ -69,34 +73,51 @@ struct StarCard: View {
         if flight.begin(at: motion.time(.now)) { flying = true }
     }
 
-    private var sky: some View {
+    private func sky(_ run: Double) -> some View {
         NightSky(accent: tile.tint).equatable()
             .overlay {
-                if running { StarLayers(motion: motion) } else { SkyLights(time: motion.time(.now)) }
-                // Only the short way of a shooting star asks for frames.
-                if running, flying {
-                    TimelineView(.animation(minimumInterval: 1.0 / 60)) { frame in
-                        ShootingStar(way: flight.progress(at: motion.time(frame.date)))
+                StarsOut(run: run)
+                Group {
+                    if running { StarLayers(motion: motion) } else { SkyLights(time: motion.time(.now)) }
+                }.modifier(FirstLight(run: run))
+                ZStack {
+                    // Only the short way of a shooting star asks for frames. A pause on its way lets it fade.
+                    if running, flying {
+                        TimelineView(.animation(minimumInterval: 1.0 / 60)) { frame in
+                            ShootingStar(way: flight.progress(at: motion.time(frame.date)))
+                        }.transition(.opacity)
                     }
-                }
+                }.animation(CardLook.motion(.change, reduced: reduced), value: running)
             }
             .frame(width: StarField.size.width, height: StarField.size.height).contentShape(Rectangle())
     }
 
+    /// What a key did is there at once.
+    private func pace(_ pace: CardLook.Pace) -> Animation? { CardLook.motion(pace, reduced: reduced || WorkKeys.pressed) }
+
     private var control: some View {
-        let shown = over || ring
-        return Image(systemName: tile.motionPaused ? "play.fill" : "pause.fill").font(.system(size: 12, weight: .semibold))
-            .offset(x: tile.motionPaused ? 1 : 0).foregroundStyle(Color.white)
-            .frame(width: 30, height: 30).background(Color.rgb(CardLook.ground).opacity(0.55), in: Circle())
-            .overlay { Circle().strokeBorder(Color.rgb(0x65E7E1), lineWidth: 2).opacity(ring ? 1 : 0) }
-            .padding(WidgetSize.inset)
-            .opacity(shown ? 1 : 0).animation(.easeOut(duration: 0.12), value: shown)
+        let shown = over || ring, paused = tile.motionPaused
+        return ZStack {
+            Image(systemName: "play.fill").offset(x: 1).opacity(paused ? 1 : 0).scaleEffect(paused ? 1 : 0.96)
+            Image(systemName: "pause.fill").opacity(paused ? 0 : 1).scaleEffect(paused ? 0.96 : 1)
+        }
+        .font(.system(size: 12, weight: .medium)).foregroundStyle(Color.white)
+        .animation(pace(.change), value: paused)
+        .frame(width: 30, height: 30).background(Color.rgb(CardLook.ground).opacity(down ? 0.8 : 0.55), in: Circle())
+        .overlay { Circle().strokeBorder(Color.rgb(CardLook.accent), lineWidth: 2).opacity(ring ? 1 : 0) }
+        .scaleEffect(down ? 0.95 : shown ? 1 : 0.96).opacity(shown ? 1 : 0)
+        .animation(pace(.press), value: [shown, down])
+        // The same distance to both edges, so its circle follows the corner of the card.
+        .padding(CardLook.inset)
     }
 }
 
-/// A press on the sky changes the motion. The picture itself does not react.
+/// A press on the sky changes the motion. The picture itself stays calm, only its sign answers.
 private struct SkyPress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label }
+    @Binding var down: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.onChange(of: configuration.isPressed, initial: true) { _, pressed in down = pressed }
+    }
 }
 
 /// Everything that never moves. It is drawn once.
@@ -116,12 +137,41 @@ private struct NightSky: View, Equatable {
                 band.addLine(to: CGPoint(x: 360, y: 5))
                 layer.stroke(band, with: .color(.white.opacity(0.05)), lineWidth: 56)
             }
-            for star in StarField.night.small + StarField.night.medium {
-                context.fill(Path(ellipseIn: CGRect(x: star.x - star.radius, y: star.y - star.radius, width: 2 * star.radius, height: 2 * star.radius)),
-                             with: .color(.white.opacity(star.light)))
-            }
         }
     }
+}
+
+/// The stars that only shine. While the card arrives they come out one after the other, the brightest first. Then the
+/// picture rests and is not drawn again.
+private struct StarsOut: View, Animatable {
+    var run: Double
+    var animatableData: Double {
+        get { run }
+        set { run = newValue }
+    }
+
+    var body: some View {
+        Canvas { context, _ in
+            let stars = StarField.night.calm
+            for (index, star) in stars.enumerated() {
+                let light = star.light * CardArrival.share(run, index, of: stars.count)
+                guard light > 0 else { continue }
+                context.fill(Path(ellipseIn: CGRect(x: star.x - star.radius, y: star.y - star.radius, width: 2 * star.radius, height: 2 * star.radius)),
+                             with: .color(.white.opacity(light)))
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The seven bright stars lead. They are there before the last of the others.
+private struct FirstLight: ViewModifier, Animatable {
+    var run: Double
+    var animatableData: Double {
+        get { run }
+        set { run = newValue }
+    }
+    func body(content: Content) -> some View { content.opacity(CardArrival.share(run)) }
 }
 
 /// The bright stars at one moment.
