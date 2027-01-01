@@ -85,13 +85,17 @@ final class DeskKeysTests:XCTestCase {
     }
     /// How often the other app got its keys back.
     private var returned=0
+    /// The apps that came forward again.
+    private var forward=[Int32]()
     @MainActor private func card(navigation:Bool=true,front other:Int32 = -1,_ run:(DeskPanel,DeskPanel)throws->Void) throws {
         _=NSApplication.shared
-        let before=(DeskPanel.navigation,DeskPanel.front,DeskPanel.release,DeskPanel.sinceKey)
-        defer {(DeskPanel.navigation,DeskPanel.front,DeskPanel.release,DeskPanel.sinceKey)=before}
+        let before=(DeskPanel.navigation,DeskPanel.front,DeskPanel.release,DeskPanel.sinceKey,DeskPanel.back)
+        defer {(DeskPanel.navigation,DeskPanel.front,DeskPanel.release,DeskPanel.sinceKey,DeskPanel.back)=before}
         DeskPanel.sinceKey={.infinity}
         DeskPanel.navigation={navigation}
         returned=0
+        forward=[]
+        DeskPanel.back={self.forward.append($0)}
         DeskPanel.front={other}
         DeskPanel.release={self.returned += 1}
         guard let area=NSScreen.main?.visibleFrame,area.width>=700,area.height>=400 else{throw XCTSkip("A screen is needed")}
@@ -268,6 +272,75 @@ final class DeskKeysTests:XCTestCase {
             popover.close()
             RunLoop.main.run(until:Date()+0.4)
             XCTAssertEqual(returned,1)
+        }
+    }
+    /// A popover of the card that has come with a press, and nothing in it takes the keys from the card.
+    @MainActor private func popover(on card:DeskPanel) throws->NSPopover {
+        try click(card)
+        let popover=NSPopover(),page=NSViewController()
+        page.view=NSView(frame:CGRect(x:0,y:0,width:80,height:40))
+        popover.contentViewController=page
+        popover.animates=false
+        popover.show(relativeTo:CGRect(x:0,y:0,width:20,height:20),of:try XCTUnwrap(card.contentView),preferredEdge:.maxY)
+        RunLoop.main.run(until:Date()+0.4)
+        guard card.isKeyWindow || page.view.window?.isKeyWindow==true else{popover.close();throw XCTSkip("No window of this process gets the keys here")}
+        return popover
+    }
+    /// The chart of the study card had the focus after its goal was closed, and the keys stayed there.
+    @MainActor func testAChartThatGotTheFocusByItselfDoesNotKeepTheKeys() throws {
+        try card(navigation:false) {first,_ in
+            let chart=Control(frame:CGRect(x:0,y:0,width:10,height:10))
+            first.contentView?.addSubview(chart)
+            let opened=try popover(on:first)
+            XCTAssertTrue(first.makeFirstResponder(chart),"SwiftUI does this some time after the card got the keys")
+            opened.close()
+            RunLoop.main.run(until:Date()+0.5)
+            XCTAssertEqual(returned,1,"The app in front")
+        }
+    }
+    /// A list with arrows or a line to type in has asked for the keys itself.
+    @MainActor func testAListThatAskedForTheKeysKeepsThem() throws {
+        try card(navigation:false) {first,_ in
+            let list=Control(frame:CGRect(x:0,y:0,width:10,height:10))
+            first.contentView?.addSubview(list)
+            let opened=try popover(on:first)
+            first.makeKey()
+            DeskPanel.askForKeys()
+            XCTAssertTrue(first.makeFirstResponder(list))
+            opened.close()
+            RunLoop.main.run(until:Date()+0.5)
+            XCTAssertEqual(returned,0)
+        }
+    }
+    /// A window leaves with an animation, and AppKit does not tell when it has gone.
+    @MainActor func testTheKeysGoBackOnceWhatClosesHasLeft() throws {
+        try card(navigation:false) {first,_ in
+            let opened=try popover(on:first)
+            let rest=NSPanel(contentRect:CGRect(x:first.frame.minX,y:first.frame.minY,width:60,height:40),styleMask:[.titled,.nonactivatingPanel],backing:.buffered,defer:false)
+            rest.isReleasedWhenClosed=false
+            first.addChildWindow(rest,ordered:.above)
+            defer {rest.close()}
+            XCTAssertTrue(rest.isVisible && rest.canBecomeKey)
+            opened.close()
+            RunLoop.main.run(until:Date()+0.4)
+            XCTAssertEqual(returned,0,"Something is still there")
+            first.removeChildWindow(rest)
+            rest.orderOut(nil)
+            RunLoop.main.run(until:Date()+0.4)
+            XCTAssertEqual(returned,1)
+        }
+    }
+    /// The window of a question is an ordinary one, so Orbit itself can be in front when it closes.
+    @MainActor func testTheAppThatWasInFrontComesBackAfterAQuestionBroughtOrbitForward() throws {
+        try card(navigation:false,front:-7) {first,_ in
+            try click(first)
+            NotificationCenter.default.post(name:NSWindow.willBeginSheetNotification,object:first)
+            guard first.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
+            DeskPanel.front={ProcessInfo.processInfo.processIdentifier}
+            NotificationCenter.default.post(name:NSWindow.didEndSheetNotification,object:first)
+            RunLoop.main.run(until:Date()+0.4)
+            XCTAssertEqual(forward,[-7])
+            XCTAssertEqual(returned,0,"No other app is in front that could take them")
         }
     }
     /// Somebody quits with two versions of the desk and goes back to choose one: the catalog has to be in front.

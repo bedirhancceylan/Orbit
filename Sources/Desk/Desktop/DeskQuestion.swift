@@ -13,6 +13,8 @@ import AppKit
     static var active:@MainActor ()->Bool = {NSApp.isActive}
     static var forward:@MainActor ()->Void = {NSApp.activate(ignoringOtherApps:true)}
     static var back:@MainActor (NSRunningApplication)->Void = {_=$0.activate(options:[])}
+    /// The catalog or another ordinary window of Orbit, no card and no panel.
+    static var windowsOpen:Bool {NSApp.windows.contains{$0.isVisible && $0.level == .normal && $0.canBecomeMain}}
     /// It has closed and gives everything back with the next turn. What the answer opens comes first.
     private static var due:DeskQuestion?
 
@@ -22,7 +24,7 @@ import AppKit
         former=away ? front:Self.due?.former
         holder=Self.due?.holder ?? NSApp.keyWindow
         Self.due=nil
-        switch DeskKeys.question(away:away,keys:holder != nil,windows:NSApp.windows.contains{$0.isVisible && $0.level == .normal && $0.canBecomeMain}) {
+        switch DeskKeys.question(away:away,keys:holder != nil,windows:Self.windowsOpen) {
         case .stays:break
         case .comesForward:Self.forward()
         case .quiet:
