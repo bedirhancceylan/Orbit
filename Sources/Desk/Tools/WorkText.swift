@@ -83,7 +83,7 @@ struct WorkTextArea: View {
         VStack(alignment: .leading, spacing: 4) {
             if titled { Text(verbatim: label).workType(12, WorkInk.gray, .semibold).padding(.leading, 4).accessibilityHidden(true) }
             TextEditor(text: $text).scrollContentBackground(.hidden).font(font).foregroundStyle(WorkInk.white)
-                .focused($focused).keyboardMark($ring, focused: focused).widgetInput().takesKeys().textEntry()
+                .focused($focused).keyboardMark($ring, focused: focused).takesCursor(opens).widgetInput().takesKeys().textEntry()
                 .onExitCommand { focused = false; leave() }
                 .accessibilityLabel(label).accessibilityHint(prompt)
                 .overlay(alignment: .topLeading) {

@@ -386,8 +386,7 @@ struct WorkImages:View {
         panel.allowedContentTypes=[fileType]
         let name=mode == .pdf ? orbitText("sayfa","page")+"-\(page)":orbitText("görsel","image")
         panel.nameFieldStringValue="Orbit-"+name+"."+(fileType.preferredFilenameExtension ?? "png")
-        DeskPanel.askForKeys()
-        guard panel.runModal() == .OK,let url=panel.url else{return}
+        guard panel.runInFront() == .OK,let url=panel.url else{return}
         do {try WorkImageEngine.save(image,to:url,source:source);saved=true}
         catch {saved=false}
     }

@@ -199,8 +199,7 @@ struct InkShelf:View {
             panel.allowsMultipleSelection=true
             panel.canChooseDirectories=false
             panel.canCreateDirectories=false
-            DeskPanel.askForKeys()
-            if panel.runModal() == .OK {accept(panel.urls)}
+            if panel.runInFront() == .OK {accept(panel.urls)}
             return
         }
         guard list.urls.indices.contains(index) else{return}

@@ -91,7 +91,7 @@ extension Desktop {
                 alert.messageText=orbitText("Kart bu profilde görünmüyor","Card is hidden in this profile")
                 alert.addButton(withTitle:orbitText("Vazgeç","Cancel"))
                 alert.addButton(withTitle:orbitText("Göster","Show"))
-                if alert.runModal() == .alertSecondButtonReturn {revealStoredCard(tile.id)}
+                if alert.runInFront() == .alertSecondButtonReturn {revealStoredCard(tile.id)}
             }
             return
         }

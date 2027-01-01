@@ -334,8 +334,9 @@ struct InkLens:View {
         picker=panel
         panel.allowedContentTypes=[.pdf,.image];panel.canChooseDirectories=false
         panel.allowsMultipleSelection=false
-        DeskPanel.askForKeys()
+        let question=DeskQuestion(panel)
         panel.begin {response in
+            question.end()
             guard token==revision,picker===panel else{return}
             picker=nil
             if response == .OK,let url=panel.url {scan(url,1)}
