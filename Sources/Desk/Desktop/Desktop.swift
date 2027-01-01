@@ -110,7 +110,10 @@ final class DeskPanel: NSPanel {
     /// Somebody has clicked this card or brought the keys to it since it came on the screen.
     private var visited=false
     /// The card that was pressed or got the keys last. What opens there asks for the keys through it.
-    private static weak var pressed:DeskPanel?
+    private static weak var pressed:DeskPanel? {didSet {pressedAt=ProcessInfo.processInfo.systemUptime}}
+    private static var pressedAt=0.0
+    /// Seconds since a key of this Mac was pressed, in any app. A test sets its own.
+    static var sinceKey:@MainActor ()->Double = {CGEventSource.secondsSinceLastEventType(.combinedSessionState,eventType:.keyDown)}
 
     init(_ tile: Tile, desk: Desktop, show: Bool = true, avoiding:[CGRect]?=nil) {
         self.tile = tile
@@ -373,19 +376,25 @@ final class DeskPanel: NSPanel {
     /// the app in front. The catalog and a popover have keys of their own.
     static func askForKeys() {
         guard NSApp.keyWindow==nil || NSApp.keyWindow is DeskPanel else{return}
-        pressed?.bringKeys(asked:true)
+        pressed?.opens()
+    }
+    /// Something opens on this card. VoiceOver presses without a click, and its own keys are keys of the Mac too.
+    @discardableResult private func opens()->Bool {
+        if NSWorkspace.shared.isVoiceOverEnabled {return bringKeys(asked:true)}
+        let press=Self.pressed===self ? ProcessInfo.processInfo.systemUptime-Self.pressedAt:.infinity
+        return !DeskKeys.late(press:press,key:Self.sinceKey()) && bringKeys(asked:true)
     }
 
     /// A popover and a question open only after a press. There is something to type or to choose in them, and Esc closes
     /// them, so the card has the keys before they come.
     override func addChildWindow(_ child:NSWindow,ordered place:NSWindow.OrderingMode) {
-        if child !== shade,child.canBecomeKey,!child.ignoresMouseEvents {bringKeys(asked:true)}
+        if child !== shade,child.canBecomeKey,!child.ignoresMouseEvents {opens()}
         super.addChildWindow(child,ordered:place)
     }
-    @objc private func questionOpens() {bringKeys(asked:true)}
+    @objc private func questionOpens() {opens()}
     @objc private func popoverOpened(_ note:Notification) {
         guard let child=(note.object as? NSPopover)?.contentViewController?.view.window,child.parent===self,
-              !child.isKeyWindow,bringKeys(asked:true) else{return}
+              !child.isKeyWindow,opens() else{return}
         child.makeKey()
     }
 
