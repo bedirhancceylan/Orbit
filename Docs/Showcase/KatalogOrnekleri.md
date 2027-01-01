@@ -33,7 +33,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **Ses çıkışı · Saatlik hava**
 
-<img src="assets/screens/katalog-ornek-m010-tr.webp" width="320" alt="Bluetooth kulaklığın ses düzeyi %62."> <img src="assets/screens/katalog-ornek-m013-tr.webp" width="320" alt="Rettenberg’de hava kapalı, 28 derece. İlk yağış tahmini saat 13.00’te 0,4 milimetre. Altta yedi günlük tahmin var.">
+<img src="assets/screens/katalog-ornek-m010-tr.webp" width="320" alt="Bluetooth kulaklığın ses düzeyi %62."> <img src="assets/screens/katalog-ornek-m013-tr.webp" width="320" alt="Rettenberg’de hava kapalı, 28 derece. İlk yağış tahmini saat 13.00’te 0,4 milimetre. Altta saatlerin sıcaklık eğrisi ve yağış sütunları var.">
 
 **Yağış radarı · İşlemci ve bellek**
 
@@ -291,7 +291,7 @@ In **Nova**, 52 minutes are free. A 25-minute session is selected. **Break Remin
 
 **Audio Output · Hourly Weather**
 
-<img src="assets/screens/katalog-ornek-m010-en.webp" width="320" alt="Bluetooth headphones. Volume 62 percent."> <img src="assets/screens/katalog-ornek-m013-en.webp" width="320" alt="Rettenberg, overcast and 28 degrees Celsius. First rain expected at 1 PM, 0.4 millimeters. A seven-day forecast below.">
+<img src="assets/screens/katalog-ornek-m010-en.webp" width="320" alt="Bluetooth headphones. Volume 62 percent."> <img src="assets/screens/katalog-ornek-m013-en.webp" width="320" alt="Rettenberg, overcast and 28 degrees Celsius. First rain expected at 1 PM, 0.4 millimeters. A temperature curve and rain columns for the next hours below.">
 
 **Rain Radar · CPU & Memory · Apps**
 
