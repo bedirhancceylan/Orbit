@@ -10,7 +10,7 @@ Başka bir şehirdeki ekip arkadaşına toplantı saati önerirken iki ayrı saa
 
 ## İkinize de uyan bir süre bul
 
-1. **Ortak Saat** kartında şehir adlarına tıkla. Her şehir için yerel çalışma saatlerini belirle.
+1. **Ortak Saat** kartında şehir adlarına tıkla ve şehri Türkçe veya İngilizce adıyla ara. Aynı saat dilimindeki iki şehir birlikte seçilemez. Her şehir için yerel çalışma saatlerini belirle.
 2. Tarihe tıklayıp **15, 30 veya 60 dakika** seç. Başlangıçta 30 dakika seçilidir. **Uygun saati bul**’a tıkla.
 3. İki şehir için gösterilen başlangıç ve bitiş saatlerini kontrol et. **Sonraki** ile aynı gün içindeki bir sonraki aralığa geç. Yeterli süre kalmadıysa **Yarına bak** ile ertesi günü ara.
 4. Kopyalama simgesine tıkla ve iki şehirdeki karşılığı mesajına yapıştır. **Şimdi** ile güncel saate dönebilirsin.

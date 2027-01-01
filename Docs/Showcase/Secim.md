@@ -10,7 +10,7 @@ Orbit 4.4.0’ın 116 Mac ve 47 Windows görünümünden bu 20 kartı seçtik. H
 
 ## Sabit galeri
 
-Görseller [4.4.0 · derleme 104](https://github.com/bedirhancceylan/Orbit/releases/tag/orbit-mac-104) kaynaklarından 2× ölçekte alındı. Mac kartlarını SwiftUI kataloğunda, Windows kartını macOS üzerinde Java 21 ile Swing bileşeninde görüntüledik. Örnekler gerçek hesaplara bağlanmaz. Kartların kullanılabilirliği ve denetimleri platforma göre değişir.
+Görseller 2× ölçekte alındı. Mac kartları SwiftUI ile, yeniden çizilen son halleriyle görüntülendi. Windows kartını [4.4.0 · derleme 104](https://github.com/bedirhancceylan/Orbit/releases/tag/orbit-mac-104) kaynaklarından, macOS üzerinde Java 21 ile Swing bileşeninde görüntüledik. Örnekler gerçek hesaplara bağlanmaz. Kartların kullanılabilirliği ve denetimleri platforma göre değişir.
 
 ### Bir işe başla
 
@@ -64,7 +64,3 @@ Görseller [4.4.0 · derleme 104](https://github.com/bedirhancceylan/Orbit/relea
 | 18 | [Çalışma ritmi](../../Docs/Showcase/WindowsKartlari.md) | 8,8 | 9,2 | 8,7 | 26,7 |
 | 19 | [Kum saati](../../Docs/Data.md) | 9,5 | 8,4 | 8,6 | 26,5 |
 | 20 | [Ay evreleri](../../Docs/Clock.md) | 9,4 | 8,3 | 8,6 | 26,3 |
-
-## Hareketli örnekler
-
-[Nova](assets/screens/kart-hareketi-m114.webp) · [Müzik denetimi](assets/screens/kart-hareketi-m088.webp) · [Metin Merceği](assets/screens/kart-hareketi-m115.webp) · [Günün akışı](assets/screens/kart-hareketi-m006.webp) · [Ay evreleri](assets/screens/kart-hareketi-m097.webp)

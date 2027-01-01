@@ -64,6 +64,8 @@ struct DevSiteHistory {
     }
     private(set) var samples=[Sample?](repeating:nil,count:24)
     private(set) var lastResponse:Sample?
+    /// The last good answer. Its time stays after it has left the chart.
+    private(set) var lastSuccess:Date?
     var latest:Sample? {samples.last ?? nil}
     mutating func record(_ sample:Sample,period:Int) {
         var missing=0
@@ -75,6 +77,7 @@ struct DevSiteHistory {
         samples.append(contentsOf:repeatElement(nil,count:missing))
         samples.append(sample)
         if sample.code != nil {lastResponse=sample}
+        if sample.success {lastSuccess=sample.date}
     }
 }
 

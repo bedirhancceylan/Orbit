@@ -163,11 +163,25 @@ private struct StudyCheck:View {
     }
 }
 
+/// How long a task may take, if the person wants to say it.
+private struct StudyEstimatePicker:View {
+    @Binding var minutes:Int?
+    var body:some View {
+        Picker(orbitText("Tahmini süre","Estimated time"),selection:$minutes) {
+            Text(orbitText("Yok","None")).tag(Int?.none)
+            ForEach(StudyAction.lengths(with:minutes),id:\.self) { value in
+                Text(OrbitFormat.current.duration(minutes:value)).tag(Int?.some(value))
+            }
+        }.pickerStyle(.menu)
+    }
+}
+
 struct ThreeSettings:View {
     @ObservedObject var tile:Tile
     @ObservedObject private var session:StudySession
     @State private var task = ""
     @State private var subject = ""
+    @State private var estimate:Int?
     @State private var replacement:StudyBoard.Replacement?
     @State private var resumeID:UUID?
     @State private var focusID:UUID?
@@ -184,6 +198,10 @@ struct ThreeSettings:View {
                     .textFieldStyle(.roundedBorder).frame(width:78)
                 Button(orbitText("Ekle","Add"),action:add).disabled(clean.isEmpty)
             }.disabled(tile.isPreview || tile.readableStudyBoard == nil)
+            StudyEstimatePicker(minutes:$estimate).fixedSize()
+                .disabled(tile.isPreview || tile.readableStudyBoard == nil)
+            Text(orbitText("İsteğe bağlı. Süre yazarsan Nova boş zamanına sığan işi önerir.","Optional. With a time, Nova offers the tasks that fit your free time."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             if tile.readableStudyBoard == nil {
                 Text(StudyIssue.failed.localizedDescription).font(.callout).foregroundStyle(.orange)
             } else {
@@ -228,12 +246,14 @@ struct ThreeSettings:View {
         var candidate:UUID?
         session.edit {board in
             let count=board.rows.count
-            board.add(clean,course:subject,now:now)
+            board.add(clean,course:subject,now:now,minutes:estimate)
             if board.rows.count>count {candidate=board.rows.last?.id}
         }
         guard let candidate,let saved=tile.readableStudyBoard,saved.rows.contains(where:{$0.id==candidate}) else {return}
         replacement=saved.replacement(for:candidate,now:now)
         task = ""
+        // The next task must not inherit a length that nobody gave it.
+        estimate = nil
     }
     @ViewBuilder private func taskGroups(_ now:Date) -> some View {
         let board = tile.studyBoard
@@ -267,13 +287,18 @@ struct ThreeSettings:View {
             }
         }
     }
+    private func estimated(_ minutes:Int) -> String {
+        let time=OrbitFormat.current.duration(minutes:minutes)
+        return orbitText("tahmini "+time,"about "+time)
+    }
     private func entry(_ row:StudyAction,now:Date,active:Bool,full:Bool,archived:Bool) -> some View {
         let available = row.remoteID == nil || session.remote.contains(where:{$0.id == row.remoteID})
         return HStack(spacing:6) {
             StudyCheck(row:row,session:session).disabled(!available)
             VStack(alignment:.leading,spacing:2) {
                 Text(session.name(row)).strikethrough(row.finished != nil).lineLimit(2)
-                if !row.course.isEmpty { Text(row.course).font(.caption).foregroundStyle(.secondary) }
+                let details = [row.course,row.estimate.map(estimated) ?? ""].filter { !$0.isEmpty }
+                if !details.isEmpty { Text(details.joined(separator:" · ")).font(.caption).foregroundStyle(.secondary) }
                 if let event=tile.desktop?.assignment(for:row) {
                     Text(event.pastDue(at:now) ? event.timeLeft(at:now):event.deadlineStamp(at:now))
                         .font(.caption).foregroundStyle(.secondary)
@@ -318,6 +343,10 @@ struct ThreeSettings:View {
                     Button(orbitText("Yarın göster","Show tomorrow")) { session.edit { $0.snooze(row.id,now:now) } }
                     if session.focusCandidate(row.id) != nil {
                         Button(orbitText("Bu işle çalış","Focus on this")) {focusID=row.id}
+                    }
+                    if row.remoteID == nil {
+                        StudyEstimatePicker(minutes:Binding(get:{row.estimate},set:{ value in session.edit { $0.setEstimate(row.id,value) } }))
+                            .disabled(tile.isPreview)
                     }
                 }
                 if row.remoteID != nil {

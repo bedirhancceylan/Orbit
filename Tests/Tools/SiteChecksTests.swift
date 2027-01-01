@@ -71,6 +71,14 @@ final class SiteChecksTests: XCTestCase {
         XCTAssertEqual(checks([sample(200, 100)]).summary, "1 check, none failed")
     }
 
+    func testTheLastGoodAnswerOutlivesTheChart() {
+        let late = (1...30).map { sample(nil, nil, .timeout, minute: Double($0)) }
+        let list = checks([sample(200, 90)] + late)
+        XCTAssertEqual(list.failed, 24)
+        XCTAssertEqual(list.lastGood, stamp)
+        XCTAssertNil(checks(late).lastGood)
+    }
+
     func testAxisAndArrowKeys() {
         let saved = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = saved }

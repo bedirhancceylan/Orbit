@@ -37,6 +37,31 @@ public final class WorkToolsTest {
     private static void areas(java.awt.Container box,List<JTextArea> found){
         for(var part:box.getComponents()){if(part instanceof JTextArea text)found.add(text);if(part instanceof java.awt.Container inner)areas(inner,found);}
     }
+    private static void files()throws Exception{
+        var file=java.nio.file.Files.createTempFile("orbit-digest",".bin");
+        try{
+            java.nio.file.Files.writeString(file,"abc");check(ToolWork.digest(file).equals(ToolWork.SAMPLE_HASH),"a file at rest");
+            // Somebody goes on writing while the digest is made.
+            try(var channel=java.nio.channels.FileChannel.open(file,java.nio.file.StandardOpenOption.WRITE)){channel.write(java.nio.ByteBuffer.wrap(new byte[1]),120_000_000L);}
+            var stop=new java.util.concurrent.atomic.AtomicBoolean();
+            var writer=new Thread(()->{while(!stop.get())try{java.nio.file.Files.write(file,new byte[]{1},java.nio.file.StandardOpenOption.APPEND);Thread.sleep(5);}catch(Exception e){return;}});writer.start();
+            try{ToolWork.digest(file);throw new AssertionError("a digest of a file that never existed");}catch(ConcurrentModificationException expected){}finally{stop.set(true);writer.join();}
+            // Two colours show where every corner of a lying photo goes.
+            for(int way=1;way<=8;way++){
+                var image=new java.awt.image.BufferedImage(48,32,java.awt.image.BufferedImage.TYPE_INT_RGB);var g=image.createGraphics();g.setColor(java.awt.Color.WHITE);g.fillRect(0,0,16,16);g.dispose();
+                var plain=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(image,"jpg",plain);byte[] raw=plain.toByteArray();
+                for(boolean little:new boolean[]{false,true}){
+                    var head=java.nio.ByteBuffer.allocate(36);head.putShort((short)0xffe1).putShort((short)34).put("Exif\0\0".getBytes(StandardCharsets.US_ASCII)).put((little?"II":"MM").getBytes(StandardCharsets.US_ASCII));
+                    head.order(little?java.nio.ByteOrder.LITTLE_ENDIAN:java.nio.ByteOrder.BIG_ENDIAN).putShort((short)42).putInt(8).putShort((short)1).putShort((short)0x112).putShort((short)3).putInt(1).putShort((short)way);
+                    var whole=new java.io.ByteArrayOutputStream();whole.write(raw,0,2);whole.writeBytes(head.array());whole.write(raw,2,raw.length-2);java.nio.file.Files.write(file,whole.toByteArray());
+                    check(ToolWork.turned(file.toFile())==way,"direction "+way+" "+little);
+                }
+                var up=ToolWork.upright(image,way);boolean tall=way>4,right=way==2||way==3||way==6||way==7,below=way==3||way==4||way==7||way==8;
+                check(up.getWidth()==(tall?32:48)&&up.getHeight()==(tall?48:32)&&(up.getRGB(right?up.getWidth()-3:2,below?up.getHeight()-3:2)&255)>200,"upright "+way);
+            }
+            java.nio.file.Files.write(file,new byte[]{1,2,3});check(ToolWork.turned(file.toFile())==1,"no photo");
+        }finally{java.nio.file.Files.deleteIfExists(file);}
+    }
     public static void main(String[] args)throws Exception{
         check(TextDiff.changes("📚\n12","📚\n13").equals(List.of(new TextDiff.Change(2,2,4,5,4,5,2))),"one digit in the second line");
         check(TextDiff.changes("a📚","a📖").equals(List.of(new TextDiff.Change(1,1,1,3,1,3,2))),"an emoji is never cut in half");
@@ -69,6 +94,10 @@ public final class WorkToolsTest {
             for(var change:all){left.delete(change.fromA(),change.toA());right.delete(change.fromB(),change.toB());check(change.toA()>change.fromA()||change.toB()>change.fromB(),"nothing to see at "+change+" of "+x+" and "+y);}
             check(left.toString().replace("\n","").equals(right.toString().replace("\n","")),"every difference is marked");
         }
+        for(boolean url:new boolean[]{true,false})for(String wrong:url?List.of("%","%2","%ZZ","%C3","a%FFb"):List.of("#","/w==","w4PDqMO="))
+            try{throw new AssertionError("no text "+wrong+" became "+ToolWork.encode(wrong,url,true));}catch(IllegalArgumentException expected){}
+        check(ToolWork.encode("ğ+%C4%9F%2B",true,true).equals("ğ ğ+")&&ToolWork.encode("w4dh\n xJ8=\r\n",false,true).equals("Çağ"),"letters beside signs, and lines");
+        files();
         long began=System.nanoTime();String big=("satır\n").repeat(30_000);
         check(TextDiff.changes(big+"a",big+"b").size()==1&&TextDiff.changes("x\n"+big+"a","y\n"+big.replace('s','z')+"b").size()>1000,"long texts");
         check(System.nanoTime()-began<3_000_000_000L,"long texts stay quick");

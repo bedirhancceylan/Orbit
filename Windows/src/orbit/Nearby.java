@@ -54,7 +54,7 @@ final class Nearby {
                 }
                 if(closing)return;
                 snapshot=next;NearbyCard.bind(this);draw();
-                if(next.end()!=0||!next.friends().isEmpty())pulse.start();else pulse.stop();
+                if(next.end()!=0||!next.friends().isEmpty()||next.unsaved())pulse.start();else pulse.stop();
             })));
         installEvents();
         changed();
@@ -114,7 +114,7 @@ final class Nearby {
     void changed(){refresh(false);}
     private void refresh(boolean tick){
         if(closing)return;
-        if(tick&&snapshot!=null&&snapshot.end()==0&&snapshot.friends().isEmpty()&&sampled==CLEAR)return;
+        if(tick&&snapshot!=null&&snapshot.end()==0&&snapshot.friends().isEmpty()&&!snapshot.unsaved()&&sampled==CLEAR)return;
         long now=System.currentTimeMillis();
         var latest=guard.protectedSession()?new Activity(CLEAR,0):activity(board,now);
         if(latest.state()==sampled&&latest.until()==sampledUntil&&!tick)return;
@@ -295,7 +295,11 @@ final class Nearby {
                 note.add(text(Ui.t("Yeni durumun görünmesi birkaç dakika sürebilir."),13,Cards.muted));
                 append(body,note);
             }
-            if(!v.notice().isBlank())append(body,row(text(Ui.t(v.notice()),13,new Color(0xf7d295))));
+            if(!v.notice().isBlank()){
+                var lines=Gallery.plain(new GridLayout(0,1,0,3));
+                for(String line:Ui.t(v.notice()).split("\n"))lines.add(text(line,13,new Color(0xf7d295)));
+                append(body,row(lines));
+            }
             if(v.remaining()<=20)append(body,row(text(Ui.t("Kalan durum güncellemesi  ·  ")+v.remaining(),13,Cards.muted)));
             if(v.end()>0){
                 countdown=text("",13,Cards.muted);showTime();

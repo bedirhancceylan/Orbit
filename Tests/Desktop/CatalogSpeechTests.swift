@@ -28,8 +28,6 @@ final class CatalogSpeechTests:XCTestCase {
     @MainActor func testAirAndPollenSpeechMatchesThePreviewSamples() throws {
         let saved=OrbitLanguage.english
         defer {OrbitLanguage.english=saved}
-        var calendar=Calendar(identifier:.gregorian)
-        calendar.timeZone = .gmt
         for english in [false,true] {
             OrbitLanguage.english=english
             let air=try XCTUnwrap(SourceExamples.reading(.air))
@@ -43,14 +41,13 @@ final class CatalogSpeechTests:XCTestCase {
                 XCTAssertTrue(pollutants.contains(phrase),pollutants)
             }
             let pollen=try XCTUnwrap(SourceExamples.reading(.pollen))
-            XCTAssertEqual(pollen.plantDays.prefix(3).map {calendar.component(.day,from:$0)},[25,26,27])
             XCTAssertEqual(pollen.plants.prefix(3).map {Array($0.amounts.prefix(3))},[[38,34,22],[6,4,8],[0,0,0]])
             let counts=CatalogSpeech.result(.tool(.pollen))
             let pollenPhrases=english
-                ? ["grains per cubic meter","December 25, birch 38, grass 6, alder 0",
-                   "December 26, birch 34, grass 4, alder 0","December 27, birch 22, grass 8, alder 0"]
-                : ["metreküp başına","25 Aralık’ta huş 38, çimen 6, kızılağaç 0",
-                   "26 Aralık’ta huş 34, çimen 4, kızılağaç 0","27 Aralık’ta huş 22, çimen 8, kızılağaç 0"]
+                ? ["grains per cubic meter","Today, birch 38, grass 6, alder 0",
+                   "Tomorrow, birch 34, grass 4, alder 0","Thursday, birch 22, grass 8, alder 0"]
+                : ["metreküp başına","Bugün huş 38, çimen 6, kızılağaç 0",
+                   "Yarın huş 34, çimen 4, kızılağaç 0","Perşembe huş 22, çimen 8, kızılağaç 0"]
             for phrase in pollenPhrases {
                 XCTAssertTrue(counts.contains(phrase),counts)
             }
@@ -75,6 +72,59 @@ final class CatalogSpeechTests:XCTestCase {
             let clock=CatalogSpeech.result(.tool(.simpleClock),at:moment)
             XCTAssertTrue(clock.contains(OrbitFormat.current.time(moment)))
             XCTAssertNotEqual(clock,CatalogSpeech.result(.tool(.simpleClock),at:moment.addingTimeInterval(60)))
+        }
+    }
+
+    /// The week of a day card belongs to the day on the card. The card is made
+    /// at another time than the one it shows.
+    @MainActor func testWaterAndBreathingSayWhatTheCardShows() {
+        let saved=OrbitLanguage.english
+        defer {OrbitLanguage.english=saved}
+        let moment=Date(timeIntervalSince1970:1_798_542_320)
+        @MainActor func card(_ kind:Kind)->ClockTile {.init(tile:Tile(Record(kind:kind),preview:true,example:true),instant:moment)}
+        XCTAssertEqual(card(.water).logged(moment,moment),5)
+        XCTAssertEqual(ClockMath.week(moment).map{card(.breathe).logged($0,moment)},[120,60,0,180,120,60,120])
+        for english in [false,true] {
+            OrbitLanguage.english=english
+            XCTAssertTrue(CatalogSpeech.result(.tool(.water),at:moment).contains(english ? "5 glasses":"5 bardak"))
+            XCTAssertTrue(CatalogSpeech.result(.tool(.breathe),at:moment).contains(english ? "11 minutes":"11 dakika"))
+        }
+    }
+
+    /// Nothing in the examples has happened after the moment they stand at.
+    @MainActor func testNoExampleLiesInTheFuture() throws {
+        let saved=OrbitLanguage.english
+        defer {OrbitLanguage.english=saved}
+        let moment=try XCTUnwrap(Calendar(identifier:.gregorian).date(from:.init(year:2026,month:12,day:29,hour:14,minute:5)))
+        XCTAssertLessThan(try XCTUnwrap(SystemPreview.sample.backup?.last),moment)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(SystemPreview.sample.measuredAt),moment)
+        XCTAssertLessThanOrEqual(CardSamples.revenueRead,moment)
+        XCTAssertLessThan(StudyWeekCard.sample.now,moment)
+        XCTAssertLessThan(FinanceExamples.stock.close,moment)
+        XCTAssertTrue(CardSamples.calendar.contains("December 2026"))
+        for english in [false,true] {
+            OrbitLanguage.english=english
+            for shown in [moment,moment+86_400*40] {
+                let last=try XCTUnwrap(SystemPreview.sample(at:shown).backup?.last),words=CatalogSpeech.result(.tool(.timeMachine),at:shown)
+                XCTAssertLessThan(last,shown)
+                XCTAssertTrue(words.contains(OrbitFormat.current.time(last)),words)
+                XCTAssertTrue(words.contains(OrbitFormat.current.date(last,template:"d MMMM")),words)
+            }
+            XCTAssertTrue(CatalogSpeech.result(.tool(.terminal)).contains(english ? "December 2026":"Aralık 2026"))
+        }
+    }
+
+    @MainActor func testNovaCaptionNamesTheHoursOfTheCard() throws {
+        let saved=OrbitLanguage.english
+        defer {OrbitLanguage.english=saved}
+        let desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        let slot=try XCTUnwrap(GapCatalogArtwork.example.slot)
+        for english in [false,true] {
+            OrbitLanguage.english=english
+            let preview=CatalogPreview(desk:desk,tile:CatalogEntry.ink(.gap).draft(in:desk),available:CGSize(width:640,height:680))
+            let caption=try XCTUnwrap(preview.caption),format=OrbitFormat.current
+            XCTAssertTrue(caption.contains(format.time(slot.end)),caption)
+            XCTAssertTrue(caption.contains(format.time(slot.end+120)),caption)
         }
     }
 }

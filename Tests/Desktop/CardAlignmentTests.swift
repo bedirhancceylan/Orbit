@@ -21,6 +21,28 @@ final class CardAlignmentTests: XCTestCase {
         XCTAssertEqual(left.origin, CGPoint(x: 68, y: 500))
     }
 
+    /// Limits and Nova, processor and network, battery and programs, sound and speed: two
+    /// columns of four, each dropped a few points beside its place.
+    @MainActor func testTwoColumnsOfEightDifferentCardsHaveStraightEdges() {
+        let desk = Desktop(file: LayoutFile(url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        let entries: [CatalogEntry] = [.ink(.limits), .ink(.gap), .panel(.cpu), .ink(.network), .tool(.battery), .tool(.activity), .tool(.audio), .tool(.speedTest)]
+        let slips: [CGPoint] = [.zero, .init(x: 5, y: -4), .init(x: -6, y: 3), .init(x: 4, y: 7), .init(x: 8, y: -5), .init(x: -3, y: 6), .init(x: -8, y: 8), .init(x: 7, y: -7)]
+        for scale in Metrics.scales where scale <= 1 {
+            var placed: [CGRect] = []
+            for (n, entry) in entries.enumerated() {
+                let tile = entry.draft(in: desk)
+                tile.scale = scale
+                XCTAssertEqual(tile.size, WidgetSize.wide.size, entry.dragKey)
+                let size = tile.scaled, goal = CGPoint(x: 200 + CGFloat(n % 2) * (size.width + 12), y: 800 - CGFloat(n / 2) * (size.height + 12))
+                placed.append(CGRect(origin: align(CGRect(origin: .init(x: goal.x + slips[n].x, y: goal.y + slips[n].y), size: size), placed).origin, size: size))
+                XCTAssertEqual(placed[n].minX, goal.x, accuracy: 0.001, "\(entry.dragKey) \(scale)")
+                XCTAssertEqual(placed[n].minY, goal.y, accuracy: 0.001, "\(entry.dragKey) \(scale)")
+            }
+            XCTAssertEqual(Set(placed.map(\.minX)).count, 2)
+            XCTAssertEqual(Set(placed.map(\.maxX)).count, 2)
+        }
+    }
+
     func testAnythingFartherAwayStaysExactlyWhereItIs() {
         let fixed = card(400, 500)
         for origin in [CGPoint(x: 410, y: 200), .init(x: 390, y: 200), .init(x: 900, y: 700)] {

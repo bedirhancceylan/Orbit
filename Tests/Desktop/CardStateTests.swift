@@ -50,7 +50,7 @@ final class CardStateTests: XCTestCase {
             let detail = AnyView(ZStack {
                 InkColor.black
                 QuotaWater(rings: [.init(provider: .claude, fraction: 0.42, slot: 0, name: "", reset: nil)], y: 84, time: 2, live: false)
-                QuotaDetail(remaining: week?.remaining, renewal: week?.renewal, session: orbitText("5 saatlik %68", "5 h 68%"), age: LimitClock.age(now - 20, at: now))
+                QuotaDetail(remaining: week?.remaining, renewal: week?.renewal, age: LimitClock.age(now - 20, at: now))
                     .background { QuotaLegibility(detail: true) }
             })
             try export("limits-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
@@ -143,12 +143,32 @@ final class CardStateTests: XCTestCase {
         }
     }
 
+    /// The shuttle while one slips away, at the end of the day and after the term.
+    @MainActor func testShuttleStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        let example = CampusPlan.example, term = CampusPlan(favorite: "levent-out")
+        let moments: [(String, CampusPlan, Date)] = [
+            ("In time", example, CampusPlan.exampleMoment), ("Buffer used up", example, CampusClock.date(2026, 12, 28, 18, 20)),
+            ("18:30 out of reach", example, CampusClock.date(2026, 12, 28, 18, 24)),
+            ("Last one out of reach", example, CampusClock.date(2026, 12, 28, 19, 24)),
+            ("Friday, next on Sunday", term, CampusClock.date(2026, 12, 25, 19, 35)),
+            ("After the term", term, CampusClock.date(2026, 12, 31, 18, 24))
+        ]
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            let classic = moments.map { name, plan, now in (name, AnyView(ShuttleFace(tile: Tile(PanelID.shuttle.record())).face(plan, at: now).background(Color(white: 0.12)))) }
+            let ink = moments.map { name, plan, now in (name, AnyView(InkSurface(state: plan.ink(at: now)))) }
+            try export("shuttle-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), classic + ink)
+        }
+    }
+
     /// Nova from the first look to the end of a session, with and without a topic.
     @MainActor func testNovaTopicStates() throws {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }
         typealias Scenario = GapWindowTests.Scenario
-        @MainActor func face(naming: Bool = false, typed: String = "", _ prepare: @MainActor (Scenario) -> Void = { _ in }) -> AnyView {
+        @MainActor func face(naming: Bool = false, typed: String = "", picking: Bool = false, minutes: Int = 25, _ prepare: @MainActor (Scenario) -> Void = { _ in }) -> AnyView {
             let s = Scenario()
             // What was studied before fills the suggestions and the colours.
             for (days, topic) in [(4.0, "CS 301"), (3, "CS 310"), (2, "Bitirme projesi"), (1, "Lineer cebir")] {
@@ -157,8 +177,8 @@ final class CardStateTests: XCTestCase {
                                                                spans: [.init(start: start, end: start + 3000)], completed: true)
             }
             prepare(s)
-            let card = InkGapFace(tile: s.tile, desk: s.desk, plan: s.plan, now: s.now, minutes: 25, reference: s.now, visible: false,
-                                  refresh: {}, naming: naming, topicInput: typed)
+            let card = InkGapFace(tile: s.tile, desk: s.desk, plan: s.plan, now: s.now, minutes: minutes, reference: s.now, visible: false,
+                                  refresh: {}, naming: naming, topicInput: typed, picking: picking)
             // The model must outlive the picture.
             return AnyView(card.onDisappear { _ = s })
         }
@@ -168,8 +188,22 @@ final class CardStateTests: XCTestCase {
             s.advance(minutes * 60)
             s.update()
         }
+        let tasks: [(String, String, Int?)] = [("Okuma", "", 15), ("Rapor", "CS 310", 40), ("Diferansiyel denklemler ödevinin son bölümü", "", 120)]
         for english in [false, true] {
             OrbitLanguage.english = english
+            try export("nova-tasks-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
+                ("Tasks fit", face { $0.busy(30); $0.tasks(tasks) }),
+                ("Tasks fit, no plan", face { $0.tasks(tasks) }),
+                ("Tasks fit, two free hours", face { $0.busy(125); $0.tasks(tasks) }),
+                ("Choosing", face(picking: true) { $0.busy(30); $0.tasks(tasks) }),
+                ("Choosing in five minutes", face(picking: true, minutes: 5) { $0.busy(7); $0.tasks(tasks) }),
+                ("Chosen", face(minutes: 28) { s in
+                    s.busy(30)
+                    let list = s.tasks(tasks)
+                    s.desk.chooseGapTask(s.tile, list.studyBoard.rows[1].id, at: s.now)
+                }),
+                ("No task fits", face { $0.busy(6); $0.tasks(tasks) })
+            ])
             try export("nova-topics-" + (english ? "en" : "tr"), columns: 4, cell: .init(width: 320, height: 168), [
                 ("Ready", face()), ("Ready, with a topic", face { $0.desk.setGapTopic($0.tile, "CS 301") }),
                 ("Ready, a long topic", face { $0.desk.setGapTopic($0.tile, "Diferansiyel denklemler") }),
@@ -194,6 +228,45 @@ final class CardStateTests: XCTestCase {
                 ("Finished, with a topic", face { run($0, "Bitirme projesi", minutes: 25); $0.tile.acknowledge(); $0.desk.hasStarted = true }),
                 ("Naming a finished session", face(naming: true, typed: "Bi") { run($0, "", minutes: 25); $0.tile.acknowledge(); $0.desk.hasStarted = true }),
                 ("Running until noon", face { $0.advance(60 * 60); run($0, "CS 301") })
+            ])
+        }
+    }
+
+    /// Upcoming and Nova with a calendar file that was read twenty days ago.
+    @MainActor func testOldCalendarCopyStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        @MainActor func upcoming(_ kind: CampusCategory?, hours: Double = 0.5, allDay: Bool = false, denied: Bool = false, classic: Bool = false) -> AnyView {
+            let tile = Tile(PanelID.calendar.record())
+            var agenda = CampusAgenda(imported: ["f": Date.now - 20 * 86400])
+            if let kind {
+                let start = Date.now + hours * 3600
+                agenda.saved = (0..<(classic ? 4 : 1)).map { i in
+                    let begin = start + Double(i) * 5400
+                    return CampusEvent(id: String(i), source: "f", title: orbitText("Fizik proje raporu", "Physics project report"), kind: kind,
+                                       start: begin, end: begin + 3600, allDay: allDay)
+                }
+            }
+            if denied { agenda.calendarID = "demo" }
+            tile.campusAgenda = agenda
+            if classic { return AnyView(UpcomingFace(tile: tile).scaleEffect(168.0 / 252).frame(width: 320, height: 168).background(Color.rgb(0x1a1d24))) }
+            return AnyView(InkUpcoming(tile: tile, session: tile.campus, visible: kind == .homework))
+        }
+        @MainActor func nova(busy: Bool, inspecting: Bool = false) -> AnyView {
+            let s = GapWindowTests.Scenario()
+            if busy { s.busy(55) }
+            s.tile.campusAgenda.imported = ["f": s.now - 20 * 86400]
+            let card = InkGapFace(tile: s.tile, desk: s.desk, plan: s.plan, now: s.now, minutes: 25, reference: s.now, visible: false,
+                                  refresh: {}, inspecting: inspecting)
+            return AnyView(card.onDisappear { _ = s })
+        }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            try export("old-copy-" + (english ? "en" : "tr"), columns: 3, cell: WidgetSize.wide.size, [
+                ("Class", upcoming(.lesson)), ("All day", upcoming(.exam, hours: 48, allDay: true)), ("Nothing left", upcoming(nil)),
+                ("Assignment", upcoming(.homework, hours: 5)), ("Assignment, no access", upcoming(.homework, hours: 5, denied: true)),
+                ("Classic", upcoming(.lesson, classic: true)),
+                ("Nova, an event ahead", nova(busy: true)), ("Nova, looking closer", nova(busy: true, inspecting: true)), ("Nova, nothing planned", nova(busy: false))
             ])
         }
     }
@@ -302,6 +375,24 @@ final class CardStateTests: XCTestCase {
                         .frame(width: 320, height: 168).background(Color.rgb(0x1a1013)))))
                 }
             }
+            // Covers whose edges are easy to lose: white, black, half transparent, wide, and full of words.
+            for (name, size, paint) in [
+                ("white", CGSize(width: 300, height: 300), { $0.setFillColor(.white); $0.fill(CGRect(x: 0, y: 0, width: 300, height: 300)) }),
+                ("black", CGSize(width: 300, height: 300), { $0.setFillColor(.black); $0.fill(CGRect(x: 0, y: 0, width: 300, height: 300)) }),
+                ("transparent", CGSize(width: 300, height: 300), { $0.setFillColor(CGColor(srgbRed: 0.3, green: 0.8, blue: 0.9, alpha: 0.5)); $0.fillEllipse(in: CGRect(x: 30, y: 30, width: 240, height: 240)) }),
+                ("wide", CGSize(width: 480, height: 270), { $0.draw(cover!, in: CGRect(x: 0, y: 0, width: 480, height: 270)) }),
+                ("words", CGSize(width: 300, height: 300), { c in
+                    c.setFillColor(CGColor(srgbRed: 0.95, green: 0.85, blue: 0.3, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 300, height: 300))
+                    c.setFillColor(.black); for row in 0..<9 { c.fill(CGRect(x: 14, y: 20 + row * 31, width: row % 2 == 0 ? 272 : 190, height: 12)) }
+                })
+            ] as [(String, CGSize, (CGContext) -> Void)] {
+                let context = try XCTUnwrap(CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                paint(context)
+                let tile = Tile(Record(kind: .music))
+                try await session(tile, "Sunlit", "Mira West", cover: context.makeImage())
+                cells.append(("Cover, " + name, AnyView(PersonalPlayer(tile: tile).scaleEffect(0.94).frame(width: 320, height: 168).background(Color.rgb(0x1a1013)))))
+            }
             try export("music-" + (english ? "en" : "tr"), columns: 4, cell: WidgetSize.wide.size, cells)
         }
     }
@@ -368,10 +459,11 @@ final class CardStateTests: XCTestCase {
                 ("Critical", face("cpu") { $0.powerSource?.thermal = .critical; $0.heat?.cpu = .init(value: 103.4, warmest: 108, count: 12) }),
                 ("GPU asleep", face("gpu") { $0.heat?.gpu = nil }),
                 ("Battery only", face { $0.heat = nil }),
-                ("No sensor, nominal", face { $0.heat = nil; $0.powerSource?.celsius = nil }),
-                ("No sensor, fair", face { $0.heat = nil; $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .fair }),
-                ("No sensor, serious", face { $0.heat = nil; $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .serious }),
-                ("No sensor, critical", face { $0.heat = nil; $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .critical })
+                ("Sensors silent", face { $0.heat = nil; $0.powerSource?.celsius = nil }),
+                ("No sensor, nominal", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil }),
+                ("No sensor, fair", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .fair }),
+                ("No sensor, serious", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .serious }),
+                ("No sensor, critical", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .critical })
             ])
         }
         // What the Mac that runs this test really has. A virtual Mac has no controller.

@@ -19,6 +19,12 @@ enum ReminderChange: Equatable {
     case complete, tomorrow
     var name: String { self == .tomorrow ? orbitText("Yarına taşı", "Move to tomorrow") : orbitText("Bitir", "Complete") }
     var symbol: String { self == .tomorrow ? "calendar.badge.clock" : "checkmark" }
+
+    /// Only what would change the reminder.
+    static func offered(_ item: WorkReminderItem, now: Date, local: Calendar = .autoupdatingCurrent) -> [ReminderChange] {
+        if item.readOnly { return [] }
+        return WorkReminderPlan.moves(item.due, at: now, local: local) ? [.complete, .tomorrow] : [.complete]
+    }
 }
 
 /// A change that waits for an answer. It keeps what the person saw, so that a

@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Desk
 
@@ -9,6 +10,18 @@ final class LimitGaugeTests: XCTestCase {
         }
         let refreshing = LimitWindowDisplay(id: 1, label: "", remaining: 32, renewal: nil, refreshing: true)
         XCTAssertNil(LimitGauge.fraction(refreshing))
+    }
+
+    /// Two windows with the same share look the same, wherever they stand.
+    @MainActor func testTheColorFollowsTheValueAndNotThePlace() {
+        let tint = Color.red, low = Color.yellow
+        for (value, expected) in [(100.0, tint), (68, tint), (42, tint), (15, tint), (14.9, low), (0, low)] {
+            for place in 0..<3 {
+                let window = LimitWindowDisplay(id: place, label: "", remaining: value, renewal: nil)
+                XCTAssertEqual(LimitGauge.color(LimitGauge.fraction(window), tint: tint, low: low), expected, "\(value) at \(place)")
+            }
+        }
+        XCTAssertEqual(LimitGauge.color(nil, tint: tint, low: low), tint)
     }
 
     @MainActor func testEachPeriodUsesItsOwnReadingAndStopsAtItsOwnReset() {

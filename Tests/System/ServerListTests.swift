@@ -54,6 +54,14 @@ final class ServerListTests: XCTestCase {
         XCTAssertEqual(reading.state, .known)
     }
 
+    func testAPortOpensOnlyForTheProgramOnTheCard() {
+        let node = LocalServer.merge([row(3000)])[0]
+        XCTAssertTrue(ServerReading.holds(node, in: [row(3000, "node", "*", pid: 7), row(8080, "Python")]))
+        XCTAssertFalse(ServerReading.holds(node, in: [row(3000, "Python")]))
+        XCTAssertFalse(ServerReading.holds(node, in: []))
+        XCTAssertTrue(ServerReading.holds(node, in: nil))
+    }
+
     func testAnEmptyAnswerNeedsItsOwnExitCode() {
         XCTAssertNil(SystemReadings.command("/usr/bin/false", []))
         XCTAssertEqual(SystemReadings.command("/usr/bin/false", [], emptyStatus: 1), "")

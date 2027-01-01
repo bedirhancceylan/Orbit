@@ -76,7 +76,7 @@ extension ClockTile {
                             let active=clock.lit[i].contains(word)
                             Text(word).font(.system(size:16,weight:.bold,design:.monospaced))
                                 .tracking(1.3).lineLimit(1).minimumScaleFactor(0.68)
-                                .foregroundStyle(active ? (i<4 ? C.ice:C.white):C.white.opacity(0.24))
+                                .foregroundStyle(active ? (clock.hourRows.contains(i) ? C.ice:C.white):C.white.opacity(0.24))
                                 .animation(moving ? .easeInOut(duration:0.2):nil,value:active)
                         }
                     }.frame(maxWidth:.infinity).frame(height:20)
@@ -89,7 +89,7 @@ extension ClockTile {
                 }
             HStack(spacing:10) {
                 ForEach(0..<4,id:\.self) {i in
-                    Circle().fill(i<clock.remainder ? C.ice:C.track).frame(width:6,height:6)
+                    Circle().fill(i<clock.remainder ? C.white:C.track).frame(width:6,height:6)
                 }
             }.frame(height:10).accessibilityHidden(true)
         }.padding(.horizontal,4)
@@ -99,6 +99,8 @@ extension ClockTile {
 struct WordReading {
     let rows:[[String]]
     let lit:[Set<String>]
+    /// The rows that name the hour. Only their word is coloured, at every time.
+    let hourRows:Range<Int>
     let remainder:Int
     var phrase:String {
         rows.indices.flatMap{index in rows[index].filter{lit[index].contains($0)}}.joined(separator:" ")
@@ -107,6 +109,7 @@ struct WordReading {
         let hour=calendar.component(.hour,from:date),minute=calendar.component(.minute,from:date)
         let step=minute/5
         remainder=minute%5
+        hourRows=english ? 4..<9:1..<6
         if english {
             let hours=["TWELVE","ONE","TWO","THREE","FOUR","FIVE","SIX","SEVEN","EIGHT","NINE","TEN","ELEVEN"]
             rows=[["IT","IS","TWENTY"],["TEN","FIVE","HALF"],["QUARTER","MINUTES"],["PAST","TO"],
@@ -128,13 +131,15 @@ struct WordReading {
                 ["ON İKİYE","BİRE","İKİYE","ÜÇE","DÖRDE","BEŞE","ALTIYA","YEDİYE","SEKİZE","DOKUZA","ONA","ON BİRE"]
             ]
             let hours=hourNames[(step==0 || step==6) ? 0:step<6 ? 1:2]
-            let selected=hours[(hour+(step>6 ? 1:0))%12]
+            // Half past twelve has a word of its own and needs no BUÇUK.
+            let noon=step==6 && hour%12==0
+            let selected=noon ? "YARIM":hours[(hour+(step>6 ? 1:0))%12]
             rows=[["SAAT"],[hours[1],hours[2],hours[3]],[hours[4],hours[5],hours[6]],
-                  [hours[7],hours[8]],[hours[9],hours[10]],[hours[11],hours[0]],
+                  [hours[7],hours[8]],[hours[9],hours[10]],[hours[11],hours[0],"YARIM"],
                   ["YİRMİ","ON","BEŞ"],["ÇEYREK","BUÇUK"],["GEÇİYOR"],["VAR"]]
             let spoken=["","BEŞ GEÇİYOR","ON GEÇİYOR","ÇEYREK GEÇİYOR","YİRMİ GEÇİYOR",
                         "YİRMİ BEŞ GEÇİYOR","BUÇUK","YİRMİ BEŞ VAR","YİRMİ VAR","ÇEYREK VAR","ON VAR","BEŞ VAR"]
-            let minuteWords=Set(spoken[step].split(separator:" ").map(String.init))
+            let minuteWords=noon ? []:Set(spoken[step].split(separator:" ").map(String.init))
             lit=(0..<10).map{i in
                 if i==0 {return step==0 || step==6 ? ["SAAT"]:[]}
                 return i<6 ? [selected]:minuteWords

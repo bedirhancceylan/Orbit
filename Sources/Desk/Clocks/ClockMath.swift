@@ -15,13 +15,40 @@ struct ClockRun {
         ClockMath.duration(offset + max(0, anchor.map { now.timeIntervalSince1970 - $0 } ?? 0))
     }
 
+    /// Whole seconds for a card that is drawn once a second. The late start of a
+    /// tick must not skip one of them, because a reminder can stand on it.
+    func seconds(_ now: Date) -> Int { Int(elapsed(ClockMath.second(now))) }
+
     func toggle(_ now: Date, options: inout [String: String]) {
         options["elapsed"] = String(elapsed(now))
         options["anchor"] = running ? nil : String(now.timeIntervalSince1970)
     }
 
+    /// What a reset took away. It can come back until something else is measured.
+    struct Past: Equatable {
+        let options: [String: String]
+        let elapsed: TimeInterval
+
+        /// The clock goes on as if it had never been reset. Paused, it stands at
+        /// the time of the reset, because only one counter may run.
+        func restore(_ current: inout [String: String], paused: Bool) -> Bool {
+            guard ClockRun.keys.allSatisfy({ current[$0] == nil }) else { return false }
+            var next = current.merging(options) { _, old in old }
+            if paused, next.removeValue(forKey: "anchor") != nil { next["elapsed"] = String(elapsed) }
+            current = next
+            return true
+        }
+    }
+    private static let keys = ["elapsed", "anchor", "laps"] + ClockSnooze.keys
+
     static func reset(_ options: inout [String: String]) {
-        for key in ["elapsed", "anchor", "laps"] { options.removeValue(forKey: key) }
+        for key in keys { options.removeValue(forKey: key) }
+    }
+    /// The same reset with a way back. Nil if there was nothing to take away.
+    static func clear(_ options: inout [String: String], at now: Date) -> Past? {
+        let elapsed = ClockRun(options).elapsed(now), old = options.filter { keys.contains($0.key) }
+        reset(&options)
+        return elapsed > 0 || old["anchor"] != nil || !(old["laps"] ?? "").isEmpty ? Past(options: old, elapsed: elapsed) : nil
     }
 }
 
@@ -56,6 +83,12 @@ struct ClockCycle {
         remaining = length - (focus ? position : position - work)
         step = Int(elapsed / total) * rounds * 2 + round * 2 + (focus ? 0 : 1)
     }
+
+    /// How much of the focus of a round is done, from 0 to 1. Its break adds nothing.
+    func done(_ index: Int) -> Double {
+        guard index == round else { return index < round ? 1 : 0 }
+        return focus ? min(1, max(0, 1 - remaining / length)) : 1
+    }
 }
 
 enum ClockMath {
@@ -66,6 +99,9 @@ enum ClockMath {
     static func duration(_ seconds: TimeInterval) -> TimeInterval {
         (0...1e12).contains(seconds) ? seconds : 0
     }
+
+    /// The start of this second.
+    static func second(_ date: Date) -> Date { Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)) }
 
     static func timestamp(_ raw: String?) -> TimeInterval? {
         guard let raw, let stamp = Double(raw),
@@ -78,8 +114,13 @@ enum ClockMath {
         return date.timeIntervalSince(interval.start) / interval.duration
     }
 
+    /// Whole hundredths that have passed. A stored 0.29 is 28.999… after the multiplication.
+    static func hundredths(_ seconds: TimeInterval) -> Int {
+        Int((duration(seconds) * 100 + 0.000_1).rounded(.down))
+    }
+
     static func stopwatch(_ seconds: TimeInterval) -> String {
-        let cs = Int((duration(seconds) * 100).rounded(.down))
+        let cs = hundredths(seconds)
         return String(format: "%02ld:%02ld.%02ld", cs / 6000, (cs / 100) % 60, cs % 100)
     }
 
@@ -98,6 +139,23 @@ enum ClockMath {
     }
 
     static let lunation = 29.530588853 * 86400
+
+    /// The four main phases are moments. They keep their name for half a day on
+    /// each side, the rest of the month is a crescent or a gibbous moon.
+    static func moonName(_ phase: Double) -> String {
+        let place = (phase - floor(phase)) * 4, near = place.rounded()
+        let main = abs(place - near) / 4 <= 0.5 * 86400 / lunation
+        switch main ? Int(near) % 4 * 2 : min(3, Int(place)) * 2 + 1 {
+        case 0: return orbitText("Yeni ay", "New moon")
+        case 1: return orbitText("Büyüyen hilal", "Waxing crescent")
+        case 2: return orbitText("İlk dördün", "First quarter")
+        case 3: return orbitText("Büyüyen şişkin ay", "Waxing gibbous")
+        case 4: return orbitText("Dolunay", "Full moon")
+        case 5: return orbitText("Küçülen şişkin ay", "Waning gibbous")
+        case 6: return orbitText("Son dördün", "Last quarter")
+        default: return orbitText("Küçülen hilal", "Waning crescent")
+        }
+    }
 
 }
 
@@ -142,6 +200,10 @@ struct ClockSun {
         let halfDay = acos(value) / Self.degree * 240
         return DateInterval(start: noon.addingTimeInterval(-halfDay), duration: halfDay * 2)
     }
+
+    /// For a date without sunrise. The same height as above decides, because
+    /// at the edge of the polar day the midnight sun stands just below zero.
+    func staysUp(_ lat: Double, _ lon: Double) -> Bool { elevation(lat, lon) > -0.833 }
 }
 
 struct ClockBreath {

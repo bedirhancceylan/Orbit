@@ -439,7 +439,13 @@ enum Feed {
                 let home=game["team1"] as? Map,away=game["team2"] as? Map
                 guard let a=home?["teamName"] as? String,let b=away?["teamName"] as? String else {return nil}
                 let scores=game["matchResults"] as? [Map] ?? []
-                let score=scores.first { $0["resultTypeID"] as? Int == 2 } ?? (game["goals"] as? [Map])?.last
+                // Goals are typed in by people and an earlier one can come last.
+                // A score only grows, so the highest one is the present one.
+                func total(_ goal:Map)->Double {
+                    ["scoreTeam1","scoreTeam2"].reduce(0) {$0+(OrbitPayload.number(goal[$1],in:0...10000) ?? 0)}
+                }
+                let goals=game["goals"] as? [Map] ?? []
+                let score=scores.first { $0["resultTypeID"] as? Int == 2 } ?? goals.last {total($0)==goals.map(total).max()}
                 let x=OrbitPayload.number(score?["pointsTeam1"] ?? score?["scoreTeam1"],in:0...10000)
                 let y=OrbitPayload.number(score?["pointsTeam2"] ?? score?["scoreTeam2"],in:0...10000)
                 let result:String?
@@ -526,7 +532,7 @@ enum SourceExamples {
                 .init(labelTR:"Pelin",labelEN:"Mugwort",amounts:[2,nil,4]),
                 .init(labelTR:"Zeytin",labelEN:"Olive",amounts:[5,3,5]),
                 .init(labelTR:"Ambrosia",labelEN:"Ragweed",amounts:[nil,0,12])]
-            value.plantDays=["2026-12-25","2026-12-26","2026-12-27"].compactMap(SourceFormatting.day)
+            value.plantDays=["2026-12-29","2026-12-30","2026-12-31"].compactMap(SourceFormatting.day)
             value.zone = .gmt
             return value
         case .football:

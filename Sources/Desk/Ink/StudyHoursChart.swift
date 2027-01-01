@@ -42,6 +42,8 @@ struct StudyHoursChart: View {
                     Rectangle().fill(.white.opacity(line == 2 ? 0.21 : 0.08)).frame(height: 1)
                 }
             }.offset(y: Self.top)
+            Text(StudyWeekGuides.text(3600)).font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.72)).fixedSize().offset(y: Self.top - 15).accessibilityHidden(true)
             if let current = hours.firstIndex(where: { $0.start <= now && now < $0.end }) {
                 let share = now.timeIntervalSince(hours[current].start) / 3600
                 Rectangle().fill(LinearGradient(colors: [.clear, Color.rgb(0x77EAD2)], startPoint: .top, endPoint: .bottom))

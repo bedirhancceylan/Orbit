@@ -76,25 +76,20 @@ struct InkDrawing {
             }
         }
     }
-    func rain(_ values:[Double?],selected:Int,drops:Bool=true,highlight:Bool=true) {
+    /// Falling drops belong to the layers that move. Standing still they would look like values.
+    func rain(_ values:[Double?],selected:Int,highlight:Bool=true) {
         guard !values.isEmpty else{return}
-        let step=286/Double(values.count), high=max(0.1,values.compactMap{$0}.max() ?? 0)
+        let step=RainScale.step(values.count)
+        for part in [RainScale.Strength.light,.moderate] {
+            var guide=Path()
+            guide.move(to:CGPoint(x:RainScale.left+1,y:RainScale.border(part)))
+            guide.addLine(to:CGPoint(x:RainScale.left+RainScale.width-1,y:RainScale.border(part)))
+            ctx.stroke(guide,with:.color(.white.opacity(0.26)),style:StrokeStyle(lineWidth:1,lineCap:.round,dash:[1,4]))
+        }
         for (i,value) in values.enumerated() {
-            let x=17+step*(Double(i)+0.5)
-            if highlight && selected==i {fill(.init(x:x-step/2+1,y:58,width:step-2,height:68),7,.color(C.hex(0x12283f)))}
-            guard let value else {continue}
-            let count=Int(ceil(9*value/high))
-            for j in 0..<count {
-                let y=119-Double(j)*6.6
-                let z=(time*0.77+Double(i)*0.18+Double(j)*0.106).truncatingRemainder(dividingBy:1)
-                let box=CGRect(x:x-8.7,y:y,width:17.4,height:4.7)
-                fill(box,2.35,.color(i==selected ? C.hex(0xa1dbff):C.hex(0x3399f9)))
-                fill(box,2.35,.color(.white.opacity(0.12+0.48*pow(z,5))))
-            }
-            if drops && value>0 && count<8 {
-                let phase=(time*1.25+random(Double(i))).truncatingRemainder(dividingBy:1)
-                let y=58+phase*(54-Double(count)*6.6)
-                line(x+1,y,x,y+3,C.blue.opacity(0.9*sin(.pi*phase)),2)
+            if highlight && selected==i {fill(.init(x:RainScale.center(i,of:values.count)-step/2+1,y:58,width:step-2,height:68),7,.color(C.hex(0x12283f)))}
+            for j in 0..<RainScale.blocks(value) {
+                fill(RainScale.block(j,column:i,of:values.count),2.35,.color(i==selected ? C.hex(0xa1dbff):C.hex(0x3fa0fa)))
             }
         }
     }

@@ -21,6 +21,14 @@ struct WorkReminderPlan:Equatable {
         self.target=target
     }
 
+    /// False for a reminder that is due tomorrow already. A move would save the
+    /// same date again.
+    static func moves(_ due:DateComponents?,at now:Date,local:Calendar = .autoupdatingCurrent)->Bool {
+        guard let due,let plan=WorkReminderPlan(now:now,original:due,local:local),
+              let old=time(due,calendar:local),let next=time(plan.target,calendar:local) else{return true}
+        return old != next
+    }
+
     static func time(_ components:DateComponents,calendar:Calendar = .autoupdatingCurrent)->Date? {
         var zone=components.calendar ?? calendar
         zone.timeZone=components.timeZone ?? calendar.timeZone

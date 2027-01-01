@@ -14,6 +14,12 @@ Yerel bir görevde **Bu işle çalış**’ı seç, süreyi belirle ve **Başlat
 
 Bir kez farklı çalışmak için 25/5, 50/10 veya 90/15 dakika seçeneklerinden birini seç. **Yalnız bu tur** yazısı, değişikliğin sonraki tura taşınmayacağını gösterir. Kayıtlı planın 90/15 ise aynı seçeneği listede bir kez görürsün. **Vazgeç** ile tur başlatmadan çıkabilirsin.
 
+### Tahmini süre
+
+Bir göreve isteğe bağlı bir tahmini süre verebilirsin. [Nova](Showcase/cards/boslugum.md#sigan-gorev) bu işi boş zamanına sığıyorsa önerir, uzunsa ilk bölümünü önerir. Süresiz görev **Yok** olarak kalır ve önerilmez.
+
+Süre görevle birlikte düzen dosyasına yazılır. Orbit’in 128 ve daha eski sürümleri bu düzeni açar ve bütün görevleri gösterir. Eski sürümde listeyi değiştirirsen görevler kalır, tahmini süreler silinir.
+
 ## Oturumluk not
 
 Yerel görevin menüsünde **Nerede kaldım?**’ı aç. En fazla 200 karakter yaz ve **Bu oturumda tut**’u seç. Aynı görevdeki not simgesi ile yazdığını okuyabilir, değiştirebilir veya silebilirsin. Not çalışma geçmişine ya da kaydedilen masaüstü düzenine eklenmez. Ekran kilitlendiğinde, Mac uyuduğunda, görevi sildiğinde veya Orbit kapandığında temizlenir.
@@ -26,6 +32,6 @@ Varsayılan liste yereldir. İstersen her oturumda **Anımsatıcılar’a bağla
 
 ## Doğrulama
 
-`swift test --filter StudyTests` yerel görevleri eski kayıt biçiminden yüklemeyi, konu aramasını, görev sınırını, gün değişimini, izin durumlarını ve uzak kayıt çakışmasını sınar. Testler geçici veriler kullanır. Gerçek izin iptali ve bulut eşitlemesi bu testlerin dışında kalır.
+`swift test --filter StudyTests` yerel görevleri eski kayıt biçiminden yüklemeyi, konu aramasını, görev sınırını, gün değişimini, izin durumlarını ve uzak kayıt çakışmasını sınar. `swift test --filter GapTasksTests` tahmini sürenin saklanmasını ve Nova’nın önerdiği işleri sınar. Testler geçici veriler kullanır. Gerçek izin iptali ve bulut eşitlemesi bu testlerin dışında kalır.
 
 Teknik başvuru için Apple’ın [EventKit izinleri](https://developer.apple.com/documentation/eventkit/accessing-the-event-store) belgesine bakabilirsin.

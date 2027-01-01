@@ -31,7 +31,8 @@ struct StudyWeekCard:View {
     }
 
     static var sample:Self {
-        let now=Date(timeIntervalSince1970:1_798_986_600)
+        // Sunday, 27 December 2026. A full week lies behind the other examples.
+        let now=Date(timeIntervalSince1970:1_798_381_800)
         var archive=FocusArchive(timeZone:"GMT")
         archive.goal=90
         let cal=archive.calendar
@@ -99,7 +100,7 @@ struct StudyWeekCard:View {
                     StudyWeekChart(page:page,selection:column.day,palette:palette,chosen:shown ?? bright,single:shown != nil,select:{select($0)}).transition(.opacity)
                 }
             }.frame(width:StudyWeekChart.size.width,height:StudyWeekChart.size.height).padding(.top,2)
-            caption(column).frame(height:26).padding(.top,2)
+            caption(page,column).frame(height:26).padding(.top,2)
             summary(page,column).frame(height:42).padding(.top,3)
             week(page,shown,palette).frame(height:31).padding(.top,4)
             Group {
@@ -115,9 +116,10 @@ struct StudyWeekCard:View {
                 let day=date(value.day,"d MMMM y")
                 let study=StudyTime.text(value.study)
                 let all=value.total.map{StudyTime.text($0)} ?? orbitText("eksik geçmiş","incomplete history")
+                let later=calendar.isDate(value.day,inSameDayAs:now) ? orbitText(" Onayladığın ana kadarki süre temizlenir, sonrası sayılmaya devam eder."," Time up to the moment you confirm is cleared. What follows still counts."):""
                 return Alert(title:Text(orbitText(day+" sıfırlansın mı?","Reset "+day+"?")),
                              message:Text(orbitText("Net ders "+study+" · Tüm sayaçlar "+all+". Yalnızca karttaki toplamlar sıfırlanır. Oturumların geçmişte kalır.",
-                                                    "Study "+study+" · All timers "+all+". Only the card totals reset. Your sessions stay in history.")),
+                                                    "Study "+study+" · All timers "+all+". Only the card totals reset. Your sessions stay in history.")+later),
                              primaryButton:.destructive(Text(orbitText("Günü sıfırla","Reset day"))){apply(item,undo:false)},
                              secondaryButton:.cancel(Text(orbitText("Vazgeç","Cancel"))))
             }
@@ -146,15 +148,25 @@ struct StudyWeekCard:View {
                 .font(.system(size:13,weight:.semibold)).frame(width:30,height:30).contentShape(Rectangle())
         }.accessibilityLabel(delta<0 ? orbitText("Önceki hafta","Previous week"):orbitText("Sonraki hafta","Next week"))
     }
-    private func caption(_ day:StudyColumn)->some View {
+    /// The key under the chart. The day says something more important in the same place.
+    private func caption(_ page:StudyPage,_ day:StudyColumn)->some View {
         HStack(spacing:6) {
             VStack(alignment:.leading,spacing:0) {
                 Text(date(day.day,"EEE d MMM")).font(.system(size:13,weight:.semibold))
                 Group {
                     if saveFailed {Text(orbitText("Kaydedilemedi","Couldn’t save")).foregroundStyle(.orange)}
                     else if day.future {Text(orbitText("Henüz başlamadı","Upcoming"))}
-                    else if day.reset {Text(orbitText("Kartta sıfırlandı","Card reset")).foregroundStyle(mint)}
+                    else if day.reset {Text(StudyWeekChart.resetNote(day,zone:calendar.timeZone)).monospacedDigit().foregroundStyle(mint)}
                     else if day.total==nil {Text(orbitText("Eksik geçmiş","Incomplete history"))}
+                    else if showsHours ? day.hasOthers:page.days.contains(where:\.hasOthers) {
+                        HStack(spacing:5) {
+                            Canvas {context,size in
+                                context.clip(to:Path(roundedRect:CGRect(origin:.zero,size:size),cornerRadius:2.5))
+                                StudyTopicInk.others(in:CGRect(origin:.zero,size:size),with:context)
+                            }.frame(width:9,height:9).accessibilityHidden(true)
+                            Text(orbitText("Diğer sayaçlar","Other timers"))
+                        }
+                    }
                 }.font(.system(size:11,weight:.medium)).foregroundStyle(.white.opacity(0.72))
             }.minimumScaleFactor(0.8)
             Spacer(minLength:4)

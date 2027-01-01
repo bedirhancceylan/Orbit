@@ -110,7 +110,7 @@ struct ForecastFace: View {
         let state=id == .weather ? tile.forecastStateLabel:""
         return Button { feed.load(id,place.coordinates) } label: {
             pill(feed.loading ? "ellipsis" : stale ? "exclamationmark.triangle.fill" : "arrow.clockwise",
-                 id == .weather ? state:stamp,stale:stale)
+                 id == .weather ? state:feed.badge,stale:stale)
         }.buttonStyle(.plain).disabled(feed.loading)
             .help([stale ? orbitText("Tekrar dene","Retry"):orbitText("Yenile","Refresh"),state,stamp,feed.error].filter{!$0.isEmpty}.joined(separator:" · "))
             .accessibilityLabel(orbitText("Yenile","Refresh"))

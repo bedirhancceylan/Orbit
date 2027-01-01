@@ -88,7 +88,7 @@ Raf en fazla 500 yerel yol tutar. Dosyayı taşıdıysan yeni konumundan tekrar 
 
 <img src="assets/windows-kartlari/yaziyla-saat.png" width="286" alt="Yazıyla saat kartı 29 Aralık Salı günü üçe sekiz var diyor."> <img src="assets/windows-kartlari/takvim.png" width="286" alt="Aralık takviminde 29 Aralık Salı seçili.">
 
-Yerel saati analog, dijital, kartlı veya yazıyla gösteren görünümü seç. **Dünya saati**’nde üç şehri karşılaştır. Büyüteçle başka bir şehir ara, oklarla sırasını değiştir. **Takvim**’de ayı değiştirip bir gün seçebilirsin. Bu görünüm ajandana bağlanmaz.
+Yerel saati analog, dijital, kartlı veya yazıyla gösteren görünümü seç. **Dünya saati**’nde üç şehri karşılaştır. Büyüteçle başka bir şehri Türkçe veya İngilizce adıyla ara, oklarla sırasını değiştir. Kart, seçtiğin şehrin adını gösterir. **Takvim**’de ayı değiştirip bir gün seçebilirsin. Bu görünüm ajandana bağlanmaz.
 
 Sınav tarihi için **Geri sayım**’a bir ad ve hedef tarih gir. Her gün 24 saat sayılır. Bitişte alarm çalmaz. **Zamanın ilerleyişi** ise gün, hafta, ay veya yılın ne kadarının geçtiğini gösterir. Galerideki kısa ışık halkası, dolu kısmın tam nerede bittiğini gösterir.
 

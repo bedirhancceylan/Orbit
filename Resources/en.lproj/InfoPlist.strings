@@ -1,0 +1,4 @@
+NSCalendarsFullAccessUsageDescription = "Orbit needs access to your calendars to show the events of the day you choose in its calendar widget.";
+NSRemindersFullAccessUsageDescription = "Orbit needs access to your reminders to list the ones you choose and to update the tasks you confirm.";
+NSAppleEventsUsageDescription = "Orbit asks Finder where your desktop icons are, so that widgets do not cover your files. In the features you choose, Automation is also used to count the items in the Trash and to control your music player.";
+NSCameraUsageDescription = "Orbit needs the camera for a live preview on this Mac when you open the Mirror widget. Nothing is recorded.";

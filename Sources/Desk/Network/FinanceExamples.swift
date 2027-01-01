@@ -2,7 +2,8 @@ import Foundation
 
 /// Fictional catalog values. These never become a saved quote, a query or a provider.
 enum FinanceExamples {
-    static let day="2026-12-18"
+    /// The last trading day before the moment of the catalog.
+    static let day="2026-12-28"
     static let midnight=SourceFormatting.day(day)!
     static let usd=1.1389, gbp=0.8552, chf=0.9284
     static let amount=2.50
@@ -14,7 +15,7 @@ enum FinanceExamples {
 
     static let stock=Series(code:"EX",previous:23,closeHour:16,minutes:30,
         prices:[22.90,23.14,23.09,23.50,23.30,23.96,nil,nil,23.62,23.85,23.56,24.02,24.20])
-    static let crypto=Series(code:"EX-USD",previous:24,closeHour:18,minutes:60,
+    static let crypto=Series(code:"EX-USD",previous:24,closeHour:24+14,minutes:60,
         prices:[24.00,23.96,24.15,24.22,23.83,24.02,24.44,24.35,24.72,24.97,24.85,24.74,
                 24.48,24.62,24.82,24.97,24.71,24.66,25.08,25.75,25.63,25.47,25.91,26.11,26.40])
 

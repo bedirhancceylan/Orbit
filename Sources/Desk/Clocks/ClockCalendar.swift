@@ -79,17 +79,23 @@ extension ClockTile {
     }
 
     func world(_ now:Date)->some View {
-        let cities=ClockZones.names(tile.options["zones"],preview:tile.isPreview)
+        let cities=ClockTowns.rows(tile.options,preview:tile.isPreview)
         let reference=ClockReference(instant:now,zone:.current)
         return VStack(spacing:6) {
-            HStack {
-                VStack(alignment:.leading,spacing:1) {
-                    Text(orbitText("Dünya saatleri","World clocks")).clockType(18)
-                    Text(reference.label(twelveHour:twelveHour))
-                        .clockType(13,C.gray,.medium).help(reference.zone.identifier)
+            ZStack {
+                if let notice {
+                    WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id)
+                } else {
+                    HStack {
+                        VStack(alignment:.leading,spacing:1) {
+                            Text(orbitText("Dünya saatleri","World clocks")).clockType(18)
+                            Text(reference.label(twelveHour:twelveHour))
+                                .clockType(13,C.gray,.medium).help(reference.zone.identifier)
+                        }
+                        Spacer()
+                        if !cities.isEmpty {ClockWorldChooser(tile:tile,cities:cities,replacing:nil)}
+                    }
                 }
-                Spacer()
-                if !cities.isEmpty {ClockWorldChooser(tile:tile,cities:cities,replacing:nil)}
             }.frame(height:36)
             if cities.isEmpty {
                 Spacer()
@@ -108,7 +114,7 @@ extension ClockTile {
         let now=reference.instant
         return VStack(spacing:0) {
             ForEach(cities,id:\.self) {code in
-                let zone=TimeZone(identifier:code)
+                let zone=TimeZone(identifier:ClockTowns.zone(code))
                 let city=OverlapCity.label(code)
                 HStack(spacing:7) {
                     if let zone {
@@ -128,12 +134,25 @@ extension ClockTile {
                         Spacer(minLength:2)
                         ClockWorldChooser(tile:tile,cities:cities,replacing:code)
                     }
-                    button("minus",orbitText("\(city) şehrini kaldır","Remove \(city)"),color:C.gray,fill:.clear,size:28) {
-                        tile.options["zones"]=cities.filter{$0 != code}.joined(separator:",")
+                    // A dash would read like a missing value here.
+                    button("xmark",orbitText("\(city) şehrini kaldır","Remove \(city)"),color:C.gray,fill:.clear,size:28) {
+                        remove(code,city:city)
                     }
                 }.frame(height:60)
                 .overlay(alignment:.bottom){if cities.last != code {Divider()}}
             }
+        }
+    }
+}
+
+extension ClockTile {
+    private func remove(_ code:String,city:String) {
+        let rows=ClockTowns.rows(tile.options)
+        guard live,let place=rows.firstIndex(of:code) else{return}
+        ClockTowns.setRows(rows.filter{$0 != code},&tile.options)
+        notice = .undo(orbitText("\(city) kaldırıldı","\(city) removed")) {
+            guard let next=ClockZones.restoring(code,at:place,in:ClockTowns.rows(tile.options)) else{return}
+            ClockTowns.setRows(next,&tile.options)
         }
     }
 }
@@ -169,7 +188,7 @@ private struct ClockWorldChooser:View {
                         ForEach(ids,id:\.self) {id in
                             Button {
                                 guard let next=ClockZones.updating(cities,with:id,replacing:replacing) else{return}
-                                tile.options["zones"]=next.joined(separator:",")
+                                ClockTowns.setRows(next,&tile.options)
                                 open=false
                             } label:{
                                 HStack {
@@ -209,7 +228,7 @@ enum ClockZones {
         return (raw ?? "").split(separator:",").map(String.init).filter{seen.insert($0).inserted}
     }
     static func updating(_ cities:[String],with id:String,replacing:String?)->[String]? {
-        guard !cities.contains(id),TimeZone(identifier:id) != nil else{return nil}
+        guard !cities.contains(id),TimeZone(identifier:ClockTowns.zone(id)) != nil else{return nil}
         if let replacing {
             guard let index=cities.firstIndex(of:replacing) else{return nil}
             var result=cities
@@ -217,6 +236,13 @@ enum ClockZones {
             return result
         }
         return cities.count>=12 ? nil:cities+[id]
+    }
+    /// The city stands where it was, also when another one came or went meanwhile.
+    static func restoring(_ id:String,at place:Int,in cities:[String])->[String]? {
+        guard !cities.contains(id),cities.count<12 else{return nil}
+        var result=cities
+        result.insert(id,at:min(max(0,place),cities.count))
+        return result
     }
     static func description(_ zone:TimeZone,at date:Date,relativeTo reference:TimeZone = .autoupdatingCurrent)->String {
         func day(_ zone:TimeZone)->Int {

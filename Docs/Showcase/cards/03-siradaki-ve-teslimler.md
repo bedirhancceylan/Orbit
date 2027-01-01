@@ -24,6 +24,20 @@ Görevi Orbit’te tamamlamak okul sistemine dosya göndermez. Kaynaktaki etkinl
 
 Saat belirtilmemiş bir ödevde yalnız tarihi görürsün. Saati geçmiş bir teslim için **Teslim zamanı geçti** yazar. **Kısmi takvim** uyarısı görürsen programını kesinleştirmeden önce kaynağı kontrol et.
 
+<a id="eski-kopya"></a>
+
+### Takvim dosyan eskidiyse
+
+Bir ICS dosyası Orbit’e alındığı günkü hâliyle kalır. Kartta görünen kayıt yedi günden uzun süre önce okunan bir dosyadan geliyorsa altında **Eski veri · 12 Ara** yazar. Tarih, Orbit’in dosyayı okuduğu gündür. Elle girdiğin ve Apple Takvim’den okunan kayıtlarda bu yazı çıkmaz.
+
+1. Takvimini okul sisteminden yeniden indir.
+2. Kartta **Eski veri** yazısına bas ve yeni dosyayı seç. Adı veya yeri değişmiş olabilir.
+3. Orbit aynı kopyayı günceller ve yazı kaybolur.
+
+Dosya okunamazsa kayıtların ve eski tarih kalır, kartta **Yenilenemedi · 12 Ara** yazar. Nedenini görmek için işaretçiyi yazının üstünde beklet. Aynı eski dosyayı yeniden seçersen tarih yenilenir ama içerik değişmez. Orbit dosyayı kendiliğinden aramaz ve izlemez.
+
+**Nova** da bu kopyaya bakar. Kopya eskiyse takvim simgesinde küçük bir uyarı işareti görünür.
+
 [Takvim ve teslimler](../../Campus.md)
 
 ---

@@ -37,7 +37,7 @@ struct TapeSleeve: View {
                     // A new picture dissolves in above the old one. Its
                     // identity is the image, so two songs never share it.
                     Image(decorative:cover,scale:2)
-                        .resizable().interpolation(.high).scaledToFit()
+                        .resizable().interpolation(.high).scaledToFill()
                         .frame(width:TapeLabelLayout.side,height:TapeLabelLayout.side).background(Color.rgb(0x271e28))
                         .id(ObjectIdentifier(cover)).transition(.opacity)
                 }

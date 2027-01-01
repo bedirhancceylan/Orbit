@@ -22,6 +22,30 @@ final class ClockSolarTests:XCTestCase {
         }
     }
 
+    @MainActor func testAMainMoonPhaseLastsOneDayAndTheNameFitsTheLight() throws {
+        let old=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=old}
+        OrbitLanguage.english=true
+        XCTAssertEqual([0,0.016,0.03,0.25,0.3,0.5,0.6,0.75,0.8,0.99,1].map(ClockMath.moonName),
+                       ["New moon","New moon","Waxing crescent","First quarter","Waxing gibbous","Full moon","Waning gibbous",
+                        "Last quarter","Waning crescent","New moon","New moon"])
+        // Two years, hour by hour. The share of light stands next to the name.
+        let start=Date(timeIntervalSince1970:1_798_700_000)
+        for hour in 0..<(24*730) {
+            let phase=ClockMoon(start+Double(hour)*3600).phase
+            let light=0.5*(1-cos(2 * .pi*phase)),name=ClockMath.moonName(phase)
+            switch name {
+            case "New moon":XCTAssertLessThan(light,0.01)
+            case "Full moon":XCTAssertGreaterThan(light,0.99)
+            case "First quarter","Last quarter":XCTAssertEqual(light,0.5,accuracy:0.06)
+            case "Waxing crescent","Waning crescent":XCTAssertLessThan(light,0.5,name)
+            default:XCTAssertGreaterThan(light,0.5,name)
+            }
+            if name.hasPrefix("Wax") || name=="First quarter" {XCTAssertLessThan(phase,0.5)}
+            if name.hasPrefix("Wan") || name=="Last quarter" {XCTAssertGreaterThan(phase,0.5)}
+        }
+    }
+
     @MainActor func testSolarEventsAndDurationShareRoundedEndpoints() throws {
         let old=OrbitLanguage.snapshot
         defer {OrbitLanguage.snapshot=old}

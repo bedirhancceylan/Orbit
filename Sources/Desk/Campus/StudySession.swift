@@ -241,7 +241,8 @@ final class StudySession:ObservableObject {
                     for index in board.rows.indices {
                         guard let id = board.rows[index].remoteID,
                               let match = available.first(where:{$0.id==id}) else { continue }
-                        board.rows[index].finished = match.finished
+                        if match.finished == nil && board.rows[index].finished != nil { board.reopen(index,now:.now) }
+                        else { board.rows[index].finished = match.finished }
                     }
                 }
             }

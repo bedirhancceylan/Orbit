@@ -68,6 +68,8 @@ Mac yeniden bağlandığında eski bir **Çalışıyor** bilgisini geri getirmez
 
 Mac’te tek kişi için **Paylaşımı durdur**’u, tüm izinleri kapatmak için **Herkesle durdur**’u seç. Paylaşımı kapattığında ilgili kişilere yeni çalışma ve mola durumları gönderilmez. Orbit son durumu kaldırmayı dener. Çevrimdışıysan bağlantı geri geldiğinde hâlâ geçerli olan kaldırma isteğini yeniden gönderir. Bu sırada arkadaşının gördüğü bilgi gönderildiği andan itibaren en fazla beş dakika geçerli kalır. Arkadaşını listeden çıkardığında bu cihazdaki eşleşme silinir. Tekrar bağlanmak için yeni bir davet gerekir.
 
+Disk bu değişikliği kabul etmezse paylaşım yine hemen durur. Orbit kaydı yeniden dener ve bu sırada kimseye durum göndermez. Kayıt tamamlanmadan kapanırsa bir sonraki açılışta paylaşım herkes için kapalı başlar, istediğin kişiye yeniden açarsın. Disk hiçbir yazmaya izin vermiyorsa Yakınlar bunu belirtir. O zaman eski iznin geri gelmemesi için Orbit’i kapatmadan disk alanını kontrol et.
+
 ## Veriler ve sınırlar
 
 Arkadaşın için seçtiğin ad bu cihazda kalır. Çalışma ve mola bilgileri cihazında şifrelenerek [ntfy.sh](https://docs.ntfy.sh/privacy/) üzerinden iletilir. Görev adı, takvim içeriği, dosyalar ve çalışma süresi gönderilmez. Aracı hizmet IP adresini, kanal tanımlayıcılarını, ileti zamanlarını ve şifreli içeriği görebilir.

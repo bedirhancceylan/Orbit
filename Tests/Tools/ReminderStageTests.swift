@@ -121,6 +121,25 @@ final class ReminderStageTests: XCTestCase {
         XCTAssertTrue(done.spoken.contains("Kitabı iade et"))
     }
 
+    func testOnlyAChangeThatChangesSomethingIsOffered() throws {
+        let now = try now()
+        func ways(_ parts: DateComponents?, at moment: Date? = nil) -> [ReminderChange] {
+            ReminderChange.offered(item("1", parts), now: moment ?? now, local: local)
+        }
+        XCTAssertEqual(ways(try due(1, 16)), [.complete])
+        XCTAssertEqual(ways(try due(1)), [.complete])
+        // Late, today, later than tomorrow and without a date.
+        for parts in [try due(-1, 16), try due(0, 16), try due(0), try due(2, 16), nil] { XCTAssertEqual(ways(parts), [.complete, .tomorrow]) }
+        // After midnight the same record is due today.
+        XCTAssertEqual(ways(try due(1, 16), at: now + 14 * 3600), [.complete, .tomorrow])
+        // Tomorrow is that of its own time zone, where 1 January has just begun.
+        let kiritimati = try XCTUnwrap(TimeZone(identifier: "Pacific/Kiritimati"))
+        XCTAssertEqual(ways(try due(1, 16, zone: kiritimati)), [.complete, .tomorrow])
+        XCTAssertEqual(ways(try due(2, 16, zone: kiritimati)), [.complete])
+        let locked = WorkReminderItem(id: "1", title: "1", due: try due(0, 16), list: "", priority: 0, readOnly: true)
+        XCTAssertEqual(ReminderChange.offered(locked, now: now, local: local), [])
+    }
+
     func testTheCardIsFullWithAnyNumberOfRows() {
         for (count, rows) in [(1, 0), (2, 1), (3, 2), (4, 3), (50, 3)] {
             let layout = ReminderLayout(count: count)

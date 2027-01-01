@@ -32,16 +32,28 @@ struct ClockPhaseHint {
 struct ClockLaps {
     let totals:[TimeInterval]
     let splits:[TimeInterval]
+    /// Nobody runs a lap in less. It is the second click of a double click.
+    static let shortest:TimeInterval=0.3
     init(_ raw:String) {
-        var clean=[TimeInterval](),intervals=[TimeInterval]()
+        var clean=[TimeInterval](),intervals=[TimeInterval](),last=0.0,mark=0
         for part in raw.split(separator:",") {
-            let last=clean.last ?? 0
             guard let value=Double(part),value.isFinite,(last...1e12).contains(value) else{continue}
-            clean.append(value)
-            intervals.append(value-last)
+            // The card shows whole hundredths. The splits lie between the shown
+            // totals, so the rows add up and the export says the same.
+            let next=ClockMath.hundredths(value)
+            clean.append(Double(next)/100)
+            intervals.append(Double(next-mark)/100)
+            last=value
+            mark=next
         }
         totals=clean
         splits=intervals
+    }
+    /// The list with one more lap, or nil if the button was only bounced.
+    static func adding(_ total:TimeInterval,to raw:String)->String? {
+        let last=raw.split(separator:",").compactMap{Double($0)}.last ?? 0
+        guard total.isFinite,total-last>=shortest else{return nil}
+        return raw+(raw.isEmpty ? "":",")+String(total)
     }
     var csv:String {
         var result=orbitText("Tur,Süre (sn),Toplam (sn)","Lap,Split (s),Total (s)")+"\n"
@@ -57,14 +69,15 @@ extension ClockTile {
 
     func toggleRun() {
         guard live else{return}
-        tile.toggleClockRun()
+        if tile.toggleClockRun() {notice=nil}
     }
 
     func resetRun() {
         guard live else{return}
         lastStep=nil
         reminder=nil
-        ClockRun.reset(&tile.options)
+        guard let past=tile.resetClockRun(),tile.kind == .stopwatch else{return}
+        notice = .undo(orbitText("Kronometre sıfırlandı","Stopwatch reset")) {tile.restoreClockRun(past)}
     }
 
     func controls(_ accent:Color=C.mint,size:CGFloat=36)->some View {
@@ -94,15 +107,21 @@ extension ClockTile {
     func stopwatch()->some View {
         let laps=ClockLaps(tile.options["laps"] ?? "")
         return VStack(spacing:laps.totals.isEmpty ? 10:7) {
-            HStack {
-                Text(orbitText("Kronometre","Stopwatch")).clockType(16,C.gray,.medium)
-                Spacer()
-                Button {exportLaps(laps)} label:{
-                    Label("CSV",systemImage:"square.and.arrow.up")
-                        .clockType(13,C.white).padding(.horizontal,10).frame(height:29)
-                        .background(C.plate,in:Capsule())
-                }.disabled(laps.totals.isEmpty).help(orbitText("Turları kaydet","Save laps"))
-            }
+            ZStack {
+                if let notice {
+                    WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id)
+                } else {
+                    HStack {
+                        Text(orbitText("Kronometre","Stopwatch")).clockType(16,C.gray,.medium)
+                        Spacer()
+                        Button {exportLaps(laps)} label:{
+                            Label("CSV",systemImage:"square.and.arrow.up")
+                                .clockType(13,C.white).padding(.horizontal,10).frame(height:29)
+                                .background(C.plate,in:Capsule())
+                        }.disabled(laps.totals.isEmpty).help(orbitText("Turları kaydet","Save laps"))
+                    }
+                }
+            }.frame(height:29)
             TimelineView(.animation(minimumInterval:reduceMotion ? 1:1/60,paused:!visible || !run.running || tile.isPreview)) {frame in
                 let elapsed=run.elapsed(instant ?? frame.date)
                 VStack(spacing:10) {
@@ -117,10 +136,8 @@ extension ClockTile {
                 Spacer()
                 Button {
                     guard live,run.running else{return}
-                    let total=run.elapsed(.now)
-                    guard total >= (laps.totals.last ?? 0) else{return}
-                    let previous=tile.options["laps"] ?? ""
-                    tile.options["laps"]=previous+(previous.isEmpty ? "":",")+String(total)
+                    guard let next=ClockLaps.adding(run.elapsed(.now),to:tile.options["laps"] ?? "") else{return}
+                    tile.options["laps"]=next
                 } label:{
                     Label(orbitText("Tur","Lap"),systemImage:"flag.fill")
                         .clockType(15).frame(width:92,height:40).background(C.plate,in:Capsule())
@@ -222,7 +239,7 @@ extension ClockTile {
                 }
                 HStack(spacing:5) {
                     ForEach(0..<current.rounds,id:\.self) {i in
-                        Capsule().fill(i<=current.round ? accent:C.track).frame(height:6)
+                        PhaseRound(done:current.done(i),current:i==current.round,accent:accent).frame(height:6)
                     }
                 }.accessibilityHidden(true)
                 HStack(spacing:5) {
@@ -314,7 +331,7 @@ extension ClockTile {
     }
 
     func day(_ now:Date)->some View {
-        ClockDayFace(tile:tile,reading:ClockDayReading(date:now,zone:tile.options["pZone"],twelveHour:tile.options["12h"]))
+        ClockDayFace(tile:tile,reading:ClockDayReading(date:now,zone:ClockTowns.day(tile.options),twelveHour:tile.options["12h"]))
     }
 }
 
@@ -412,6 +429,23 @@ private struct ClockPeriodRow:View {
     }
     private func date(_ instant:Date)->String {
         OrbitFormat.current.date(instant,template:"d MMM y")+" · "+OrbitFormat.current.time(instant,twelveHour:twelveHour)
+    }
+}
+
+/// The outline names the current round, only its passed focus time fills it.
+private struct PhaseRound:View {
+    let done:Double
+    let current:Bool
+    let accent:Color
+    var body:some View {
+        GeometryReader {room in
+            ZStack(alignment:.leading) {
+                Rectangle().fill(ClockInk.track)
+                Rectangle().fill(accent).frame(width:room.size.width*CGFloat(done))
+            }
+        }
+        .clipShape(Capsule())
+        .overlay(Capsule().strokeBorder(current ? accent:Color.clear,lineWidth:1))
     }
 }
 

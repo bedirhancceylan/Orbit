@@ -62,7 +62,7 @@ final class QuotaWaterTests: XCTestCase {
             let turns = QuotaWave.loop / abs(layer.period)
             XCTAssertEqual(turns, turns.rounded(), accuracy: 0.000001, "A layer would jump at the end of the loop")
         }
-        for level in [0, 0.0001, 0.42, 0.68, 0.9999, 1] {
+        for level in [0, 0.0001, 0.01, 0.42, 0.5, 0.68, 0.99, 0.9999, 1] {
             let baseline = QuotaWave.baseline(level)
             for layer in codex + claude {
                 for wanted in [-40.0, 0, 40] {
@@ -161,7 +161,7 @@ final class QuotaWaterTests: XCTestCase {
                 let name: String = try XCTUnwrap(item.accessibilityLabel?())
                 let value: String = try XCTUnwrap(item.accessibilityValue?())
                 if index == 0 {
-                    XCTAssertEqual(name, english ? "Codex weekly allowance remaining" : "Codex haftalık kalan hak")
+                    XCTAssertEqual(name, english ? "Chat (Codex) weekly allowance remaining" : "Chat (Codex) haftalık kalan hak")
                     XCTAssertTrue(value.hasPrefix(english ? "42%" : "%42"))
                 } else {
                     XCTAssertTrue(name.contains("Claude"))
