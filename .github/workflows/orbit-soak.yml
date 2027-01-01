@@ -22,6 +22,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Try the desk
+        env:
+          ORBIT_MEASURE: ${{ runner.temp }}/measure
+        run: python3 -I .github/measure/soak.py try 0
       - name: Build this branch
         if: matrix.what == 'branch'
         env:

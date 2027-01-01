@@ -89,8 +89,21 @@ def watch(name, length, work=None):
     span = time.time() - start
     row = [name, round((seconds(orbit) - before) / span * 100, 2), round((seconds(server) - drawn) / span * 100, 2), round(memory(orbit), 1), *state(orbit)]
     results.append(row)
-    print("\t".join(map(str, row)), flush=True)
+    print("\t".join(map(str, row)) + "\t" + seen, flush=True)
     run("screencapture", "-x", os.path.join(out, re.sub(r"\W+", "-", name) + ".png"))
+
+
+def look():
+    """The catalog must not stand in front of the cards. Covered cards rest and would cost nothing."""
+    global seen
+    seen = run("/tmp/desk", "windows", pid("Orbit") or "0").strip()
+    if not seen.endswith("large"):
+        run("osascript", "-e", 'tell application "System Events" to tell process "Orbit" to click button 1 of window 1')
+        time.sleep(2)
+        seen = run("/tmp/desk", "windows", pid("Orbit") or "0").strip()
+    if not seen.endswith("large") or seen.startswith("cards 0 inside"):
+        run("screencapture", "-x", os.path.join(out, "covered.png"))
+        sys.exit("The cards do not stand free: " + seen)
 
 
 def restart(count, hidden=False, warm=22, only=None):
@@ -99,8 +112,9 @@ def restart(count, hidden=False, warm=22, only=None):
     seed(count, hidden, only)
     shutil.rmtree(APP, ignore_errors=True)
     run("ditto", BUILDS[build], APP, check=True)
-    run("open", APP)
+    run("/tmp/desk", "start", APP)
     time.sleep(warm)
+    look()
     if not pid("Orbit"):
         sys.exit("Orbit did not start")
 
@@ -123,6 +137,9 @@ run("killall", "cfprefsd")
 time.sleep(2)
 print(run("swift", "-e", MOTION).strip(), flush=True)
 
+run("swiftc", "-swift-version", "5", "-O", os.path.join(os.path.dirname(os.path.abspath(__file__)), "desk.swift"), "-o", "/tmp/desk", check=True)
+print(run("/tmp/desk", "mode").strip(), flush=True)
+time.sleep(3)
 # The release and this branch take turns on one Mac, so a slower machine or a busy minute meets both.
 run("curl", "-fsSL", "-o", "/tmp/orbit.zip", "https://github.com/bedirhancceylan/Orbit/releases/download/orbit-mac-133/Orbit-macOS.zip", check=True)
 run("ditto", "-x", "-k", "/tmp/orbit.zip", "/tmp/release", check=True)
@@ -131,6 +148,13 @@ run("defaults", "write", "local.kiyi.desktop", "Orbit.Active.Declined", "-bool",
 # The release must not find a newer one in the middle of the measurement.
 subprocess.run(["sudo", "tee", "-a", "/etc/hosts"], input="127.0.0.1 github.com api.github.com release-assets.githubusercontent.com\n", capture_output=True, text=True)
 print(run("sw_vers").replace("\n", " "), run("sysctl", "-n", "machdep.cpu.brand_string").strip(), run("sysctl", "-n", "hw.ncpu").strip(), "cores")
+if tag == "try":  # One minute before the long build: do the cards stand free?
+    shutil.rmtree(APP, ignore_errors=True)
+    restart(10)
+    watch("try 10 cards", 10)
+    run("pkill", "-x", "Orbit")
+    run("sudo", "sed", "-i", "", "/127.0.0.1 github.com/d", "/etc/hosts")
+    sys.exit(0)
 print("state\tOrbit CPU %\tWindowServer CPU %\tmemory MB\tthreads\topen files", flush=True)
 try:
     for build in BUILDS:
@@ -142,7 +166,7 @@ try:
     time.sleep(20)
     print(f"no Orbit\t0\t{(seconds(server) - drawn) / (time.time() - start) * 100:.2f}", flush=True)
     for turn in (1, 2):
-        for count in (5, 10, 20, 34):
+        for count in (5, 10, 20, 32):
             for build in (("old", "new") if turn == 1 else ("new", "old")):
                 restart(count, warm=18)
                 run("osascript", "-e", 'tell application "Finder" to activate')
