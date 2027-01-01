@@ -88,14 +88,15 @@ extension CampusPlan.Window {
         default: return .time(leave,day:nil)
         }
     }
-    /// Beside the minutes the time, and beside the time how long it still takes.
+    /// Goes on with the sentence of the large words: after the minutes the time, after the time how long it still takes.
     var beside:String? {
-        guard let leave else { return nil }
-        if case .time = lead,let minutes {
-            let wait = CampusPlan.wait(minutes)
-            return orbitText("\(wait) sonra çık","Leave in \(wait)")
+        guard let leave,let minutes else { return nil }
+        let stamp = CampusClock.format(leave,"HH:mm"), wait = CampusPlan.wait(minutes)
+        switch lead {
+        case .minutes: return orbitText("Saat ","At ")+stamp
+        case .time: return orbitText("\(wait) sonra çık","Leave in \(wait)")
+        case .words: return orbitText("Çıkış ","Leave ")+stamp
         }
-        return orbitText("Çıkış ","Leave ")+CampusClock.format(leave,"HH:mm")
     }
     /// What a card without a departure can say below its headline.
     func hint(_ route:CampusRoute?) -> String? {
@@ -204,7 +205,7 @@ private struct ShuttleCard:View {
                     Text(route.direction).cardText(.title,WorkInk.white).fixedSize()
                     Text(route.direction).cardText(.label,WorkInk.white).fixedSize()
                     Text((route.outbound ? "→ ":"← ")+route.name).cardText(.label,WorkInk.white,minimum:0.9)
-                }
+                }.layoutPriority(1)
             } else {
                 Text(orbitText("Kampüsten Çıkış","Campus Shuttle")).cardText(.title,WorkInk.white)
             }
@@ -233,7 +234,7 @@ private struct ShuttleCard:View {
             }
             // The words may become another kind of words. Nothing below them moves.
             .frame(height:notes.isEmpty ? 44:28).animation(CardLook.motion(.change,reduced:reduced),value:progress == nil)
-            ForEach(notes,id:\.self) { note in Text(note).cardText(.note,WorkInk.faint).padding(.top,2) }
+            ForEach(notes,id:\.self) { note in Text(note).cardText(.note,WorkInk.gray).padding(.top,2) }
             Spacer(minLength:4)
             DepartureLine(counts:progress != nil,progress:progress ?? 0,run:run,ring:ring,color:tint(trip))
                 .animation(CardLook.travel(reduced:reduced),value:progress)
@@ -305,8 +306,8 @@ private struct ShuttleCard:View {
             parts += trip.notes(route)
             if let beside = trip.beside { parts.append(beside) }
             parts.append(orbitText("Sefer ","Departs ")+trip.departures.map { stamp($0) }.joined(separator:", "))
-            if armed { parts.append(orbitText("Uyarı açık","Alert on")) }
         }
+        if armed { parts.append(orbitText("Uyarı açık","Alert on")) }
         return parts.joined(separator:". ")
     }
 }

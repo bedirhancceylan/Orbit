@@ -25,7 +25,8 @@ final class ShuttleCardTests:XCTestCase {
         let plan = CampusPlan.example
         for english in [false,true] {
             words(english) {
-                XCTAssertEqual(plan.window(at:at(18,5)).beside,english ? "Leave 6:17 PM":"Çıkış 18:17")
+                XCTAssertEqual(plan.window(at:at(18,5)).beside,english ? "At 6:17 PM":"Saat 18:17")
+                XCTAssertEqual(plan.window(at:at(18,20)).beside,english ? "Leave 6:17 PM":"Çıkış 18:17")
                 XCTAssertEqual(plan.window(at:at(16,24)).beside,english ? "Leave in 1 h 53 min":"1 sa 53 dk sonra çık")
             }
         }
