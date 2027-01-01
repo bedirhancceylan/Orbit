@@ -400,6 +400,41 @@ private struct CountedPatch: View, Animatable {
         XCTAssertEqual(later[2].backgroundColor, amber.cgColor)
     }
 
+    func testReduceMotionStopsTheCoreWaveAndLaterChangesBetweenReadings() throws {
+        EndlessMotion.held = .init(media: 5000, date: 820_497_600)
+        let stage = ReadingBarStage(frame: CGRect(x: 0, y: 0, width: 100, height: 48))
+        let white = Color.white.resolve(in: EnvironmentValues()), amber = Color.orange.resolve(in: EnvironmentValues())
+        var look = ReadingBarStage.Look(shares: [0.25, 0.5], color: white, busy: amber, plate: white, upright: true, grown: false)
+        func fills() throws -> [CALayer] {
+            try XCTUnwrap(stage.layer?.sublayers).map { try XCTUnwrap($0.sublayers?.first) }
+        }
+        stage.show(look, over: 0.22)
+        look.grown = true
+        stage.show(look, over: 0.22)
+        XCTAssertEqual(try fills().compactMap { $0.animation(forKey: "bounds.size.height") }.count, 2)
+
+        // The first core is rising, the second still waiting. Neither reading changes.
+        EndlessMotion.held = .init(media: 5000.05, date: 820_497_600.05)
+        stage.show(look, over: nil)
+        XCTAssertTrue(try fills().allSatisfy { $0.animationKeys() == nil })
+        XCTAssertEqual(try fills().map { $0.bounds.height }, [12, 24])
+        stage.rebuild()
+        XCTAssertTrue(try fills().allSatisfy { $0.animationKeys() == nil })
+
+        // Motion resumes only on a new reading, without replaying the wave.
+        stage.show(look, over: 0.22)
+        XCTAssertTrue(try fills().allSatisfy { $0.animationKeys() == nil })
+        let changed = ReadingBarStage.Look(shares: [0.25, 1], color: white, busy: amber, plate: white, upright: true)
+        stage.show(changed, over: 0.22)
+        let last = try XCTUnwrap(fills().last)
+        XCTAssertEqual(last.animation(forKey: "bounds.size.height")?.duration, 0.22)
+        XCTAssertNotNil(last.animation(forKey: "backgroundColor"))
+        stage.show(changed, over: nil)
+        XCTAssertTrue(try fills().allSatisfy { $0.animationKeys() == nil })
+        XCTAssertEqual(last.bounds.height, 48)
+        XCTAssertEqual(last.backgroundColor, amber.cgColor)
+    }
+
     /// SwiftUI asks a short change for its value with every frame of the display. Where the value
     /// stayed the same, nothing may be painted. The line in the log says how often it was.
     func testAStepThatStaysIsNotPaintedAgain() throws {
