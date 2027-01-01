@@ -12,6 +12,14 @@
 
 **Saatler hep görünür.** Şerit önündeki dört saati gösterir ve altında bir saat arayla beş yerel saat görebilirsin. Hızlı süre seçimi, aralık ayrıntıları ve başka bir sayaç açıkken de bu saatler aynı yerde kalır. Başka bir sayaç çalışıyorsa şerit ve saatler o sayacın başladığı andan itibaren aynı dört saati gösterir. Bir molanın üstünde hangi saat yazıyorsa mola o saattedir.
 
+## 11.55’te başlayan uzun bir oturum
+
+Şeritte **11.55, 12.55, 13.55, 14.55 ve 15.55** görünür. Süreye tıklayıp **150** yaz veya hızlı seçimden seç. **2 sa 30 dk** süren oturum 14.25’te biter. Şeridin geri kalanında sonraki planlarını görürsün. Yaklaşan bir etkinlik varsa yalnızca sığan süreleri seçebilirsin.
+
+<img src="../assets/cards/nova-150.png" width="320" alt="11.55’te başlayan iki buçuk saatlik oturum 14.25’te bitiyor."> <img src="../assets/cards/nova-presets.png" width="320" alt="5, 15, 25, 50, 90 ve 150 dakika seçeneklerinin altında dört saatlik çizelge.">
+
+Başka bir sayaç çalışıyorsa Nova o sayacın ilerleyişini gösterir. Kısa Pomodoro turlarında da şeridin sonuna kadar çalışma ve mola sırasını takip edebilirsin.
+
 ## İki ders arasında 25 dakika
 
 1. **Kart ekle → Ders** bölümünde **Nova** kartının yanındaki **+** düğmesine bas. Masaüstündeki takvim simgesinden bir plan ekle.

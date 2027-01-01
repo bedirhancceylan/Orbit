@@ -21,7 +21,8 @@ struct NetworkTraceShape {
         let edge = frame.historyEdge
         let shift = edge.previous.map { plot.width * (edge.now - $0) / frame.window } ?? 0
         self.shift = shift
-        rescaled = shift > 0 && frame.previousScale != frame.scale
+        let rescaled = shift > 0 && frame.previousScale != frame.scale
+        self.rescaled = rescaled
         let floor = NetworkForm.floor(plot, mirrored: mirrored)
         curves = frame.runs.flatMap { run -> [Curve] in
             let idle = run.allSatisfy { $0.peak == 0 }
@@ -31,19 +32,33 @@ struct NetworkTraceShape {
                     run.map { .init(x: plot.maxX - plot.width * (frame.now - $0.end) / frame.window,
                                     y: NetworkForm.level(scale.fraction(incoming ? $0.down : $0.up), incoming: incoming, plot: plot, mirrored: mirrored)) }
                 }
-                let now = points(frame.scale), then = points(frame.previousScale)
+                let live = sample.end == frame.now
+                let now = points(frame.scale)
+                var then = rescaled ? points(frame.previousScale) : now
+                let growing = live && rescaled && now.count > 1
+                if growing { then.removeLast() }
                 func area(_ points: [CGPoint], _ line: Path) -> CGPath? {
-                    guard points.count > 1, now.contains(where: { floor - $0.y > 1 }) else { return nil }
+                    guard now.count > 1, now.contains(where: { floor - $0.y > 1 }) else { return nil }
                     var area = line
                     area.addLine(to: .init(x: points[points.count - 1].x, y: floor))
                     area.addLine(to: .init(x: points[0].x, y: floor))
                     area.closeSubpath()
                     return area.cgPath
                 }
-                let line = NetworkTrace.path(now), old = NetworkTrace.path(then)
-                let live = sample.end == frame.now
+                let line = NetworkTrace.path(now)
+                var old = rescaled ? NetworkTrace.path(then) : line
+                let ends: [CGFloat]
+                if growing, let start = then.last, let end = now.last {
+                    // Keep the same cubic count for Core Animation, but grow the new
+                    // segment from the old tip. Its end stays at the right edge as
+                    // the belt moves, without ever plotting a new rate on the old scale.
+                    old.addCurve(to: start, control1: start, control2: start)
+                    ends = [start.y, end.y]
+                } else {
+                    ends = live && shift > 0 ? Self.ends(now) : []
+                }
                 return Curve(path: line.cgPath, before: old.cgPath, fill: incoming ? area(now, line) : nil, fillBefore: incoming ? area(then, old) : nil,
-                             incoming: incoming, idle: idle, ends: live && shift > 0 ? Self.ends(now, then) : [],
+                             incoming: incoming, idle: idle, ends: ends,
                              marked: live && NetworkForm.marked(now[now.count - 1].y, incoming: incoming, plot: plot, mirrored: mirrored), single: now.count == 1, last: now[now.count - 1])
             }
         }
@@ -59,18 +74,17 @@ struct NetworkTraceShape {
         return Double(max(shift, rises.max() ?? 0)) / duration
     }
 
-    /// Where the newest piece of the curve crosses the right edge, in even steps of time.
-    private static func ends(_ now: [CGPoint], _ then: [CGPoint]) -> [CGFloat] {
-        guard now.count > 1 else { return [] }
-        func height(_ points: [CGPoint], _ t: CGFloat) -> CGFloat {
-            let a = points[points.count - 2], b = points[points.count - 1]
-            let slope = NetworkTrace.tangents(points), rest = 1 - t, third = (b.x - a.x) / 3
-            let c1 = a.y + third * slope[points.count - 2], c2 = b.y - third * slope[points.count - 1]
-            return rest * rest * rest * a.y + 3 * rest * rest * t * c1 + 3 * rest * t * t * c2 + t * t * t * b.y
-        }
-        return (0...10).map { step in
-            let t = CGFloat(step) / 10
-            return height(then, t) * (1 - t) + height(now, t) * t
+    /// With an unchanged scale only the belt moves. Follow the cubic at the right edge.
+    private static func ends(_ points: [CGPoint]) -> [CGFloat] {
+        guard points.count > 1 else { return [] }
+        let a = points[points.count - 2], b = points[points.count - 1]
+        let slope = NetworkTrace.tangents(points), third = (b.x - a.x) / 3
+        let c1 = a.y + third * slope[points.count - 2], c2 = b.y - third * slope[points.count - 1]
+        return (0...10).map { step -> CGFloat in
+            let t = CGFloat(step) / 10, rest = 1 - t
+            let left = rest * rest * (rest * a.y + 3 * t * c1)
+            let right = t * t * (3 * rest * c2 + t * b.y)
+            return left + right
         }
     }
 }

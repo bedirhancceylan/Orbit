@@ -78,13 +78,20 @@ struct ReadingBars: NSViewRepresentable {
     }
     private var look: Look?, room = CGSize.zero, columns: ReadingColumns?
     private var bars: [(track: CALayer, fill: CALayer)] = []
+    private var motionEnabled = false
     /// When the card arrived. Layers that are built again in the middle of it go on from there.
     private var arrived: CFTimeInterval?
 
     func show(_ next: Look, over duration: TimeInterval?) {
         let old = look
         look = next
-        if old?.grown == false, next.grown { arrived = duration == nil ? nil : EndlessMotion.moment.media }
+        // Reduce Motion can change between readings. The model layers already hold the final values.
+        if motionEnabled && duration == nil {
+            arrived = nil
+            for bar in bars { bar.fill.removeAllAnimations() }
+        }
+        motionEnabled = duration != nil
+        if motionEnabled, old?.grown == false, next.grown { arrived = EndlessMotion.moment.media }
         // The card may have another size or stand on another display.
         guard let old, old.matches(next), room == bounds.size, columns == grid(), !bars.isEmpty else { rebuild(); return }
         CATransaction.begin()

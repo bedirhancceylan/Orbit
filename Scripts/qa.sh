@@ -7,6 +7,7 @@ mode="${1:-}"; shift || true
 case "$mode" in
     ink-corners) tests=(InkCorners);;
     ink-motion) tests=(InkMotionQA);;
+    nova-ruler) tests=(GapMotionReview);;
     ink-drop) tests=(InkDrop);;
     ink) tests=(InkQA);;
     ink-energy) tests=(InkEnergy);;
@@ -18,7 +19,7 @@ case "$mode" in
     quota-clock) tests=(QuotaClock);;
     live-preview) tests=(LivePreview);;
     preview) tests=(Entry);;
-    *) echo "Use ink, ink-corners, ink-motion, ink-drop, ink-energy, smoke, community, focus, placement, controls, quota-clock, preview or live-preview." >&2; exit 2;;
+    *) echo "Use ink, ink-corners, ink-motion, nova-ruler, ink-drop, ink-energy, smoke, community, focus, placement, controls, quota-clock, preview or live-preview." >&2; exit 2;;
 esac
 out="$PWD/.build/QA"
 mkdir -p "$out/Modules" "$PWD/.build/Review"
@@ -51,6 +52,12 @@ case "$mode" in
         unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
         export NO_PROXY=127.0.0.1 no_proxy=127.0.0.1
         node Server/client-qa.mjs "$run/check";;
+    nova-ruler)
+        for scale in 1 2; do
+            for lang in 0 1; do
+                QA_RASTER=1 QA_SCALE="$scale" QA_EN="$lang" QA_TWELVE="$lang" "$run/check" "$run/ruler-$scale-$lang"
+            done
+        done;;
     preview) "$run/check" --visual-check;;
     *) "$run/check" "$@";;
 esac

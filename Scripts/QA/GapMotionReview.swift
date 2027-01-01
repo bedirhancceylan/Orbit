@@ -127,12 +127,12 @@ import SwiftUI
             }
             _=try image(GapCatalogArtwork(),"catalog")
             _=try image(InkGap(tile:tile,desk:desk,visible:false),"photo")
-            let start=clock.base+6900
+            let start=clock.base+160*60
             tile.campusAgenda=CampusAgenda(saved:[.init(title:"",kind:.meeting,start:start,end:start+60)])
-            for duration in [5,25,90] {
+            for duration in [5,25,90,120,150] {
                 tile.options["gapMinutes"]=String(duration)
                 let bitmap=try image(InkGap(tile:tile,desk:desk,visible:false),"width-\(duration)")
-                let expected=(20+280*Double(duration)/120)*Double(scale)
+                let expected=(20+280*Double(duration)/240)*Double(scale)
                 var hits=[Int]()
                 for x in Int(expected)-3...Int(expected)+3 {
                     guard let rgb=bitmap.colorAt(x:x,y:55*scale)?.usingColorSpace(.deviceRGB) else {continue}
