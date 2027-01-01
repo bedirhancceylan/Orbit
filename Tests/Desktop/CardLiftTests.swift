@@ -46,7 +46,9 @@ final class CardLiftTests: XCTestCase {
         XCTAssertNil(panel.lift)
         XCTAssertEqual(panel.frame, frame)
         XCTAssertEqual(panel.tile.origin, origin)
-        RunLoop.main.run(until: .now + 0.5)
+        // A busy Mac can hold the main thread for longer than the shadow needs to fade.
+        let limit = Date.now + 10
+        while panel.childWindows?.count ?? 0 != children, Date.now < limit { RunLoop.main.run(until: .now + 0.05) }
         XCTAssertEqual(panel.childWindows?.count ?? 0, children)
     }
 
