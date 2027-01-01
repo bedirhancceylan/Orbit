@@ -96,12 +96,17 @@ struct PairedLimits: View {
         return entry.weekly
     }
 
-    /// The shorter allowance of the same reading, under the provider's name.
+    /// The shorter allowance of the same reading, on the last line under the ring.
     private func session(_ provider: LimitProvider) -> String? {
-        guard provider.live, let entry = data[provider], entry.current(at: date),
-              let window = entry.session, !window.refreshing, let left = LimitWindowDisplay.left(window.remaining) else { return nil }
+        guard provider.live, let entry = data[provider], entry.current(at: date) else { return nil }
+        return Self.brief(entry.session)
+    }
+    static func brief(_ window: LimitWindowDisplay?) -> String? {
+        guard let window, !window.refreshing, let left = LimitWindowDisplay.left(window.remaining) else { return nil }
         return window.label + " " + left
     }
+    /// The rings stand 150 points apart.
+    static let captionWidth: CGFloat = 148
 
     var rings: [QuotaRing] {
         LimitProvider.ringOrder(providers).map { provider in
@@ -167,8 +172,7 @@ struct PairedLimits: View {
                     Text(action).font(.system(size: 12, weight: .semibold))
                         .frame(width: 88).position(x: 66, y: 86)
                 } else if hovered == provider, let value, value.remaining != nil, !value.refreshing {
-                    QuotaDetail(remaining: value.remaining, renewal: value.renewal,
-                                age: entry?.measured.map { LimitClock.age($0, at: date) })
+                    QuotaDetail(remaining: value.remaining, renewal: value.renewal)
                         .background { QuotaLegibility(detail: true) }
                         .position(x: 66, y: 66).transition(.opacity)
                 } else if value?.refreshing == true {
@@ -188,12 +192,12 @@ struct PairedLimits: View {
                             .frame(width: value?.remaining == nil ? 88 : 84).position(x: 66, y: 88)
                     }
                 }
-                // Under the ring first the period of the large number, then whose it is.
-                Text(caption).font(.system(size: 12, weight: .semibold)).foregroundStyle(soft).frame(width: 128).position(x: 66, y: 131)
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(provider.ringName).font(.system(size: 15, weight: .bold)).layoutPriority(1)
-                    if let brief { Text(brief).font(.system(size: 11.5, weight: .medium)).foregroundStyle(soft) }
-                }.frame(width: 136).position(x: 66, y: 147)
+                // Under the ring whose number it is and for which period. The shorter period has a line of its own.
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(provider.ringName).font(.system(size: 15, weight: .bold))
+                    Text(caption).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(soft)
+                }.frame(width: Self.captionWidth).position(x: 66, y: 134)
+                if let brief { Text(brief).font(.system(size: 12, weight: .medium)).foregroundStyle(InkColor.gray).frame(width: Self.captionWidth).position(x: 66, y: 151) }
             }
             .frame(width: 132, height: 160)
             .monospacedDigit().contentShape(Rectangle())
@@ -232,6 +236,8 @@ struct QuotaButton<Label: View>: View {
     let action: () -> Void
     @ViewBuilder let label: () -> Label
     @FocusState private var focused: Bool
+    /// Only the keyboard brings the ring. A panel gives its first control the focus by itself.
+    @State private var ring = false
 
     var body: some View {
         Button(action: action, label: label)
@@ -239,14 +245,16 @@ struct QuotaButton<Label: View>: View {
             .focusable(true, interactions: .edit)
             .focusEffectDisabled()
             .focused($focused)
+            .onChange(of: focused) { _, now in ring = now && NSApp?.currentEvent?.type == .keyDown }
             .overlay(alignment: .top) {
-                if focused {
+                if ring {
                     Circle().stroke(InkColor.white, lineWidth: 1.5)
                         .frame(width: 118, height: 118).padding(.top, 7)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
             .onKeyPress(keys: [.return, .space]) { _ in
+                ring = true
                 action()
                 return .handled
             }
