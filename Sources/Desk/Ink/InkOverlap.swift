@@ -220,8 +220,8 @@ struct OverlapDay {
         if length == 0 { return orbitText("Ortak saat yok", "No overlap") }
         let h = length / 60, m = length % 60
         if h == 0 { return orbitText("\(m) dk ortak", "\(m) min overlap") }
-        if m == 0 { return orbitText("\(h) sa ortak", "\(h)h overlap") }
-        return orbitText("\(h) sa \(m) dk", "\(h)h \(m)m")
+        if m == 0 { return orbitText("\(h) sa ortak", "\(h) h overlap") }
+        return orbitText("\(h) sa \(m) dk", "\(h) h \(m) min")
     }
     init(pair: OverlapPair, at date: Date) {
         self.pair = pair

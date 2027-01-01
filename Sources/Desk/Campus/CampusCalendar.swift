@@ -84,7 +84,7 @@ struct CampusEvent: Codable, Identifiable, Equatable {
             var cal = Calendar(identifier:.gregorian)
             cal.timeZone = zone
             let n = cal.dateComponents([.day],from:cal.startOfDay(for:date),to:cal.startOfDay(for:start)).day ?? 0
-            return n < 1 ? orbitText("Bugün","Today") : orbitText("\(n) gün","\(n)d")
+            return n < 1 ? orbitText("Bugün","Today") : orbitText("\(n) gün",n==1 ? "1 day":"\(n) days")
         }
         if start <= date { return orbitText("Şimdi","Now") }
         let minutes = Int(min(9_999_999,ceil(start.timeIntervalSince(date)/60)))
