@@ -13,6 +13,14 @@ enum RiverInk: Equatable {
 
     private static func fade(_ tint: RiverTint) -> [RiverTint] { [tint, tint.opacity(0.42), tint.opacity(0)] }
 
+    /// Nothing of it can be seen, like light on water where land lies.
+    var isClear: Bool {
+        switch self {
+        case let .plain(tint), let .glow(tint, _), let .streak(tint, _): return tint.alpha <= 0
+        case .band: return false
+        }
+    }
+
     var shading: GraphicsContext.Shading {
         switch self {
         case let .plain(tint): return .color(tint.color)
@@ -272,7 +280,11 @@ final class RiverReel {
     }
 
     private static func picture(_ marks: [RiverTape.Mark], _ rest: [RiverTape.Place], _ part: Part, _ density: Double) -> CGImage? {
-        guard part.rect.width > 0, part.rect.height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let seen = part.marks.contains { i in
+            guard case let .shape(_, ink, _) = marks[i] else { return false }
+            return !ink.isClear && (part.fades || rest[i].opacity > 0)
+        }
+        guard seen, part.rect.width > 0, part.rect.height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         let width = max(1, (part.rect.width * density * part.growth.width).rounded(.up))
         let height = max(1, (part.rect.height * density * part.growth.height).rounded(.up))
         guard let context = CGContext(data: nil, width: Int(width), height: Int(height), bitsPerComponent: 8, bytesPerRow: 0, space: space,

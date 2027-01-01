@@ -246,6 +246,19 @@ import XCTest
         return longest
     }
 
+    /// Light on the water has no place on the land. Such a picture is empty, and nothing moves it.
+    func testAnEmptyPictureRests() throws {
+        EndlessMotion.held = EndlessMotion.Moment()
+        for hour in [0, 9, 11] {
+            let stage = RiverStage(frame: CGRect(origin: .zero, size: sheet))
+            stage.show(.init(light: RiverLight(hour: hour, minute: 20), part: .life))
+            let all = layers(try XCTUnwrap(stage.layer)), empty = all.filter(\.isHidden)
+            XCTAssertGreaterThan(empty.count, 10, "\(hour)")
+            XCTAssertTrue(empty.allSatisfy { $0.contents == nil && $0.animationKeys() == nil }, "\(hour)")
+            XCTAssertTrue(all.allSatisfy { $0.isHidden || $0.sublayers != nil || $0.contents != nil || $0 is CAShapeLayer }, "\(hour)")
+        }
+    }
+
     /// Right after the start of a Mac a round of 27 minutes began before its clock did.
     func testARoundMayBeOlderThanTheMac() throws {
         for (began, now) in [(40.0, 100.0), (-1500, 100), (0, 5)] {
