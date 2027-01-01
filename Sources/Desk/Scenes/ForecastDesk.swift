@@ -7,22 +7,58 @@ struct ForecastDesk: View {
     var clock:Date?
     var battery:Double?
     var staticSteam = true
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.workStill) private var still
     var body: some View {
-        Canvas { context, _ in
-            let drawing = DeskDrawing(canvas:context)
-            drawing.table()
-            if external { drawing.adapter() }
-            drawing.computer(clock:clock,battery:battery)
-            drawing.cup(steam:staticSteam)
-            drawing.accessories()
-        }.frame(width:252,height:252)
+        // The desk is laid once, from the back to the front.
+        Arriving(ready:true) { run in
+            DeskScene(clock:clock,battery:battery,staticSteam:staticSteam,run:run,plug:external ? 1:0)
+                .animation(CardLook.travel(reduced:reduced || still),value:external)
+        }
+        .frame(width:252,height:252)
         .accessibilityElement(children:.ignore)
         .accessibilityLabel(orbitText("Ahşap masa, dizüstü bilgisayar, kahve ve aksesuarlar","Wood desk, laptop, coffee and accessories"))
     }
 }
 
+/// The drawing with the two things on it that move: how far the desk has arrived and the adapter on its way to the Mac.
+/// At rest it is painted once.
+private struct DeskScene: View, Animatable {
+    let clock:Date?
+    let battery:Double?
+    let staticSteam:Bool
+    var run:Double
+    /// From 0 without the adapter to 1 with it.
+    var plug:Double
+    var animatableData: AnimatablePair<Double, Double> {
+        get { .init(run,plug) }
+        set { (run,plug) = (newValue.first,newValue.second) }
+    }
+    var body: some View {
+        Canvas { context, _ in
+            let desk = DeskDrawing(canvas:context)
+            desk.part(0,run,from:8) { $0.table() }
+            if plug > 0.001 { desk.part(1,run,slide:plug) { $0.adapter() } }
+            // The screen of the laptop lights up last.
+            desk.part(2,run) { $0.computer(clock:clock,battery:battery,light:CardArrival.share(run,4,of:5)) }
+            desk.part(3,run) { $0.cup(steam:staticSteam) }
+            desk.part(4,run) { $0.accessories() }
+        }
+    }
+}
+
 private struct DeskDrawing {
     let canvas:GraphicsContext
+    /// Draws one of the five parts on the way to its place: from above, the table from below, the adapter from the side
+    /// of its wall. In its place it is drawn as ever.
+    func part(_ index:Int,_ run:Double,from height:Double = -10,slide:Double = 1,_ draw:(Self) -> Void) {
+        let share = CardArrival.share(run,index,of:5)
+        guard share < 1 || slide < 1 else { draw(self); return }
+        var way = canvas
+        way.opacity = min(1,max(0,share*slide))
+        way.translateBy(x:-14*(1-slide),y:height*(1-share))
+        way.drawLayer { layer in draw(Self(canvas:layer)) }
+    }
     typealias P = CGPoint
     typealias C = Color
     private var shadow: C { .black.opacity(0.35) }
@@ -96,7 +132,7 @@ private struct DeskDrawing {
         }
         canvas.stroke(face,with:.color(.white.opacity(0.4)),lineWidth:0.8)
     }
-    func computer(clock:Date?,battery:Double?) {
+    func computer(clock:Date?,battery:Double?,light:Double = 1) {
         let deck = plane(53,120,0.88,-0.408,0.82,0.474)
         var panel = canvas
         panel.concatenate(DeskProjection.lid)
@@ -162,6 +198,7 @@ private struct DeskDrawing {
             let colors:[Int] = [0x72C3F0,0xEED359,0x53E9A8,0x91AEFF,0xF5F3F5,0xF38989,0x843FE9]
             lid.fill(rounded(18 + Double(i)*4.35,58.6,3.55,3.55,1),[colors[i%colors.count]])
         }
+        if light < 1 { lid.canvas.fill(display,with:.color(.black.opacity(0.88*(1-light)))) }
     }
 
     func cup(steam: Bool) {

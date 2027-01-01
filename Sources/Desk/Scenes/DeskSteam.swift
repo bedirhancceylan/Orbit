@@ -131,6 +131,17 @@ private final class SteamHost: NSView {
         layer?.addSublayer(glint)
         glint.add(sway, forKey: "glint")
     }
+    /// The steam grows when the desk comes into sight. Without this it would jump into the picture.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil else { return }
+        let grow = CABasicAnimation(keyPath: "opacity")
+        grow.fromValue = 0
+        grow.toValue = 1
+        grow.duration = 0.6
+        grow.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
+        plume.add(grow, forKey: "grow")
+    }
     func wind(_ value: Double) {
         guard value != breeze else { return }
         breeze = value
