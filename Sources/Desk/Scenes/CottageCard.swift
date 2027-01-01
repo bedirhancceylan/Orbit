@@ -102,6 +102,8 @@ struct CottageCard: View {
     @State private var session = SourceSession()
     @State private var choosing = false
     @State private var opener: Control?
+    @State private var way = CardNumber.Way()
+    @Environment(\.workStill) private var still
     @FocusState private var focused: Control?
     private enum Control: Hashable { case line, action }
     private static let credit = (title: "Open-Meteo · CC BY 4.0", url: URL(string: "https://open-meteo.com/")!)
@@ -114,14 +116,13 @@ struct CottageCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 SceneHeader(title: tile.title, over: over, knobs: stage.supports3D && (over || !tile.isPreview) ? [.turn($angle)] : [])
                 Spacer(minLength: 0)
-                HStack(spacing: 10) {
-                    Text(verbatim: model.value).clockType(40, WorkInk.white, .semibold, minimum: 0.7).workReading(model.value)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 12) {
+                    value(model).frame(maxWidth: .infinity, alignment: .leading)
                     action(model.action)
-                }.frame(height: 42)
+                }.frame(height: 44)
                 line(model).frame(height: 18).padding(.top, 2)
                 foot(model.foot).frame(height: 20).padding(.top, 4)
-            }
+            }.padding(.horizontal, CardLook.inset - WidgetSize.inset)
         }
         .sceneRoom($over)
         .onChange(of: tile.sourcePlace) { _, _ in session.clear() }
@@ -160,6 +161,19 @@ struct CottageCard: View {
 
     // MARK: Parts
 
+    /// A temperature rolls on to the next one. Without a reading the light outside stands there as a word.
+    @ViewBuilder private func value(_ model: CottageModel) -> some View {
+        if let degrees = model.degrees {
+            RollingDigits(text: degrees, height: 44, down: way.falls(Self.number(degrees)), still: still).cardText(.hero, WorkInk.white, minimum: 0.7)
+        } else {
+            Text(verbatim: model.value).cardText(.hero, WorkInk.white, minimum: 0.7)
+        }
+    }
+    /// The digits of a temperature as it is written, only to know whether it rises or falls.
+    nonisolated static func number(_ degrees: String) -> Double {
+        Double(degrees.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "−", with: "-").filter { "0123456789.-".contains($0) }) ?? 0
+    }
+
     private func action(_ action: CottageModel.Action) -> some View {
         HStack(spacing: 0) {
             switch action {
@@ -175,11 +189,11 @@ struct CottageCard: View {
     private func line(_ model: CottageModel) -> some View {
         HStack(spacing: 0) {
             if model.city == nil {
-                Text(verbatim: model.line).workType(13, WorkInk.gray)
+                Text(verbatim: model.line).cardText(.label, WorkInk.gray)
             } else {
                 Button(action: choose) {
                     HStack(spacing: 5) {
-                        Text(verbatim: model.line).font(.system(size: 13, weight: .medium)).lineLimit(1).workReading(model.line, numeric: false)
+                        Text(verbatim: model.line).cardText(.label, WorkInk.gray).workReading(model.line, numeric: false)
                         Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
                     }.foregroundStyle(WorkInk.gray).frame(height: 18).contentShape(Rectangle())
                 }
@@ -201,8 +215,8 @@ struct CottageCard: View {
 
     @ViewBuilder private func foot(_ foot: CottageModel.Foot) -> some View {
         switch foot {
-        case .note(let text): Text(verbatim: text).workType(11, WorkInk.gray, minimum: 1).help(text)
-        case .problem(let text): Text(verbatim: text).workType(11, WorkInk.ember, minimum: 1).help(text)
+        case .note(let text): Text(verbatim: text).cardText(.note, WorkInk.gray, minimum: 0.9).help(text)
+        case .problem(let text): Text(verbatim: text).cardText(.note, WorkInk.ember, minimum: 0.9).help(text)
         case .age(let age): WorkFooter(age: age, credit: age.example ? nil : Self.credit)
         }
     }

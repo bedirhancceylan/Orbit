@@ -109,6 +109,10 @@ final class SceneCardTests: XCTestCase {
         }
     }
 
+    func testTheTemperatureKnowsItsWay() {
+        XCTAssertEqual(["21,4°", "21.4°", "-3°", "−3°", "0°"].map(CottageCard.number), [21.4, 21.4, -3, -3, 0])
+    }
+
     func testTheBatterySignFollowsTheCharge() {
         XCTAssertEqual([1, 0.74, 0.5, 0.12, 0].map(MacPower.symbol), ["battery.100percent", "battery.75percent", "battery.50percent", "battery.25percent", "battery.25percent"])
     }
