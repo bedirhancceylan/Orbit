@@ -1,0 +1,55 @@
+import AppKit
+import SceneKit
+import XCTest
+@testable import Desk
+
+final class SceneMotionTests: XCTestCase {
+    private let room = CGSize(width: 288, height: 288)
+
+    func testASceneLeansFromTheMiddleOfItsCard() {
+        XCTAssertEqual(SceneLean(.init(x: 144, y: 144), in: room), SceneLean())
+        let corner = SceneLean(.init(x: 288, y: 0), in: room)
+        XCTAssertEqual(corner.x, 1)
+        XCTAssertEqual(corner.y, -1)
+        let outside = SceneLean(.init(x: -40, y: 900), in: room)
+        XCTAssertEqual(outside.x, -1, "It never leans further than at the edge")
+        XCTAssertEqual(outside.y, 1)
+        XCTAssertEqual(SceneLean(.init(x: 200, y: 90), in: room), SceneLean(.init(x: 201, y: 91), in: room), "A hand that almost rests draws nothing")
+        XCTAssertEqual(SceneLean(.init(x: 20, y: 20), in: .zero), SceneLean())
+    }
+
+    func testTheGroundComesFirstAndThenTheBackBeforeTheFront() {
+        let places: [(y: Double, z: Double)] = [(0.67, -0.58), (0, 0), (0.36, 1.1), (-0.29, 0), (1.8, -0.58), (0.36, -0.8)]
+        XCTAssertEqual(SceneBuild.order(places), [3, 1, 5, 0, 4, 2])
+        XCTAssertEqual(SceneBuild.order([]), [])
+    }
+
+    @MainActor func testEveryPartEndsWhereItBelongs() {
+        for kind in [Kind.mac, .landscape, .hourglass] {
+            let model = IslandModel(kind: kind, tint: .systemBlue)
+            XCTAssertTrue(model.show(.init(sky: .overcast), still: true))
+            let parts = model.parts, before = parts.map { [Double($0.position.x), Double($0.position.y), Double($0.position.z), Double($0.opacity)] }
+            XCTAssertGreaterThan(parts.count, 8)
+            XCTAssertFalse(parts.contains { $0.light != nil || $0.camera != nil })
+            SceneBuild.play(parts)
+            XCTAssertEqual(parts.map { [Double($0.position.x), Double($0.position.y), Double($0.position.z), Double($0.opacity)] }, before)
+            XCTAssertTrue(parts.allSatisfy { Set($0.animationKeys) == ["arrive.opacity", "arrive.position"] })
+        }
+    }
+
+    @MainActor func testThePointerLeansTheModelAndNothingElse() {
+        for kind in [Kind.mac, .landscape, .hourglass] {
+            let model = IslandModel(kind: kind, tint: .systemBlue)
+            var pose = IslandPose()
+            XCTAssertTrue(model.show(pose, still: true))
+            XCTAssertFalse(model.show(pose, still: true))
+            pose.lean = SceneLean(.init(x: 288, y: 288), in: room)
+            XCTAssertTrue(model.show(pose, still: false))
+            XCTAssertEqual(Double(model.base.eulerAngles.y), IslandPose.front + SceneLean.turn, accuracy: 0.0001)
+            XCTAssertEqual(Double(model.base.eulerAngles.x), kind == .hourglass ? 0 : SceneLean.tip, accuracy: 0.0001, "The outline of the glass cannot tip with it")
+            pose.lean = SceneLean()
+            XCTAssertTrue(model.show(pose, still: false))
+            XCTAssertEqual(Double(model.base.eulerAngles.y), IslandPose.front, accuracy: 0.0001)
+        }
+    }
+}
