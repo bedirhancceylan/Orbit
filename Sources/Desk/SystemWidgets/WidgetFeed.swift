@@ -297,14 +297,24 @@ enum SystemWidget: String, CaseIterable, Codable {
                 // The words change when a full hour is left, not when the clock strikes.
                 let part = first.timeIntervalSince(now).truncatingRemainder(dividingBy: 3600)
                 later = (0..<24).map { now + part + 1 + Double($0) * 3600 }
-                horizon = later[23]
+                let day: TimeInterval = 86400
+                horizon = now + day + 1
+                // The other rows lose a day at their own time. Below a day the timer runs by itself.
+                for index in ahead.indices.dropFirst() {
+                    let left = ahead[index].timeIntervalSince(now)
+                    guard left >= day else { continue }
+                    let change = now + left.truncatingRemainder(dividingBy: day) + 1
+                    // Dates are in order. A fifth row can enter the visible four when the first expires.
+                    if index < 4 || ahead[index - 4] <= change { later.append(change) }
+                }
             }
             later += ahead + [midnight(WidgetFeed.here)]
         case .day:
             steps(600, 36, until: .distantFuture)
             later.append(midnight(feed?.dayZone ?? WidgetFeed.here))
         }
-        return [now] + Set(later.filter { $0 > now + 1 && $0 <= horizon }).sorted().prefix(80)
+        let cutoff = self == .countdown ? now : now + 1
+        return [now] + Set(later.filter { $0 > cutoff && $0 <= horizon }).sorted().prefix(80)
     }
     static func again(after moments: [Date]) -> Date { (moments.last ?? .now) + 60 }
 }

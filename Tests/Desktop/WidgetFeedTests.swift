@@ -107,7 +107,8 @@ final class WidgetFeedTests: XCTestCase {
         data.targets = [.init(title: "A", date: now + 5400), .init(title: "B", date: now + 6000), .init(title: "C", date: now + 900_000)]
         let hours = SystemWidget.countdown.moments(data, from: now)
         XCTAssertEqual(Array(hours.prefix(5)), [0, 1801, 5400, 5401, 6000].map { now + $0 }, "Full hours before the date, and the dates themselves")
-        XCTAssertEqual(hours.count, 28)
+        let hourly = (0..<24).map { now + 1801 + Double($0) * 3600 }
+        XCTAssertEqual(hours, (hourly + [now, now + 5400, now + 6000, midnight, midnight + 1]).sorted(), "C loses a day one second after midnight")
         for kind in SystemWidget.allCases {
             for source in [nil, running, data] {
                 let moments = kind.moments(source, from: now)
@@ -116,6 +117,41 @@ final class WidgetFeedTests: XCTestCase {
                 XCTAssertLessThanOrEqual(moments.count, 81)
             }
         }
+    }
+
+    func testCountdownStartsTheLiveTimerOneSecondAfterExactlyOneDay() {
+        var data = feed()
+        let target = now + 86400
+        data.targets = [.init(title: "A", date: target)]
+        let moments = SystemWidget.countdown.moments(data, from: now)
+        XCTAssertEqual(Array(moments.prefix(2)), [now, now + 1])
+        XCTAssertTrue(moments.contains(target))
+
+        data.targets.insert(.init(title: "Earlier", date: now + 5400), at: 0)
+        XCTAssertEqual(Array(SystemWidget.countdown.moments(data, from: now).prefix(2)), [now, now + 1], "The second row also switches to a live timer")
+    }
+
+    func testCountdownRowsLoseDaysAtTheirOwnMinutes() {
+        var data = feed()
+        data.targets = [.init(title: "A", date: now + 86400 + 11 * 60), .init(title: "B", date: now + 86400 + 37 * 60)]
+        let moments = SystemWidget.countdown.moments(data, from: now)
+        XCTAssertEqual(Array(moments.prefix(4)), [now, now + 661, now + 2221, now + 4261])
+        XCTAssertFalse(moments.contains(now + 5821), "The second row needs no hourly steps")
+
+        let late = now + 23 * 3600 + 37 * 60
+        data.targets[1].date = late + 2 * 86400
+        XCTAssertTrue(SystemWidget.countdown.moments(data, from: now).contains(late + 1),
+                      "The second row can lose a day after the last hourly step")
+    }
+
+    func testCountdownSchedulesRowsVisibleAtTheDayChange() {
+        var data = feed()
+        data.targets = [.init(title: "A", date: now + 1200), .init(title: "B", date: now + 86400 + 300),
+                        .init(title: "C", date: now + 86400 + 600), .init(title: "D", date: now + 86400 + 900),
+                        .init(title: "E", date: now + 2 * 86400 + 1500), .init(title: "F", date: now + 3 * 86400 + 1800)]
+        let moments = SystemWidget.countdown.moments(data, from: now)
+        XCTAssertEqual(Array(moments.prefix(8)), [0, 301, 601, 901, 1200, 1201, 1501, 4801].map { now + $0 },
+                       "E becomes visible after A expires, F is still hidden")
     }
 
     /// macOS asks for the next list after the last moment. No picture may outlive
