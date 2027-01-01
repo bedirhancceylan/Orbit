@@ -61,8 +61,13 @@ import AppKit
     }
 }
 extension NSAlert {
-    @MainActor @discardableResult func runInFront()->NSApplication.ModalResponse {DeskQuestion.run(window) {runModal()}}
+    /// Some callers only know by themselves that they stand on the main thread. Any other one ends here.
+    @discardableResult nonisolated func runInFront()->NSApplication.ModalResponse {
+        .init(rawValue:MainActor.assumeIsolated {DeskQuestion.run(window) {runModal()}.rawValue})
+    }
 }
 extension NSSavePanel {
-    @MainActor func runInFront()->NSApplication.ModalResponse {DeskQuestion.run(self) {runModal()}}
+    nonisolated func runInFront()->NSApplication.ModalResponse {
+        .init(rawValue:MainActor.assumeIsolated {DeskQuestion.run(self) {runModal()}.rawValue})
+    }
 }
