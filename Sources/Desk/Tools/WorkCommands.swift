@@ -266,7 +266,8 @@ struct WorkGit:View {
                 }
                 Spacer()
             }
-        }
+        // The card already leaves 16 points around its content.
+        }.padding(.horizontal,CardLook.inset-WidgetSize.inset)
         .background{if !tile.isPreview {MeterVisibility(visible:$visible)}}
         // A share that macOS has connected again.
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.didMountNotification)){note in
@@ -308,61 +309,97 @@ struct WorkGit:View {
 struct WorkGitSummary:View {
     let status:WorkStatus
     let commits:[String]
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var quiet:Bool {still || reduced}
+
     var body:some View {
-        VStack(alignment:.leading,spacing:0) {
-            HStack(spacing:8) {
-                Image(systemName:"arrow.triangle.branch").font(.system(size:17,weight:.semibold)).foregroundStyle(WorkInk.mint).accessibilityHidden(true)
-                Text(status.branch).workType(24,WorkInk.white,.bold,minimum:0.8).truncationMode(.middle).help(status.branch)
-            }.frame(height:34).padding(.top,4)
-            HStack(spacing:12) {
-                Text(status.upstream.isEmpty ? orbitText("Uzak dal yok","No upstream branch"):status.upstream)
-                    .workType(13,WorkInk.gray,minimum:0.9).truncationMode(.middle)
+        Arriving(ready:true) {run in
+            VStack(alignment:.leading,spacing:0) {
+                HStack(spacing:8) {
+                    Image(systemName:"arrow.triangle.branch").font(.system(size:17,weight:.medium)).foregroundStyle(WorkInk.gray).accessibilityHidden(true)
+                    Text(status.branch).cardText(.figure,WorkInk.white,minimum:0.7).truncationMode(.middle).help(status.branch)
+                }.frame(height:34).padding(.top,4)
+                remote.frame(height:18)
+                if let trouble=status.trouble {
+                    HStack(spacing:8) {
+                        Image(systemName:"exclamationmark.triangle.fill").font(.system(size:13))
+                        Text(trouble)
+                    }.cardText(.title,WorkInk.ember).frame(height:22).padding(.top,10)
+                }
+                ZStack(alignment:.leading) {
+                    if status.clean {WorkGitClean().transition(.opacity)} else {counts(run).transition(.opacity)}
+                }.frame(height:52).padding(.top,status.trouble == nil ? 12:6)
+                    .animation(CardLook.motion(.change,reduced:quiet),value:status.clean)
+                history(run)
                 Spacer(minLength:0)
-                if let distance=status.distance {Text(distance).workType(13,WorkInk.white,.semibold).fixedSize().workReading(distance)}
-            }.monospacedDigit().frame(height:18)
-                .help(status.upstream+"\n"+orbitText("Son fetch’teki duruma göre. Kart uzak depoya bağlanmaz.","As of the last fetch. The card does not contact the remote."))
-            if let trouble=status.trouble {
-                HStack(spacing:7) {
-                    Image(systemName:"exclamationmark.triangle.fill").font(.system(size:13))
-                    Text(trouble)
-                }.workType(15,WorkInk.ember,.semibold).frame(height:22).padding(.top,10)
             }
-            Group {
-                if status.clean {
-                    HStack(spacing:10) {
-                        Image(systemName:"checkmark.circle.fill").font(.system(size:22)).foregroundStyle(WorkInk.mint)
-                        Text(orbitText("Temiz, bekleyen değişiklik yok","Clean, nothing to commit")).workType(15,WorkInk.white,.semibold)
-                    }.frame(maxWidth:.infinity,alignment:.leading)
-                } else {
-                    HStack(spacing:0) {
-                        stat("Staged",status.staged,WorkInk.mint)
-                        stat("Unstaged",status.unstaged,WorkInk.gold)
-                        stat("Untracked",status.untracked,WorkInk.ice)
-                    }
-                }
-            }.frame(height:52).padding(.top,status.trouble == nil ? 12:6)
-            if status.initial {
-                Text(orbitText("Commit yok","No commits")).workType(13,WorkInk.gray).padding(.top,18)
-            } else if !commits.isEmpty {
-                Text(orbitText("Son commit’ler","Recent commits")).workType(12,WorkInk.gray).frame(height:16).padding(.top,status.trouble == nil ? 18:12)
-                ForEach(Array(commits.prefix(status.trouble == nil ? 4:3).enumerated()),id:\.offset) {_,line in
-                    let commit=WorkCommit(line)
-                    HStack(alignment:.firstTextBaseline,spacing:12) {
-                        Text(verbatim:commit.subject).workType(13,WorkInk.white,minimum:0.95)
-                        Spacer(minLength:0)
-                        Text(verbatim:commit.mark).font(.system(size:11,design:.monospaced)).foregroundStyle(WorkInk.gray).fixedSize()
-                    }.frame(height:23).help(line).accessibilityElement(children:.combine)
-                }
-            }
-            Spacer(minLength:0)
         }
     }
-    private func stat(_ label:String,_ value:Int,_ color:Color)->some View {
+    private var remote:some View {
+        HStack(spacing:12) {
+            Text(status.upstream.isEmpty ? orbitText("Uzak dal yok","No upstream branch"):status.upstream)
+                .cardText(.label,WorkInk.gray,minimum:0.9).truncationMode(.middle)
+            Spacer(minLength:0)
+            if let distance=status.distance {Text(distance).cardText(.label,WorkInk.white).fixedSize().workReading(distance)}
+        }.help(status.upstream+"\n"+orbitText("Son fetch’teki duruma göre. Kart uzak depoya bağlanmaz.","As of the last fetch. The card does not contact the remote."))
+    }
+    private func counts(_ run:Double)->some View {
+        HStack(spacing:0) {
+            stat("Staged",status.staged,run)
+            stat("Unstaged",status.unstaged,run)
+            stat("Untracked",status.untracked,run)
+        }
+    }
+    /// A new commit comes first and pushes the others down.
+    @ViewBuilder private func history(_ run:Double)->some View {
+        let shown=status.trouble == nil ? 4:3
+        if status.initial {
+            Text(orbitText("Commit yok","No commits")).cardText(.label,WorkInk.gray).padding(.top,18)
+        } else if !commits.isEmpty {
+            Text(orbitText("Son commit’ler","Recent commits")).cardText(.label,WorkInk.gray).frame(height:16).padding(.top,status.trouble == nil ? 18:12)
+            VStack(spacing:0) {
+                ForEach(Array(commits.prefix(shown).enumerated()),id:\.element) {place,line in
+                    row(line).sourceArrival(run,place+1,of:shown+1).transition(.opacity)
+                }
+            }.animation(CardLook.travel(reduced:quiet),value:commits)
+        }
+    }
+    private func row(_ line:String)->some View {
+        let commit=WorkCommit(line)
+        return HStack(alignment:.firstTextBaseline,spacing:12) {
+            Text(verbatim:commit.subject).cardText(.label,WorkInk.white,minimum:0.95)
+            Spacer(minLength:0)
+            Text(verbatim:commit.mark).font(.system(size:11,design:.monospaced)).foregroundStyle(WorkInk.gray).fixedSize()
+        }.frame(height:23).help(line).accessibilityElement(children:.combine)
+    }
+    /// A count of files is neither good nor bad. A zero steps back.
+    private func stat(_ label:String,_ value:Int,_ run:Double)->some View {
         VStack(alignment:.leading,spacing:1) {
-            Text(status.partial ? "—":String(value)).clockType(30,value>0 && !status.partial ? color:WorkInk.gray,.semibold,minimum:0.6)
-                .workReading(status.partial ? nil:value).frame(height:34)
-            Text(label).workType(12,WorkInk.gray)
-        }.frame(maxWidth:.infinity,alignment:.leading).accessibilityElement(children:.combine)
+            Group {
+                if status.partial {Text(verbatim:"—").cardText(.figure,WorkInk.gray)} else {
+                    CardNumber(run:run,value:Double(value),role:.figure,color:value>0 ? WorkInk.white:WorkInk.gray) {OrbitFormat.current.number($0)}
+                }
+            }.frame(height:34)
+            Text(label).cardText(.note,WorkInk.gray)
+        }.frame(maxWidth:.infinity,alignment:.leading)
+            .accessibilityElement(children:.ignore).accessibilityLabel(label).accessibilityValue(status.partial ? "—":String(value))
+    }
+}
+
+/// Nothing waits any more. The check draws itself once, when the last change is committed.
+private struct WorkGitClean:View {
+    @State private var drawn=false
+    @Environment(\.cardIsLive) private var live
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var body:some View {
+        HStack(spacing:12) {
+            CheckMark().trim(from:0,to:drawn || !live ? 1:0).stroke(WorkInk.mint,style:.init(lineWidth:2.5,lineCap:.round,lineJoin:.round))
+                .frame(width:18,height:14).accessibilityHidden(true)
+            Text(orbitText("Temiz, bekleyen değişiklik yok","Clean, nothing to commit")).cardText(.title,WorkInk.white)
+        }.frame(maxWidth:.infinity,alignment:.leading)
+            .onAppear {withAnimation(CardLook.motion(.arrive,reduced:still || reduced)?.delay(0.12)) {drawn=true}}
     }
 }
 
