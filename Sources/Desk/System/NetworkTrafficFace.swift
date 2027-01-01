@@ -173,9 +173,10 @@ struct NetworkTrafficFace: View {
 
     var body: some View {
         let pair = NetworkRatePair(frame.last, bits: bits)
+        let shown = self.shown
         Group {
-            if interactive && frame.hasHistory {
-                Button { showing.toggle() } label: { content(pair).contentShape(Rectangle()) }
+            if interactive && frame.hasHistoryInEitherWindow {
+                Button { showing.toggle() } label: { content(pair, shown).contentShape(Rectangle()) }
                     .buttonStyle(CardPress())
                     .help(Self.hint(shown, bits: bits))
                     .accessibilityLabel(label(pair))
@@ -185,13 +186,13 @@ struct NetworkTrafficFace: View {
                     }
                     .onDisappear { showing = false }
             } else {
-                content(pair).accessibilityElement(children: .ignore).accessibilityLabel(label(pair))
+                content(pair, shown).accessibilityElement(children: .ignore).accessibilityLabel(label(pair))
             }
         }.frame(width: WidgetSize.width, height: WidgetSize.wide.height)
             .background(style == .ink || solid ? colors.background : Color.clear)
     }
 
-    private func content(_ pair: NetworkRatePair) -> some View {
+    private func content(_ pair: NetworkRatePair, _ shown: NetworkTrafficFrame) -> some View {
         Arriving(ready: frame.status != .warming) { run in
             VStack(spacing: 0) {
                 if let last = frame.last {
@@ -206,7 +207,7 @@ struct NetworkTrafficFace: View {
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Spacer(minLength: 0)
-                if frame.hasHistory {
+                if shown.hasHistory {
                     NetworkTraceView(shown: shown, colors: colors, mirrored: true, moving: interactive && !reduced, grown: run > 0)
                         .frame(height: Self.graph).accessibilityHidden(true)
                 }
@@ -281,10 +282,14 @@ struct NetworkTrafficDetail: View {
                 row(orbitText("Ortalama", "Average"), average, colors.secondary)
             }.font(.system(size: 13, weight: .medium)).monospacedDigit()
             HStack {
-                Text(frame.scale.knee == nil ? orbitText("Ölçek", "Scale") :
-                     orbitText("Zirveler sıkıştırıldı", "Peaks compressed"))
-                Spacer()
-                Text("0 – \(bound.number) \(bound.unit)").monospacedDigit()
+                if summary == nil {
+                    Text(orbitText("Bu aralıkta ölçüm yok", "No readings in this period"))
+                } else {
+                    Text(frame.scale.knee == nil ? orbitText("Ölçek", "Scale") :
+                         orbitText("Zirveler sıkıştırıldı", "Peaks compressed"))
+                    Spacer()
+                    Text("0 – \(bound.number) \(bound.unit)").monospacedDigit()
+                }
             }.font(.system(size: 12)).foregroundStyle(colors.secondary)
         }
         .foregroundStyle(colors.text).lineLimit(1).minimumScaleFactor(0.8)
