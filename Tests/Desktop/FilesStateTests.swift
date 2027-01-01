@@ -124,6 +124,7 @@ extension CardStateTests {
                 ("After a start, nobody there", face([report, annex, poster].map { ($0, facts($0, .waiting)) }, three)),
                 ("After a start, one too big", face([(report, facts(report, .waiting)), (annex, facts(annex, .waiting)), (poster, facts(poster, .waiting, size: 24_300_000))], three)),
                 ("One dropped, two wait", face([(report, facts(report, .waiting)), (annex, facts(annex, .waiting)), good[2]], three)),
+                ("A share does not answer", face([good[0], (annex, facts(annex, .unreachable)), (poster, facts(poster, .waiting))], three)),
                 ("Rules removed", face(big, nil) { $0.notice = .undo(orbitText("Teslim kuralları kaldırıldı", "Submission rules removed")) {} }),
                 ("Empty with rules", fileCard(empty, ShelfTile(tile: empty)))
             ])
