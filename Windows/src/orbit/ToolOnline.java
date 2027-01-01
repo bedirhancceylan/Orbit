@@ -200,7 +200,7 @@ final class ToolOnline {
             }
             void enabled(boolean on){action.setEnabled(on);reload.setEnabled(on);place.setEnabled(on);}
             <T> void run(Callable<T> work, Consumer<T> done){
-                if(c.preview||c.busy())return;caption.setText(Ui.t("Bağlanıyor…"));enabled(false);
+                if(c.preview||c.busy())return;
                 c.async(work,data->{enabled(true);show();done.accept(data);},
                     ()->{enabled(true);show();
                         String date=c.get("date","").replace("Alındı  ","");
@@ -210,6 +210,11 @@ final class ToolOnline {
                         else caption.setText(Ui.t("Yenilenemedi · ")+rateDate(date));
                         if(!weather)caption.setForeground(date.isEmpty()?CardLook.CRITICAL:CardLook.CAUTION);
                     });
+                c.late(()->{
+                    // A new try is no failure any more.
+                    if(!weather)caption.setForeground(CardLook.FAINT);
+                    caption.setText(Ui.t("Bağlanıyor…"));enabled(false);
+                });
             }
             void fetch(City city){
                 run(()->weather(read("https://api.open-meteo.com/v1/forecast?latitude="+city.lat+"&longitude="+city.lon

@@ -314,6 +314,11 @@ public final class Tools {
             };
             job.execute();
         }
+        /** Says that the card works, but only when it takes longer than 0.3 s. Short work ends before, so nothing flashes. */
+        void late(Runnable sign){
+            var work=job;if(work==null)return;
+            Timer t=new Timer(300,e->{if(!closed&&job==work)sign.run();});t.setRepeats(false);t.start();
+        }
         private String opened;
         private long openedAt;
         /** Icons are opened with a double click in Windows. The second half never starts the same thing again. */
