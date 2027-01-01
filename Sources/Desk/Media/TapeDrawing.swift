@@ -2,11 +2,30 @@ import SwiftUI
 
 /// One continuous ribbon from the supply reel around two guide wheels
 /// and back onto the take-up reel. The slider is drawn on the ribbon itself.
+/// The deck lies on six sheets. While a tape runs only what turns or flows is painted for
+/// every frame. The packs, their shadows and the metal wait until they look different.
 struct TapeDrawing: View {
     let frame: TapeFrame
     var flowing=false
     var rush=0.0
     @Environment(\.colorScheme) private var scheme
+
+    private struct Sheet: View, Equatable {
+        /// Share of the tape and the look. Nothing else changes a sheet.
+        let position: Double?
+        let light: Bool
+        let paint: (GraphicsContext)->Void
+        static func == (a:Self,b:Self)->Bool {a.position==b.position && a.light==b.light}
+        var body: some View { Canvas { c, _ in paint(c) } }
+    }
+    /// Place of the tape for the sheets that stand still. In a quarter of a second a pack
+    /// grows by about a twentieth of a point.
+    var settled: TapeFrame {
+        guard flowing,let seconds=frame.seconds else {return frame}
+        var calm=frame
+        calm.seconds=(seconds*4).rounded()/4
+        return calm
+    }
 
     private func route(_ geometry: TapeGeometry) -> Path {
         let l=geometry.left, r=geometry.right
@@ -23,14 +42,15 @@ struct TapeDrawing: View {
         return path
     }
 
+    private func disk(_ r: Double) -> Path {
+        Path(ellipseIn:CGRect(x:-r,y:-r,width:2*r,height:2*r))
+    }
+
     /// A reel of a tape machine. The pack lies between two flanges with three
     /// windows, so its thickness and its turning are both visible.
-    private func reel(_ g: TapeGeometry.Reel, angle: Double, in ctx: GraphicsContext) {
+    private func pack(_ g: TapeGeometry.Reel, in ctx: GraphicsContext) {
         var c=ctx
         c.translateBy(x:g.center.x,y:g.center.y)
-        func disk(_ r: Double) -> Path {
-            Path(ellipseIn:CGRect(x:-r,y:-r,width:2*r,height:2*r))
-        }
         let light=scheme == .light
         let rim=TapeGeometry.rim,hub=TapeGeometry.hub
         var ground=c
@@ -56,6 +76,12 @@ struct TapeDrawing: View {
                                               center:.zero,angle:.degrees(-127)))
             c.stroke(disk(g.radius),with:.color(.rgb(light ? 0xb83733:0xffa48f)),lineWidth:0.9)
         }
+    }
+
+    private func spokes(_ g: TapeGeometry.Reel, angle: Double, in ctx: GraphicsContext) {
+        var c=ctx
+        c.translateBy(x:g.center.x,y:g.center.y)
+        let light=scheme == .light
         // Fast winding smears the spokes in the direction of the turn.
         let smear=min(1,max(0,(rush-0.18)/0.6))
         let copies=smear>0 ? 4:1
@@ -64,16 +90,28 @@ struct TapeDrawing: View {
             flange.opacity=copies==1 ? 1:0.62/Double(copy+1)
             flange.rotate(by:.radians(angle+Double(copy)*0.13*smear))
             for _ in 0..<3 {
-                spoke(hub:hub,rim:rim,light:light,in:flange)
+                spoke(hub:TapeGeometry.hub,rim:TapeGeometry.rim,light:light,in:flange)
                 flange.rotate(by:.degrees(120))
             }
         }
+    }
+
+    private func metal(_ g: TapeGeometry.Reel, in ctx: GraphicsContext) {
+        var c=ctx
+        c.translateBy(x:g.center.x,y:g.center.y)
+        let light=scheme == .light
+        let rim=TapeGeometry.rim,hub=TapeGeometry.hub
         let metal=Gradient(colors:light ? [.rgb(0xfffaf7),.rgb(0xb79a93),.rgb(0xf6e6df),.rgb(0xa98780),.rgb(0xfffaf7)] :
             [.rgb(0xffeee6),.rgb(0x8f6d68),.rgb(0xe9cfc5),.rgb(0x7a5754),.rgb(0xffeee6)])
         c.stroke(disk(rim-0.4),with:.conicGradient(metal,center:.zero,angle:.degrees(-120)),lineWidth:2.2)
         c.stroke(disk(rim+0.8),with:.color(.black.opacity(light ? 0.16:0.5)),lineWidth:0.5)
         c.fill(disk(hub-1.5),with:.conicGradient(metal,center:.zero,angle:.degrees(-120)))
         c.stroke(disk(hub-1.5),with:.color(.black.opacity(0.35)),lineWidth:0.6)
+    }
+
+    private func spindle(_ g: TapeGeometry.Reel, angle: Double, in ctx: GraphicsContext) {
+        var c=ctx
+        c.translateBy(x:g.center.x,y:g.center.y)
         c.rotate(by:.radians(angle))
         c.fill(disk(6.2),with:.color(.rgb(0x20161a)))
         for _ in 0..<3 {
@@ -101,9 +139,13 @@ struct TapeDrawing: View {
         var c=ctx
         c.translateBy(x:center.x,y:center.y)
         let r=TapeGeometry.wheel-1.3
-        let disk=Path(ellipseIn:CGRect(x:-r,y:-r,width:2*r,height:2*r))
-        c.fill(disk,with:.radialGradient(.init(colors:[.rgb(0xffeee6),.rgb(0x8f6d68)]),center:CGPoint(x:-1,y:-1),startRadius:0,endRadius:r+1))
-        c.stroke(disk,with:.color(.black.opacity(0.4)),lineWidth:0.5)
+        c.fill(disk(r),with:.radialGradient(.init(colors:[.rgb(0xffeee6),.rgb(0x8f6d68)]),center:CGPoint(x:-1,y:-1),startRadius:0,endRadius:r+1))
+        c.stroke(disk(r),with:.color(.black.opacity(0.4)),lineWidth:0.5)
+    }
+    private func notch(_ center: CGPoint, in ctx: GraphicsContext) {
+        var c=ctx
+        c.translateBy(x:center.x,y:center.y)
+        let r=TapeGeometry.wheel-1.3
         // Three turns per stretch of tape wrap cleanly in the catalog.
         c.rotate(by:.radians(-frame.travel/106*6 * .pi))
         c.fill(Path(ellipseIn:CGRect(x:-0.8,y:-r+0.7,width:1.6,height:1.6)),with:.color(.rgb(0x2a1a1c)))
@@ -112,44 +154,62 @@ struct TapeDrawing: View {
     var body: some View {
         let light=scheme == .light
         let coral=Color.rgb(light ? 0xb72f29:0xff8477)
-        let geometry=frame.geometry
-        Canvas { c, _ in
-            let path=route(geometry)
-            let start=TapeGeometry.start, end=TapeGeometry.end, y=TapeGeometry.rail
-            c.stroke(path,with:.color(.black.opacity(light ? 0.15:0.50)),lineWidth:3.8)
-            c.stroke(path,with:.color(coral.opacity(light ? 0.72:0.69)),lineWidth:2.35)
-            if let fraction=frame.position {
-                let x=start+(end-start)*fraction
-                let line=Path(roundedRect:CGRect(x:start-0.4,y:y-1.6,width:(end-start)*fraction+0.8,height:3.2),cornerRadius:1.6)
-                c.fill(line,with:.linearGradient(.init(colors:[coral,.rgb(light ? 0x982026:0xffac8e)]),
-                                                  startPoint:.init(x:start,y:y),endPoint:.init(x:end,y:y)))
-                if flowing {
-                    let distance=frame.travel.truncatingRemainder(dividingBy:106)
-                    let glint=Color.rgb(light ? 0xffdeca:0xffe5cf).opacity(0.82)
-                    for index in -2...4 {
-                        let mid=start+distance+Double(index)*106
-                        let left=max(start,mid-9),right=min(end,mid+9)
-                        guard right>left else {continue}
-                        let edge=Path(roundedRect:CGRect(x:left,y:y-1.2,width:right-left,height:2.4),cornerRadius:1.2)
-                        c.fill(edge,with:.linearGradient(.init(colors:[.clear,glint,.clear]),
-                                                         startPoint:.init(x:mid-9,y:y),endPoint:.init(x:mid+9,y:y)))
-                    }
-                }
-                let r=frame.holding ? 6.15:4.55
-                func cursor(_ radius:Double) -> Path {
-                    Path(ellipseIn:CGRect(x:x-radius,y:y-radius,width:radius*2,height:radius*2))
-                }
-                if frame.holding {c.fill(cursor(9.5),with:.color(coral.opacity(0.25)))}
-                c.fill(cursor(r+1.1),with:.color(.black.opacity(0.55)))
-                c.fill(cursor(r),with:.color(.white))
+        let calm=settled,still=calm.geometry,geometry=frame.geometry
+        ZStack {
+            Sheet(position:calm.position,light:light) { c in
+                let path=route(still)
+                c.stroke(path,with:.color(.black.opacity(light ? 0.15:0.50)),lineWidth:3.8)
+                c.stroke(path,with:.color(coral.opacity(light ? 0.72:0.69)),lineWidth:2.35)
+            }.equatable()
+            Canvas { c, _ in rail(c,light:light,coral:coral) }
+            Sheet(position:calm.position,light:light) { c in
+                for reel in [still.left,still.right] {roller(reel.guide,in:c)}
+                for reel in [still.left,still.right] {pack(reel,in:c)}
+            }.equatable()
+            Canvas { c, _ in
+                spokes(geometry.left,angle:frame.leftAngle,in:c)
+                spokes(geometry.right,angle:frame.rightAngle,in:c)
             }
-            roller(geometry.left.guide,in:c)
-            roller(geometry.right.guide,in:c)
-            reel(geometry.left,angle:frame.leftAngle,in:c)
-            reel(geometry.right,angle:frame.rightAngle,in:c)
+            Sheet(position:nil,light:light) { c in
+                for reel in [still.left,still.right] {metal(reel,in:c)}
+            }.equatable()
+            Canvas { c, _ in
+                for reel in [geometry.left,geometry.right] {notch(reel.guide,in:c)}
+                spindle(geometry.left,angle:frame.leftAngle,in:c)
+                spindle(geometry.right,angle:frame.rightAngle,in:c)
+            }
         }
         .frame(width:324,height:148)
         .allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    /// The played part of the rail, the light that flows along it and the cursor.
+    private func rail(_ c: GraphicsContext, light: Bool, coral: Color) {
+        let start=TapeGeometry.start, end=TapeGeometry.end, y=TapeGeometry.rail
+        guard let fraction=frame.position else {return}
+        let x=start+(end-start)*fraction
+        let line=Path(roundedRect:CGRect(x:start-0.4,y:y-1.6,width:(end-start)*fraction+0.8,height:3.2),cornerRadius:1.6)
+        c.fill(line,with:.linearGradient(.init(colors:[coral,.rgb(light ? 0x982026:0xffac8e)]),
+                                          startPoint:.init(x:start,y:y),endPoint:.init(x:end,y:y)))
+        if flowing {
+            let distance=frame.travel.truncatingRemainder(dividingBy:106)
+            let glint=Color.rgb(light ? 0xffdeca:0xffe5cf).opacity(0.82)
+            for index in -2...4 {
+                let mid=start+distance+Double(index)*106
+                let left=max(start,mid-9),right=min(end,mid+9)
+                guard right>left else {continue}
+                let edge=Path(roundedRect:CGRect(x:left,y:y-1.2,width:right-left,height:2.4),cornerRadius:1.2)
+                c.fill(edge,with:.linearGradient(.init(colors:[.clear,glint,.clear]),
+                                                 startPoint:.init(x:mid-9,y:y),endPoint:.init(x:mid+9,y:y)))
+            }
+        }
+        let r=frame.holding ? 6.15:4.55
+        func cursor(_ radius:Double) -> Path {
+            Path(ellipseIn:CGRect(x:x-radius,y:y-radius,width:radius*2,height:radius*2))
+        }
+        if frame.holding {c.fill(cursor(9.5),with:.color(coral.opacity(0.25)))}
+        c.fill(cursor(r+1.1),with:.color(.black.opacity(0.55)))
+        c.fill(cursor(r),with:.color(.white))
     }
 }
 
