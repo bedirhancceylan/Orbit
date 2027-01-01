@@ -191,6 +191,25 @@ final class LayoutRepairTests:XCTestCase {
         assertSame(try recover(JSONEncoder().encode(archive),.setting),expected)
     }
 
+    func testADamagedLayoutStillSpeaksTheLanguageOfThePerson() throws {
+        var archive=sample()
+        archive.board?.english=true
+        let good=try JSONEncoder().encode(archive),file=try store(good)
+        XCTAssertEqual(file.initialLanguage(),.english)
+        for broken in [Data(),Data(good.dropLast(20))] {
+            try broken.write(to:file.url)
+            try? FileManager.default.removeItem(at:file.backup)
+            XCTAssertEqual(file.initialLanguage(),.system,"Nobody chose Turkish")
+            try good.write(to:file.backup)
+            XCTAssertEqual(file.initialLanguage(),.english)
+        }
+        // A deleted layout starts a new desk. An old copy has no say in it.
+        try FileManager.default.removeItem(at:file.url)
+        XCTAssertEqual(file.initialLanguage(),.system)
+        try Data(#"{"version":1,"items":[]}"#.utf8).write(to:file.url)
+        XCTAssertEqual(file.initialLanguage(),.turkish,"Layouts without a board come from the time with one language")
+    }
+
     @MainActor func testDeskStaysWritableAndNamesWhatIsMissing() throws {
         let file=try store(changed(sample(),#""favorites":[5]"#,#""favorites":[5,77]"#))
         let raw=try Data(contentsOf:file.url),desk=Desktop(file:file)

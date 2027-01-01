@@ -203,10 +203,15 @@ final class LayoutFile {
             let board:Board?
         }
         return queue.sync {
-            guard let data=try? contents() else{return .system}
-            let board=(try? JSONDecoder().decode(Header.self,from:data))?.board
-            if board?.systemLanguage==true {return .system}
-            return board?.english==true ? .english:.turkish
+            let present:Data?
+            do {present=try contents()} catch {present=Data()}
+            guard let present else{return .system}
+            // A damaged file cannot tell, and its message has to be understood.
+            // The last good copy still knows, else the Mac decides.
+            func header(_ bytes:Data?)->Header? {bytes.flatMap{try? JSONDecoder().decode(Header.self,from:$0)}}
+            guard let header=header(present) ?? header(try? Data(contentsOf:backup)) else{return .system}
+            if header.board?.systemLanguage==true {return .system}
+            return header.board?.english==true ? .english:.turkish
         }
     }
     func load() throws -> Archive? {
