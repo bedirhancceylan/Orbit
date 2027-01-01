@@ -44,7 +44,7 @@ struct ClockSnooze:Equatable {
     static func due(_ back:Int,at elapsed:Int)->Bool {elapsed>=back || back-elapsed>length+60}
 }
 
-/// What one row of the card says about its next reminder.
+/// What the card says about the next reminder of one kind.
 struct ClockBreakWait:Equatable {
     let left:Int
     let length:Int
@@ -60,6 +60,11 @@ struct ClockBreakWait:Equatable {
         snoozed=back != nil
     }
     var fraction:Double {min(1,max(0,1-Double(left)/Double(length)))}
+    /// The break that comes first leads the card. The eyes lead when both come together.
+    static func eyeLeads(_ eye:Self,_ stand:Self)->Bool {eye.left<=stand.left}
+    static func every(_ minutes:Int)->String {
+        orbitText("\(minutes) dakikada bir",minutes==1 ? "Every minute":"Every \(minutes) minutes")
+    }
 }
 
 /// A boundary prompts only when it was witnessed in real time. Late wakeups,

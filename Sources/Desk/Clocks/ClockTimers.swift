@@ -82,11 +82,14 @@ extension ClockTile {
 
     func controls(_ accent:Color=C.mint,size:CGFloat=36)->some View {
         HStack(spacing:9) {
-            button(run.running ? "pause.fill":"play.fill",
-                   run.running ? orbitText("Duraklat","Pause"):run.offset>0 ? orbitText("Sürdür","Resume"):orbitText("Başlat","Start"),
-                   color:C.black,fill:accent,size:size,toggleRun)
+            startButton(accent,size:size)
             button("arrow.counterclockwise",orbitText("Sıfırla","Reset"),size:size,resetRun)
         }
+    }
+    func startButton(_ accent:Color,size:CGFloat=WidgetSize.buttonHeight)->some View {
+        button(run.running ? "pause.fill":"play.fill",
+               run.running ? orbitText("Duraklat","Pause"):run.offset>0 ? orbitText("Sürdür","Resume"):orbitText("Başlat","Start"),
+               color:C.black,fill:accent,size:size,toggleRun)
     }
 
     private func exportLaps(_ laps:ClockLaps) {
