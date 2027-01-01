@@ -223,14 +223,12 @@ struct InkLens:View {
     @State private var target=false
     @State private var expanded=false
     @State private var feedback:Task<Void,Never>?
-    private let rose=Color.rgb(0xffafbb)
     private var busy:Bool {job != nil}
     private var words:Int {sample ? 47:(current?.words ?? 0)}
     private var headline:String {
         if target{return orbitText("Buraya bırak","Drop here")}
         if busy{return orbitText("Taranıyor…","Scanning…")}
         if let failure{return failure}
-        if words>0{return orbitText("\(words) kelime",words==1 ? "1 word":"\(words) words")}
         if current != nil{return orbitText("Metin bulunamadı","No text found")}
         return orbitText("Görsel veya PDF","Image or PDF")
     }
@@ -248,78 +246,93 @@ struct InkLens:View {
             }
         }.frame(width:320,height:168).clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
     }
+    /// The words of a page have been counted. Their number counts up when a scan is done.
+    private var found:Bool {!target && !busy && failure==nil && words>0}
     private var face:some View {
-        ZStack {
-            InkColor.black
-            LensArtwork(moving:live && !reduce && (busy || target || sample))
-                .frame(width:112,height:132).position(x:70,y:84)
-                .scaleEffect(target && !reduce ? 1.035:1)
-                .animation(reduce ? nil:.smooth(duration:0.16),value:target)
-                .accessibilityHidden(true).allowsHitTesting(false)
-            HStack(spacing:6){
-                Text(orbitText("Metin Merceği","Text Lens")).foregroundStyle(rose)
-                    .font(.system(size:15,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                Spacer(minLength:0)
-                if !sample && (source != nil || busy || failure != nil){
-                    icon("xmark",orbitText("Temizle","Clear")){clear()}
-                }
-            }.frame(width:164).position(x:218,y:31)
-            Text(headline).font(.system(size:26,weight:.semibold)).tracking(-0.85)
-                .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.58)
-                .frame(width:164,alignment:.leading).position(x:218,y:67)
-            if let p=position,p.count>1 {
+        Arriving(ready:true) {run in
+            ZStack {
+                InkColor.black
+                LensArtwork(moving:live && !reduce && (busy || target || sample))
+                    .frame(width:112,height:132).scaleEffect(target && !reduce ? 1.035:1)
+                    .animation(CardLook.travel(reduced:reduce),value:target)
+                    .fileArrival(run,0,of:3).position(x:73,y:84)
+                    .accessibilityHidden(true).allowsHitTesting(false)
                 HStack(spacing:8){
-                    icon("chevron.left",orbitText("Önceki sayfa","Previous page")){turn(-1)}.keyboardRest(p.page<=1)
-                    Text("\(p.page) / \(p.count)").font(.system(size:13,weight:.medium)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.6).frame(width:80)
-                    icon("chevron.right",orbitText("Sonraki sayfa","Next page")){turn(1)}.keyboardRest(p.page>=p.count)
-                }.foregroundStyle(.white).position(x:214,y:97)
+                    Text(orbitText("Metin Merceği","Text Lens")).cardText(.label)
+                    Spacer(minLength:0)
+                    if !sample && (source != nil || busy || failure != nil){
+                        icon("xmark",orbitText("Temizle","Clear")){clear()}
+                    }
+                }.frame(width:156,height:28).fileArrival(run,1,of:3).position(x:222,y:30)
+                result.frame(width:156,height:34,alignment:.leading).fileArrival(run,1,of:3).position(x:222,y:62)
+                if let p=position,p.count>1 {pages(p)}
+                actions.frame(width:156,alignment:.leading).fileArrival(run,2,of:3).position(x:222,y:130)
             }
-            HStack(spacing:7){
-                if sample {
-                    chipLabel("doc.on.doc",orbitText("Kopyala","Copy"))
-                    eye
-                } else if words>0 && !busy {
-                    chip(copied ? "checkmark":"doc.on.doc",copied ? orbitText("Kopyalandı","Copied"):orbitText("Kopyala","Copy")){copy()}
-                    Button {expanded=true} label:{eye}
-                        .help(orbitText("Metni incele","Review text"))
-                        .accessibilityLabel(orbitText("Metni incele","Review text"))
-                        .popover(isPresented:$expanded){
-                            if let result=current {
-                                let token=revision
-                                LensReview(page:result,pdf:source?.pathExtension.lowercased()=="pdf",
-                                    active:{expanded && token==revision && current==result},
-                                    copy:{text in write(text)},close:{expanded=false})
-                                    .id(token)
-                            }
+        }.buttonStyle(CardPress())
+        .frame(width:320,height:168).clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
+    }
+    @ViewBuilder private var result:some View {
+        if found {
+            Arriving(ready:true) {run in
+                CardNumber(run:run,value:Double(words),unit:orbitText("kelime",words==1 ? "word":"words"),role:.figure) {OrbitFormat.current.number($0,grouping:true)}
+            }.accessibilityElement(children:.ignore).accessibilityLabel(orbitText("\(words) kelime",words==1 ? "1 word":"\(words) words"))
+        } else {
+            Text(headline).cardText(.figure,minimum:0.54)
+        }
+    }
+    private func pages(_ p:(page:Int,count:Int))->some View {
+        HStack(spacing:8){
+            icon("chevron.left",orbitText("Önceki sayfa","Previous page")){turn(-1)}.keyboardRest(p.page<=1)
+            Text("\(p.page) / \(p.count)").cardText(.label,minimum:0.6).frame(width:84)
+            icon("chevron.right",orbitText("Sonraki sayfa","Next page")){turn(1)}.keyboardRest(p.page>=p.count)
+        }.position(x:222,y:95)
+    }
+    private var actions:some View {
+        HStack(spacing:8){
+            if sample {
+                chipLabel(orbitText("Kopyala","Copy"),copies:true)
+                eye
+            } else if words>0 && !busy {
+                chip(copied ? orbitText("Kopyalandı","Copied"):orbitText("Kopyala","Copy"),copies:true){copy()}
+                Button {expanded=true} label:{eye}
+                    .help(orbitText("Metni incele","Review text"))
+                    .accessibilityLabel(orbitText("Metni incele","Review text"))
+                    .popover(isPresented:$expanded){
+                        if let result=current {
+                            let token=revision
+                            LensReview(page:result,pdf:source?.pathExtension.lowercased()=="pdf",
+                                active:{expanded && token==revision && current==result},
+                                copy:{text in write(text)},close:{expanded=false})
+                                .id(token)
                         }
-                }else if busy{
-                    chip("stop.fill",orbitText("Durdur","Stop")){clear()}
-                }else{
-                    chip("folder.fill",source==nil ? orbitText("Dosya seç","Choose file"):
-                        orbitText("Yeniden seç","Choose again")){choose()}
-                }
-            }.buttonStyle(.plain).foregroundStyle(.white)
-             .frame(width:164,alignment:.leading).position(x:218,y:position?.count ?? 1 > 1 ? 132:120)
-        }.frame(width:320,height:168).clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
+                    }
+            }else if busy{
+                chip(orbitText("Durdur","Stop")){clear()}
+            }else{
+                chip(source==nil ? orbitText("Dosya seç","Choose file"):orbitText("Yeniden seç","Choose again")){choose()}
+            }
+        }.foregroundStyle(.white)
     }
     private func icon(_ symbol:String,_ label:String,_ run:@escaping ()->Void)->some View {
-        Button(action:run){Image(systemName:symbol).font(.system(size:12,weight:.bold))
-            .frame(width:26,height:26).background(.white.opacity(0.12),in:Circle())}
-        .buttonStyle(.plain).foregroundStyle(.white).help(label).accessibilityLabel(label)
+        Button(action:run){Image(systemName:symbol).font(.system(size:12,weight:.semibold)).foregroundStyle(InkColor.white)
+            .frame(width:28,height:28).background(InkColor.hex(CardLook.raised),in:RoundedRectangle(cornerRadius:9,style:.continuous)).contentShape(Rectangle())}
+        .help(label).accessibilityLabel(label)
     }
     private var eye:some View {
-        Image(systemName:"eye.fill").frame(width:36,height:36).background(Color.white.opacity(0.12),in:Circle())
+        Image(systemName:"eye").font(.system(size:14,weight:.medium)).foregroundStyle(InkColor.white).frame(width:36,height:36)
+            .background(InkColor.hex(CardLook.raised),in:RoundedRectangle(cornerRadius:12,style:.continuous)).contentShape(Rectangle())
     }
-    private func chipLabel(_ symbol:String,_ title:String)->some View {
-        HStack(spacing:6){
-            Image(systemName:symbol).font(.system(size:13,weight:.bold))
-            Text(title).font(.system(size:15,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.69)
-        }.padding(.horizontal,9).frame(width:words>0 ? 119:145,height:36)
-            .foregroundStyle(InkColor.black).background(rose,in:Capsule())
+    /// The one main action. After a copy a check draws itself in the place of its sign.
+    private func chipLabel(_ title:String,copies:Bool=false)->some View {
+        let ink=InkColor.hex(CardLook.onAccent)
+        return HStack(spacing:6){
+            if copies {CopySign(done:copied,quiet:ink,lit:ink)}
+            Text(title).cardText(.title,ink,minimum:0.69)
+        }.padding(.horizontal,9).frame(width:copies ? 112:156,height:36)
+            .background(InkColor.mint,in:RoundedRectangle(cornerRadius:12,style:.continuous)).contentShape(Rectangle())
     }
-    private func chip(_ symbol:String,_ title:String,_ run:@escaping ()->Void)->some View {
-        Button(action:run) {chipLabel(symbol,title)}
+    private func chip(_ title:String,copies:Bool=false,_ run:@escaping ()->Void)->some View {
+        Button(action:run) {chipLabel(title,copies:copies)}
     }
     private func clear(){
         revision=UUID();position=nil
@@ -439,7 +452,6 @@ private struct LensArtwork:View {
                     .mask(LinearGradient(colors:[.clear,.white,.white,.white,.clear],startPoint:.leading,endPoint:.trailing))
                     .blendMode(.plusLighter)
                 Capsule().fill(.white).frame(width:105,height:2)
-                    .shadow(color:.red,radius:2).shadow(color:light,radius:6)
                 Circle().fill(.white).frame(width:5).offset(x:-51)
             }.position(x:56,y:center)
         }.frame(width:112,height:132)

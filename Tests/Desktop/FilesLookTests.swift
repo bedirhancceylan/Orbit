@@ -39,6 +39,9 @@ final class FilesLookTests: XCTestCase {
     @MainActor func testTheDockKeepsItsDistanceToTheEdge() throws {
         try eachLanguage { try check(InkShelfFace.sample, "dock \($0)") }
     }
+    @MainActor func testTheLensKeepsItsDistanceToTheEdge() throws {
+        try eachLanguage { try check(InkLens(live: false, sample: true), "lens \($0)", exact: ["right", "bottom"]) }
+    }
     func testTheLastPageHoldsANewFile() {
         for count in 1...9 { XCTAssertTrue(PersonalFilePage(items: count, selected: count).range.contains(count - 1)) }
     }
