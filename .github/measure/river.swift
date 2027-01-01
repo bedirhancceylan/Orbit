@@ -13,7 +13,7 @@ enum ClockSolarDisplay {
 
 /// Seconds on the clock of the scene: a deer bows and the birds fly, and later it walks away.
 let calm = 472.0, walk = 505.0
-let cardScale: CGFloat = 0.68, sheet = CGSize(width: 252, height: 252)
+let cardScale: CGFloat = 0.68, plateSize = CGSize(width: 252, height: 252)
 let groups = ["sky", "clouds", "birds", "mist", "herd", "land", "light on the water", "rings", "animal", "reflection", "flies", "shade"]
 
 /// One way to show the card. Everything starts from the card as it is.
@@ -58,8 +58,8 @@ struct Face: View {
                     }.frame(width: 216).padding(.bottom, 14).foregroundStyle(.white)
                 }
             }
-            .frame(width: sheet.width, height: sheet.height)
-            .scaleEffect(320 / sheet.width)
+            .frame(width: plateSize.width, height: plateSize.height)
+            .scaleEffect(320 / plateSize.width)
             .frame(width: 320, height: 320)
             .shadow(color: .black.opacity(0), radius: 1.35, y: 1)
         }
@@ -77,7 +77,7 @@ struct Face: View {
         let sublayers: [CALayer]?, hidden: Bool, grouped: Bool, contents: Any?, cell: CGRect
     }
     let model = Model(), window: NSWindow, host: NSHostingView<Face>, hour: Int
-    /// The layers that stand directly in the sheet of the sky and in that of the rest, with their groups.
+    /// The layers that stand directly in the plateSize of the sky and in that of the rest, with their groups.
     private(set) var sheets: [(tree: CALayer, parts: [(layer: CALayer, group: String)])] = []
     private var saved: [Saved] = [], halves: [ObjectIdentifier: CGImage] = [:], media = 0.0
 
@@ -114,7 +114,7 @@ struct Face: View {
             guard let tree = stage.layer?.sublayers?.first, !tree.isHidden, let layers = tree.sublayers else { return "the layers never came" }
             let shelf = RiverShelf()
             shelf.open(now: calm - 1, density: 1)
-            let names = Self.names(RiverBrush(shelf, sheet, light).record(part, in: sheet), part), own = layers.filter { $0.name != "beat" }
+            let names = Self.names(RiverBrush(shelf, plateSize, light).record(part, in: plateSize), part), own = layers.filter { $0.name != "beat" }
             guard names.count == own.count else { return "\(own.count) layers for \(names.count) parts" }
             sheets.append((tree, zip(own, names).map { ($0, $1) } + layers.filter { $0.name == "beat" }.map { ($0, "beat") }))
         }
@@ -165,8 +165,8 @@ struct Face: View {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let begin = media + row.second - (calm - 1)
-        for sheet in sheets {
-            sheet.tree.sublayers = sheet.parts.filter { part in
+        for plateSize in sheets {
+            plateSize.tree.sublayers = plateSize.parts.filter { part in
                 if part.group == "beat" { return row.only == nil || row.only == "animal" }
                 return row.only.map { $0 == part.group } ?? !row.without.contains(part.group)
             }.map(\.layer)
@@ -174,8 +174,8 @@ struct Face: View {
         for one in saved {
             (one.layer.isHidden, one.layer.allowsGroupOpacity, one.layer.contents, one.layer.contentsRect) = (one.hidden, one.grouped, one.contents, one.cell)
             // The sheets themselves were filled above.
-            let sheet = sheets.contains { $0.tree === one.layer }
-            if !sheet, one.sublayers?.count != one.layer.sublayers?.count { one.layer.sublayers = one.sublayers }
+            let plateSize = sheets.contains { $0.tree === one.layer }
+            if !plateSize, one.sublayers?.count != one.layer.sublayers?.count { one.layer.sublayers = one.sublayers }
         }
         row.change?(self)
         for one in saved {
@@ -188,7 +188,7 @@ struct Face: View {
         }
         // Inside of the sheets it is the second that the row wants.
         let now = CACurrentMediaTime()
-        for sheet in sheets { sheet.tree.timeOffset = begin - now }
+        for plateSize in sheets { plateSize.tree.timeOffset = begin - now }
         CATransaction.commit()
         CATransaction.flush()
     }
