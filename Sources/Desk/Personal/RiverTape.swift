@@ -225,6 +225,9 @@ final class RiverReel {
     let parts: [Part]
     /// False if the ways of an older recording were good for this one too.
     let isNew: Bool
+    /// For a long recorded motion, like a visit: how far anything in it moves from each step to
+    /// the next, in points of its sheet for a second. Less than zero where nothing is to be seen.
+    private let haste: [Double]
     /// How far the kept way may be from the drawn one, in points.
     static let slack = 0.05
 
@@ -245,11 +248,12 @@ final class RiverReel {
         func moment(_ step: Int) -> Double { from + period * Double(step) / Double(max(1, steps)) + (step == steps && steps > 0 ? -1e-6 : 1e-6) }
         play(moment(0), writing: true)
         let marks = tape.marks, rest = tape.places, count = marks.count
-        guard rest.count == count else { assertionFailure("Every mark needs one place"); parts = []; isNew = false; return }
+        guard rest.count == count else { assertionFailure("Every mark needs one place"); parts = []; isNew = false; haste = []; return }
 
-        var built: [Part]
+        var built: [Part], haste: [Double] = []
         if let old, old.parts.last?.marks.upperBound == count {
             built = old.parts
+            haste = old.haste
             isNew = false
         } else {
             isNew = true
@@ -269,6 +273,17 @@ final class RiverReel {
                     }
                 }
                 for i in built.indices { (built[i].tracks, built[i].growth) = ways[i].tracks(built[i]) }
+                // One recorded in fine steps, like a visit, has calm and quick seconds.
+                if period >= 30, period / Double(steps) <= 0.1 {
+                    haste = (1...steps).map { step in
+                        built.indices.map { i -> Double in
+                            var inner: RiverReel?
+                            if case let .reel(reel) = marks[built[i].marks.lowerBound] { inner = reel }
+                            if case let .window(_, reel) = marks[built[i].marks.lowerBound] { inner = reel }
+                            return ways[i].haste(step, built[i], inner?.haste(at: moment(step)), period / Double(steps))
+                        }.max() ?? -1
+                    }
+                }
             }
         }
         for i in built.indices {
@@ -298,6 +313,44 @@ final class RiverReel {
             built[i].place = tape.places[first].moved(from: rest[first], built[i])
         }
         parts = built
+        self.haste = haste
+    }
+
+    /// Nothing if this is no long motion and holds none.
+    private func haste(at time: Double) -> Double? {
+        guard !haste.isEmpty else { return parts.compactMap { $0.reel?.haste(at: time) }.max() }
+        let passed = (time - from) / period
+        return haste[min(haste.count - 1, Int((passed - passed.rounded(.down)) * Double(haste.count)))]
+    }
+
+    /// The seconds of the scene between `now` and `end` in which something moves faster than
+    /// `limit`, in points of this sheet. What is over at once, or goes no further than a few
+    /// points, is not followed by any eye.
+    func quick(from now: Double, to end: Double, over limit: Double) -> [Range<Double>] {
+        guard !haste.isEmpty else { return Self.joined(parts.flatMap { $0.reel?.quick(from: now, to: end, over: limit) ?? [] }) }
+        let step = period / Double(haste.count)
+        var found: [Range<Double>] = [], begin: Double?, way = 0.0
+        var k = ((now - from) / step).rounded(.down)
+        while true {
+            let at = from + k * step, speed = at < end ? haste[Int(k - (k / Double(haste.count)).rounded(.down) * Double(haste.count))] : -1
+            if speed > limit {
+                if begin == nil { (begin, way) = (at, 0) }
+                way += speed * step
+            } else if let first = begin {
+                if way > 3 { found.append(first - 0.1..<at + 0.1) }
+                begin = nil
+            }
+            if at >= end { break }
+            k += 1
+        }
+        return Self.joined(found)
+    }
+    private static func joined(_ ranges: [Range<Double>]) -> [Range<Double>] {
+        ranges.sorted { $0.lowerBound < $1.lowerBound }.reduce(into: []) { all, next in
+            if let last = all.last, next.lowerBound - last.upperBound < 0.5 {
+                all[all.count - 1] = last.lowerBound..<max(last.upperBound, next.upperBound)
+            } else { all.append(next) }
+        }
     }
 
     /// Neighbours that keep their distance at every moment are one picture.
@@ -387,6 +440,22 @@ final class RiverReel {
 
         mutating func add(_ place: RiverTape.Place, from rest: RiverTape.Place, _ part: Part) {
             places.append(place.moved(from: rest, part))
+        }
+
+        /// Points in a second from the step before to this one. `inner` is that of a sheet or a window.
+        func haste(_ step: Int, _ part: Part, _ inner: Double?, _ seconds: Double) -> Double {
+            let old = places[step - 1], new = places[step], leaf = part.kind == .picture || part.kind == .film
+            guard min(old.opacity, new.opacity) > 0.05, inner.map({ $0 >= 0 }) != false else { return -1 }
+            let half = leaf ? CGSize(width: part.rect.width / 2, height: part.rect.height / 2) : CGSize(width: 50, height: 50)
+            // An eye or a hoof moves with the body around it.
+            if leaf, max(half.width, half.height) < 3 { return 0 }
+            var a: [Double] = [], b: [Double] = []
+            old.corners(half, &a)
+            new.corners(half, &b)
+            let x = new.matrix.tx - old.matrix.tx, y = new.matrix.ty - old.matrix.ty
+            let way = max(hypot(b[0] - a[0] + x, b[1] - a[1] + y), hypot(b[2] - a[2] + x, b[3] - a[3] + y),
+                          hypot(a[0] - b[0] + x, a[1] - b[1] + y), hypot(a[2] - b[2] + x, a[3] - b[3] + y))
+            return way / seconds + (inner ?? 0) * max(hypot(new.matrix.a, new.matrix.b), hypot(new.matrix.c, new.matrix.d))
         }
 
         func tracks(_ part: Part) -> (tracks: [Track], growth: CGSize) {

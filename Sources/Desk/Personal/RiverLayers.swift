@@ -52,7 +52,7 @@ struct RiverLayers: NSViewRepresentable {
     }
     /// One recording on its way into the layers.
     private struct Delivery {
-        let look: RiverLayers.Look, tree: Node
+        let look: RiverLayers.Look, reel: RiverReel, tree: Node
         /// The clock of the scene and the one of the layers at the same instant.
         let now: Double, media: TimeInterval
         /// Sheets that still wait, and the first of their parts that does.
@@ -70,6 +70,10 @@ struct RiverLayers: NSViewRepresentable {
     /// What the layers show.
     private var shown: (look: RiverLayers.Look, room: CGSize, density: Double)?
     private var tree: Node?
+    /// What the layers play, and the clock of the scene at a media time.
+    private var played: (reel: RiverReel, now: Double, media: TimeInterval)?
+    /// Asks for the frames of a scene while a visitor walks or bows. Nobody can see it.
+    private let beat = CALayer()
     /// The scene runs on from here. Its own clock starts again with every hour.
     private var start: EndlessMotion.Moment?
     /// A recording is being made or delivered, and something changed meanwhile.
@@ -105,6 +109,28 @@ struct RiverLayers: NSViewRepresentable {
         } else {
             layer.speed = 1
             layer.timeOffset = 0
+            drum()
+        }
+    }
+
+    /// Water, mist and a resting animal do with the frames of clouds. Where something moves on by
+    /// more than one point of the display in such a frame, the whole card gets those of a scene.
+    static let brisk = Cadence.sky
+    /// Seconds for which the quick moments are known ahead. The light changes every minute and
+    /// brings the next ones.
+    private static let ahead = 200.0
+    private func drum() {
+        beat.removeAllAnimations()
+        guard let played, let look, look.part == .life, !look.frozen, !look.paused else { return }
+        let now = played.now + EndlessMotion.moment.media - played.media, pace = Float(1 / Cadence.interval(Cadence.scene))
+        for (i, moment) in played.reel.quick(from: now, to: now + Self.ahead, over: Self.brisk / Double(zoom)).enumerated() {
+            let motion = CABasicAnimation(keyPath: "opacity")
+            motion.fromValue = 0
+            motion.toValue = 1
+            motion.beginTime = played.media + moment.lowerBound - played.now
+            motion.duration = moment.upperBound - moment.lowerBound
+            motion.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, pace), maximum: pace, preferred: pace)
+            beat.add(motion, forKey: "beat \(i)")
         }
     }
 
@@ -143,7 +169,7 @@ struct RiverLayers: NSViewRepresentable {
             layer?.addSublayer(next.layer)
         }
         clipsToBounds = true
-        proceed(.init(look: look, tree: next, now: now, media: media, waiting: [(reel, next, 0)]))
+        proceed(.init(look: look, reel: reel, tree: next, now: now, media: media, waiting: [(reel, next, 0)]))
     }
 
     /// What one piece may take. Setting a picture costs nothing, but at the end of the piece Core
@@ -170,6 +196,16 @@ struct RiverLayers: NSViewRepresentable {
             rest()
             // The view that waits for it may be in the middle of an update.
             DispatchQueue.main.async { [ready] in ready() }
+        }
+        if done {
+            played = (delivery.reel, delivery.now, delivery.media)
+            if delivery.look.part == .life, !delivery.look.frozen, beat.superlayer !== delivery.tree.layer {
+                beat.name = "beat"
+                beat.backgroundColor = CGColor(gray: 0, alpha: 0.01)
+                beat.frame = CGRect(x: room.width / 2, y: room.height - 1, width: 1, height: 1)
+                delivery.tree.layer.addSublayer(beat)
+            }
+            drum()
         }
         CATransaction.commit()
         delivery.piece.seconds = CACurrentMediaTime() - began
@@ -205,13 +241,12 @@ struct RiverLayers: NSViewRepresentable {
             let moved = reel.period > 0 && abs(remainder(began - node.began, reel.period)) > 0.05
                 || film.map { abs(remainder($0.1 - node.strip, $0.0.period)) > 0.05 } == true
             if !node.plays || node.tracks != part.tracks || node.saving != saving || moved {
-                let frames = delivery.look.part == .sky ? Cadence.sky : Cadence.scene
                 node.layer.removeAllAnimations()
                 for track in part.tracks {
-                    EndlessMotion.play(node.layer, track.key, every: reel.period, began: began, frames: frames, values: track.values, at: track.times)
+                    EndlessMotion.play(node.layer, track.key, every: reel.period, began: began, frames: Cadence.sky, most: Cadence.scene, values: track.values, at: track.times)
                 }
                 if let (film, began) = film {
-                    EndlessMotion.play(node.layer, "contentsRect", every: film.period, began: began, frames: frames,
+                    EndlessMotion.play(node.layer, "contentsRect", every: film.period, began: began, frames: Cadence.sky, most: Cadence.scene,
                                        values: film.times.indices.dropLast().map { NSValue(rect: film.cell($0)) }, at: film.times, leaping: true)
                     node.strip = began
                 }

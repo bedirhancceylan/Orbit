@@ -273,7 +273,50 @@ import XCTest
         }
     }
 
-    private func layers(_ layer: CALayer) -> [CALayer] { (layer.sublayers ?? []).flatMap { [$0] + layers($0) } }
+    /// All of them but the one that only asks for frames.
+    private func layers(_ layer: CALayer) -> [CALayer] { (layer.sublayers ?? []).filter { $0.name != "beat" }.flatMap { [$0] + layers($0) } }
+
+    /// The river has the frames of clouds, and those of a scene only while a visitor walks or bows.
+    func testQuickMomentsGetMoreFrames() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        var shares: [RiverLight.Visitor: Double] = [:]
+        for hour in [9, 4, 12, 20] {
+            let light = RiverLight(hour: hour, minute: 20), shelf = RiverShelf(), way = light.visitor.way
+            shelf.open(now: 0, density: 1)
+            let quick = RiverBrush(shelf, sheet, light).record(.life, in: sheet).quick(from: 0, to: 900, over: RiverStage.brisk)
+            XCTAssertEqual(quick, quick.sorted { $0.lowerBound < $1.lowerBound })
+            shares[light.visitor] = quick.map { min(900, $0.upperBound) - max(0, $0.lowerBound) }.reduce(0, +) / 900
+            // Whoever can be seen to walk, and a muzzle on its way down to the water.
+            func place(_ time: Double) -> (point: CGPoint, away: Bool) {
+                let visit = RiverVisit(time, way), nose = light.visitor == .stag ? RiverPose(time: time, visit).nose : .zero
+                return (CGPoint(x: visit.offset + visit.facing * (nose.x - 95), y: nose.y), visit.away)
+            }
+            for time in stride(from: 0.0, to: 90, by: 0.05) {
+                let a = place(time), b = place(time + 0.05), speed = hypot(a.point.x - b.point.x, a.point.y - b.point.y) / 0.05
+                guard !a.away, !b.away, speed > 1.2 * RiverStage.brisk else { continue }
+                XCTAssertTrue(quick.contains { $0.contains(time) }, "\(light.visitor) moves \(speed) points a second at \(time)")
+            }
+        }
+        // A stag bows twelve times in a visit, a fox sits still and an owl only turns its head.
+        XCTAssertLessThan(try XCTUnwrap(shares[.stag]), 0.9)
+        XCTAssertLessThan(try XCTUnwrap(shares[.fox]), 0.1)
+        XCTAssertLessThan(try XCTUnwrap(shares[.hippo]), 0.3)
+        XCTAssertLessThan(try XCTUnwrap(shares[.eagleOwl]), 0.4)
+
+        EndlessMotion.held = EndlessMotion.Moment()
+        let stage = RiverStage(frame: CGRect(origin: .zero, size: sheet))
+        stage.show(.init(light: RiverLight(hour: 9, minute: 20), part: .life))
+        let root = try XCTUnwrap(stage.layer), beat = try XCTUnwrap(root.sublayers?.first?.sublayers?.first { $0.name == "beat" })
+        func paces(_ layer: CALayer) -> Set<Float> {
+            Set((layer.animationKeys() ?? []).compactMap { layer.animation(forKey: $0)?.preferredFrameRateRange.preferred })
+        }
+        XCTAssertEqual(paces(beat), [30])
+        XCTAssertEqual(layers(root).map(paces).reduce(Set<Float>()) { $0.union($1) }, [15])
+        // Nobody sees a covered card, and a still one has nothing to ask for.
+        stage.show(.init(light: RiverLight(hour: 9, minute: 20), part: .life, paused: true))
+        XCTAssertEqual(root.sublayers?.first?.speed, 0)
+    }
 
     /// The light changes every minute for as long as a card is seen. Nothing may pile up.
     func testANewMinuteKeepsEveryLayer() throws {
