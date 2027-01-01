@@ -164,7 +164,8 @@ import XCTest
     }
 
     /// Writes down how long the river keeps the thread of the cards busy, with everything that
-    /// Core Animation sends on. There is no limit, because it depends on the Mac and the build.
+    /// Core Animation sends on. The time has no limit, because it depends on the Mac and the build.
+    /// What one piece sends has one. The work is the time without that of other programs.
     func testTheTimeOnTheThreadOfTheCardsIsWrittenDown() throws {
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: sheet), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -188,7 +189,7 @@ import XCTest
             }
             XCTAssertEqual(left, 0, "The layers never came")
             let build = stages.flatMap(\.pieces), recordings = stages.map(\.shelf.recordings)
-            func next(_ work: () -> Void) -> (turn: Double, pieces: [TimeInterval]) {
+            func next(_ work: () -> Void) -> (turn: Turn, pieces: [RiverStage.Piece]) {
                 let turn = busiest(until: { stages.allSatisfy { !$0.busy } }, work)
                 return (turn, stages.flatMap(\.pieces))
             }
@@ -197,26 +198,47 @@ import XCTest
             let uncovered = next { zip(stages, [RiverLayers.Part.sky, .life]).forEach { $0.show(look(24, $1)) } }
             XCTAssertEqual(stages.map(\.shelf.recordings), recordings)
             func ms(_ seconds: Double) -> String { String(format: "%.1f ms", seconds * 1000) }
-            print("RIVER \(name): first \(build.count) pieces, longest \(ms(build.max() ?? 0)), longest turn \(ms(first))",
-                  "· minute \(minute.pieces.count) pieces, longest \(ms(minute.pieces.max() ?? 0)), longest turn \(ms(minute.turn))",
-                  "· uncovered \(uncovered.pieces.count) pieces, longest turn \(ms(uncovered.turn))")
+            func line(_ pieces: [RiverStage.Piece], _ turn: Turn) -> String {
+                "\(pieces.count) pieces, \(pieces.map(\.pictures).reduce(0, +)) pictures, longest \(ms(pieces.map(\.seconds).max() ?? 0)), longest turn \(ms(turn.length)) with \(ms(turn.work)) of work"
+            }
+            print("RIVER \(name): first \(line(build, first)) · minute \(line(minute.pieces, minute.turn)) · uncovered \(line(uncovered.pieces, uncovered.turn))")
+            for pieces in [build, minute.pieces, uncovered.pieces] {
+                XCTAssertLessThanOrEqual(pieces.map(\.pictures).max() ?? 0, RiverStage.handful, name)
+            }
+            // By day a minute brings another light and with it nearly every picture.
+            if hour > 0 { XCTAssertGreaterThan(minute.pieces.map(\.pictures).reduce(0, +), 2 * RiverStage.handful, name) }
             stages.forEach { $0.removeFromSuperview() }
         }
     }
 
+    private struct Turn {
+        var length = 0.0, work = 0.0
+        /// The clock of the Mac and the one that runs only while this thread does.
+        static var now: Turn {
+            var spent = timespec()
+            clock_gettime(CLOCK_THREAD_CPUTIME_ID, &spent)
+            return Turn(length: CACurrentMediaTime(), work: Double(spent.tv_sec) + Double(spent.tv_nsec) * 1e-9)
+        }
+        func since(_ began: Turn) -> Turn { Turn(length: length - began.length, work: work - began.work) }
+    }
+
     /// The longest turn of the main run loop until `done`. Core Animation sends its changes at the end of a turn.
-    private func busiest(until done: () -> Bool, _ work: () -> Void) -> Double {
-        var began = CACurrentMediaTime(), longest = 0.0
+    private func busiest(until done: () -> Bool, _ work: () -> Void) -> Turn {
+        var began = Turn.now, longest = Turn()
         let watch = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.allActivities.rawValue, true, .max) { _, activity in
-            let now = CACurrentMediaTime()
+            let now = Turn.now
             if activity == .afterWaiting || activity == .entry { began = now }
-            if activity == .beforeWaiting || activity == .exit { longest = max(longest, now - began); began = now }
+            if activity == .beforeWaiting || activity == .exit {
+                let turn = now.since(began)
+                if turn.length > longest.length { longest = turn }
+                began = now
+            }
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), watch, .commonModes)
         defer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), watch, .commonModes) }
         work()
         CATransaction.flush()
-        longest = CACurrentMediaTime() - began
+        longest = Turn.now.since(began)
         let end = Date.now + 30
         repeat { RunLoop.main.run(mode: .default, before: .now + 0.02) } while !done() && Date.now < end
         // One more turn sends the last piece.

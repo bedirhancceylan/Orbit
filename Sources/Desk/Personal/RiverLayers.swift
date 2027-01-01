@@ -57,10 +57,14 @@ struct RiverLayers: NSViewRepresentable {
         let now: Double, media: TimeInterval
         /// Sheets that still wait, and the first of their parts that does.
         var waiting: [(reel: RiverReel, node: Node, part: Int)]
+        var piece = Piece()
     }
     var ready: () -> Void = {}
-    /// Seconds that the thread of the cards gave to each piece of the last delivery.
-    private(set) var pieces: [TimeInterval] = []
+    /// What each piece of the last delivery took from the thread of the cards and sent on.
+    struct Piece {
+        var seconds = 0.0, pictures = 0, pixels = 0
+    }
+    private(set) var pieces: [Piece] = []
     private(set) var shelf = RiverShelf()
     private var look: RiverLayers.Look?, room = CGSize.zero
     /// What the layers show.
@@ -142,15 +146,20 @@ struct RiverLayers: NSViewRepresentable {
         proceed(.init(look: look, tree: next, now: now, media: media, waiting: [(reel, next, 0)]))
     }
 
-    /// What one piece may take. Core Animation needs time again to send it on.
-    private static let piece = 0.002
+    /// What one piece may take. Setting a picture costs nothing, but at the end of the piece Core
+    /// Animation copies each of them. With a new minute that would be nearly two hundred at once.
+    private static let span = 0.002, load = 400_000
+    static let handful = 20
     private func proceed(_ delivery: Delivery) {
         var delivery = delivery
+        delivery.piece = Piece()
         let began = CACurrentMediaTime(), paced = EndlessMotion.held == nil
-        func full() -> Bool { paced && CACurrentMediaTime() - began > Self.piece }
+        func full(_ piece: Piece) -> Bool {
+            paced && (piece.pictures >= Self.handful || piece.pixels >= Self.load || CACurrentMediaTime() - began > Self.span)
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        while !full(), let next = delivery.waiting.popLast() {
+        while !full(delivery.piece), let next = delivery.waiting.popLast() {
             lay(next.reel, in: next.node, from: next.part, &delivery, full)
         }
         let done = delivery.waiting.isEmpty
@@ -163,7 +172,8 @@ struct RiverLayers: NSViewRepresentable {
             DispatchQueue.main.async { [ready] in ready() }
         }
         CATransaction.commit()
-        pieces.append(CACurrentMediaTime() - began)
+        delivery.piece.seconds = CACurrentMediaTime() - began
+        pieces.append(delivery.piece)
         guard done else {
             // The next piece belongs to another frame, so a drag or a click comes in between.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.008) { [weak self] in self?.proceed(delivery) }
@@ -174,16 +184,16 @@ struct RiverLayers: NSViewRepresentable {
     }
 
     /// Only a way that changed is played again.
-    private func lay(_ reel: RiverReel, in sheet: Node, from first: Int, _ delivery: inout Delivery, _ full: () -> Bool) {
+    private func lay(_ reel: RiverReel, in sheet: Node, from first: Int, _ delivery: inout Delivery, _ full: (Piece) -> Bool) {
         let saving = delivery.look.saving
         let passed = reel.period > 0 ? (delivery.now - reel.from) / reel.period : 0
         let began = delivery.media - (passed - passed.rounded(.down)) * reel.period
         for i in first..<max(first, reel.parts.count) {
-            if i > first, i % 8 == 0, full() { delivery.waiting.append((reel, sheet, i)); return }
+            if i > first, full(delivery.piece) { delivery.waiting.append((reel, sheet, i)); return }
             let part = reel.parts[i], fresh = i == sheet.children.count
             if fresh { sheet.children.append(Node(part.kind)) }
             let node = sheet.children[i]
-            dress(node.layer, part)
+            dress(node.layer, part, &delivery.piece)
             let moved = reel.period > 0 && abs(remainder(began - node.began, reel.period)) > 0.05
             if node.tracks != part.tracks || node.saving != saving || moved {
                 node.layer.removeAllAnimations()
@@ -199,7 +209,7 @@ struct RiverLayers: NSViewRepresentable {
     }
 
     /// The state of a layer at this moment. A still picture of the card shows it.
-    private func dress(_ layer: CALayer, _ part: RiverReel.Part) {
+    private func dress(_ layer: CALayer, _ part: RiverReel.Part, _ piece: inout Piece) {
         layer.opacity = Float(part.place.opacity)
         switch part.kind {
         case .line:
@@ -214,7 +224,11 @@ struct RiverLayers: NSViewRepresentable {
             shape.lineJoin = .round
             return
         case .picture:
-            layer.contents = part.image
+            if layer.contents as AnyObject? !== part.image {
+                layer.contents = part.image
+                piece.pictures += 1
+                piece.pixels += part.image.map { $0.width * $0.height } ?? 0
+            }
             layer.bounds = CGRect(origin: .zero, size: part.rect.size)
         case .reel: layer.anchorPoint = .zero
         case .window:
