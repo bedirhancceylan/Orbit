@@ -5,6 +5,7 @@ import Foundation
 /// for the lines it does not know yet. Each line holds Turkish | English.
 enum ReleaseNews {
     static let text = """
+    Mac’te masaüstü kartlarının hareketleri aynı görünüyor ama işlemciyi belirgin biçimde daha az yoruyor | On the Mac, the cards on the desktop move as before but ask clearly less of the processor
     Windows’ta Unix zamanı kartı şehri ve UTC farkını sade dille yazıyor, müzikte geçen ve kalan süre birbirini tutuyor | On Windows, the Unix time card names the city and its UTC offset, and played and remaining time of a song add up
     Çalışma kartında geri gidiş artık ilk kaydının haftasında bitiyor, boş haftalarda kaybolmuyorsun | In the study card, going back now ends at the week of your first record instead of endless empty weeks
     Windows’ta kronometrenin tur listesi açıkken toplam süre listenin üstünde akmaya devam ediyor | On Windows, the stopwatch keeps its total running above the list while you look at your laps
