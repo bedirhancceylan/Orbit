@@ -131,29 +131,39 @@ final class StudyWeekChartTests: XCTestCase {
             let scale = scale(Double(minutes) * 60), plain = StudyWeekGuides(scale, goal: nil)
             XCTAssertTrue((1...2).contains(plain.lines.count), "\(minutes)")
             XCTAssertTrue(round.contains(plain.lines[0].seconds / 60), "\(minutes)")
-            XCTAssertNil(plain.name)
+            XCTAssertNil(plain.goal)
             for line in plain.lines {
                 XCTAssertEqual(Double((StudyWeekChart.ground - line.y) / StudyWeekChart.tallest) * scale.seconds, line.seconds, accuracy: 0.01)
             }
             for goal in stride(from: 1, through: Int(scale.seconds / 60), by: max(1, minutes / 40)) {
                 let guides = StudyWeekGuides(scale, goal: goal)
-                guard let line = guides.goal, let name = guides.name else { return XCTFail("\(minutes) \(goal)") }
+                guard let line = guides.goal else { return XCTFail("\(minutes) \(goal)") }
                 XCTAssertEqual(Double((StudyWeekChart.ground - line) / StudyWeekChart.tallest) * scale.seconds, Double(goal * 60), accuracy: 0.01)
-                XCTAssertLessThanOrEqual(abs(name - line), StudyWeekGuides.room + 0.001)
-                XCTAssertGreaterThanOrEqual(name, 5, "The chart cuts off what is higher")
-                for other in guides.lines where abs(other.y - line) > 0.001 { XCTAssertEqual(other.y < line, other.y < name, "\(minutes) \(goal)") }
-                for other in guides.lines { XCTAssertGreaterThanOrEqual(abs(other.y - name), StudyWeekGuides.room - 0.001, "\(minutes) \(goal)") }
+                // Its name stands above the line and its value below, both inside the chart.
+                XCTAssertGreaterThanOrEqual(line - StudyWeekGuides.room, 5, "The chart cuts off what is higher")
+                XCTAssertTrue(guides.lines.allSatisfy { plain.lines.contains($0) })
+                for other in guides.lines { XCTAssertGreaterThanOrEqual(abs(other.y - line), 1.5 * StudyWeekGuides.room - 0.001, "\(minutes) \(goal)") }
             }
         }
     }
 
-    func testAGoalOnALineIsKnownThere() {
+    /// A value right beside the name of the goal would pass for the goal.
+    func testAGoalTakesThePlaceOfARoundValueNextToIt() {
         var data = archive()
         data.goal = 60
-        let page = StudyPage(day(2), at: day(7), archive: data, live: [])
-        let guides = StudyWeekGuides(StudyWeekScale(page: page), goal: 60), next = StudyWeekGuides(StudyWeekScale(page: page), goal: 90)
-        XCTAssertEqual(guides.lines.filter(guides.holdsGoal).map(\.seconds), [3600])
-        XCTAssertTrue(next.lines.filter(next.holdsGoal).isEmpty)
+        let page = StudyPage(day(2), at: day(7), archive: data, live: []), scale = StudyWeekScale(page: page)
+        XCTAssertEqual(StudyWeekGuides(scale, goal: nil).lines.map(\.seconds), [3600, 7200])
+        XCTAssertEqual(StudyWeekGuides(scale, goal: 60).lines.map(\.seconds), [7200])
+        XCTAssertEqual(StudyWeekGuides(scale, goal: 110).lines.map(\.seconds), [3600])
+    }
+
+    func testTheGoalSaysItsValueInOneUnit() {
+        let old = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = old }
+        OrbitLanguage.snapshot = OrbitFormat(choice: .turkish, region: Locale(identifier: "tr_TR"))
+        XCTAssertEqual([45, 60, 90, 105, 600].map { StudyWeekGuides.text(goal: $0) }, ["45 dk", "1 sa", "1,5 sa", "1,75 sa", "10 sa"])
+        OrbitLanguage.snapshot = OrbitFormat(choice: .english, region: Locale(identifier: "en_US"))
+        XCTAssertEqual([45, 90].map { StudyWeekGuides.text(goal: $0) }, ["45 min", "1.5 h"])
     }
 
     func testGuideValuesAreShortInBothLanguages() {

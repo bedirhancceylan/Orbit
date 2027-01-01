@@ -112,7 +112,7 @@ struct StudyWeekCard:View {
                                    note:note(page),still:desk==nil,select:{select($0)}).transition(.opacity)
                 }
             }.frame(width:StudyWeekChart.size.width,height:StudyWeekChart.size.height).padding(.top,6)
-            week(page,shown,palette).frame(height:16).padding(.top,5)
+            Group {if note(page)==nil {week(page,shown,palette)} else {Color.clear}}.frame(height:16).padding(.top,5)
             HStack(spacing:6) {
                 if labels.isEmpty {
                     Text(hint(page,column)).font(.system(size:12,weight:.medium)).foregroundStyle(.white.opacity(0.6))
@@ -160,10 +160,12 @@ struct StudyWeekCard:View {
                         }.accessibilityLabel(orbitText("Bugüne dön","Back to today")).transition(.opacity)
                     }
                 }.frame(height:19)
-                StudyFigure(seconds:day.future ? 0:day.study,still:reduced || desk==nil).frame(height:35)
+                // Nobody knows the time of a day without a record. Zero would be a claim.
+                StudyFigure(seconds:day.future || day.total==nil && day.study==0 ? nil:day.study,still:reduced || desk==nil).frame(height:35)
                     .help(orbitText("Net ders süresi","Net study time"))
                     .accessibilityElement(children:.ignore)
-                    .accessibilityLabel(orbitText("Net ders","Study time")).accessibilityValue(StudyTime.spoken(day.study))
+                    .accessibilityLabel(orbitText("Net ders","Study time"))
+                    .accessibilityValue(day.future || day.total==nil && day.study==0 ? orbitText("bilinmiyor","unknown"):StudyTime.spoken(day.study))
                 detail(page,day,item,progress).font(.system(size:12,weight:.medium)).foregroundStyle(.white.opacity(0.7))
                     .minimumScaleFactor(0.85).frame(height:16)
             }.frame(maxWidth:.infinity,alignment:.leading)
@@ -255,7 +257,7 @@ struct StudyWeekCard:View {
             Snug(limit:112) {
                 Text(verbatim:topic==nil ? orbitText("Hafta","Week"):StudyTopic.title(name)).truncationMode(.tail)
             }.foregroundStyle(.white.opacity(0.7))
-            Text(StudyTime.text(total.study)).fontWeight(.semibold)
+            Text(StudyTime.figures(total.study).map{$0.figure+" "+$0.unit}.joined(separator:" ")).fontWeight(.semibold)
             if let average=total.average {
                 Text(orbitText("·  günde \(StudyTime.text(average))","·  \(StudyTime.text(average)) a day")).foregroundStyle(.white.opacity(0.7))
             }
@@ -286,18 +288,18 @@ struct StudyWeekCard:View {
 
 /// The one large number of the card. Its units step back, so the figures read at a glance.
 private struct StudyFigure:View {
-    let seconds:Double
+    let seconds:Double?
     let still:Bool
     var body:some View {
-        let parts=StudyTime.figures(seconds)
+        let parts=seconds.map(StudyTime.figures) ?? [("—","")]
         HStack(alignment:.firstTextBaseline,spacing:3) {
             ForEach(parts.indices,id:\.self) { index in
                 Text(verbatim:parts[index].figure).font(.system(size:34,weight:.bold,design:.rounded)).monospacedDigit()
                 Text(verbatim:parts[index].unit).font(.system(size:18,weight:.semibold,design:.rounded)).opacity(0.72).padding(.trailing,5)
             }
-        }.lineLimit(1).minimumScaleFactor(0.6).opacity(seconds>0 ? 1:0.5)
+        }.lineLimit(1).minimumScaleFactor(0.6).opacity((seconds ?? 0)>0 ? 1:0.5)
             .contentTransition(still ? .identity:.number)
-            .animation(still ? nil:.easeOut(duration:0.18),value:Int(seconds)/60)
+            .animation(still ? nil:.easeOut(duration:0.18),value:seconds.map{Int($0)/60})
     }
 }
 

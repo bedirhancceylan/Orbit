@@ -15,6 +15,7 @@ struct WorkCalculator:View {
     @State private var showTape=false
     @State private var column:WorkColumnDraft?
     @State private var editing:OrbitFormat?
+    @Environment(\.cardExample) private var example
     init(example:Bool=false) {
         _input=State(initialValue:example ? "200+10%":"")
         _confirmed=State(initialValue:example ? 220:nil)
@@ -58,10 +59,16 @@ struct WorkCalculator:View {
     private var display:some View {
         HStack(spacing:6) {
             VStack(alignment:.trailing,spacing:2) {
-                TextField(orbitText("İşlem","Expression"),text:Binding(get:{input},set:change))
-                    .textFieldStyle(.plain).multilineTextAlignment(.trailing)
-                    .font(.system(size:18,weight:.medium)).monospacedDigit()
-                    .foregroundStyle(WorkInk.gray).widgetInput().textEntry().onSubmit {calculate()}
+                // A field that is switched off is dimmer than the one on the desktop.
+                if example {
+                    Text(verbatim:input).font(.system(size:18,weight:.medium)).monospacedDigit()
+                        .foregroundStyle(WorkInk.gray).lineLimit(1).frame(maxWidth:.infinity,alignment:.trailing)
+                } else {
+                    TextField(orbitText("İşlem","Expression"),text:Binding(get:{input},set:change))
+                        .textFieldStyle(.plain).multilineTextAlignment(.trailing)
+                        .font(.system(size:18,weight:.medium)).monospacedDigit()
+                        .foregroundStyle(WorkInk.gray).widgetInput().onSubmit {calculate()}
+                }
                 if let error {Text(error.title).workType(16,WorkInk.ember,.medium)}
                 else if let confirmed {
                     Text(WorkMath.render(confirmed)).workType(28,WorkInk.mint,.semibold)
