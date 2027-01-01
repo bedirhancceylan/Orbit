@@ -68,6 +68,7 @@ final class DeskPanel: NSPanel {
     }
     let inputAreas=NSHashTable<WidgetInputArea>.weakObjects()
     let commandAreas=NSHashTable<WorkCommandArea>.weakObjects()
+    let keyAreas=NSHashTable<WidgetKeyArea>.weakObjects()
     private var press:NSEvent?
     private var grab=CGPoint.zero
     private var motion:CADisplayLink?
@@ -96,6 +97,8 @@ final class DeskPanel: NSPanel {
     static var navigation:@MainActor ()->Bool = {NSApp.isFullKeyboardAccessEnabled}
     /// Somebody has clicked this card or brought the keys to it since it came on the screen.
     private var visited=false
+    /// The card that was pressed or got the keys last. What opens there asks for the keys through it.
+    private static weak var pressed:DeskPanel?
 
     init(_ tile: Tile, desk: Desktop, show: Bool = true, avoiding:[CGRect]?=nil) {
         self.tile = tile
@@ -114,7 +117,10 @@ final class DeskPanel: NSPanel {
         acceptsMouseMovedEvents = true
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         level = Self.desktopLevel
-        NotificationCenter.default.addObserver(self,selector:#selector(keysMoved),name:NSWindow.didResignKeyNotification,object:nil)
+        let center=NotificationCenter.default
+        center.addObserver(self,selector:#selector(keysMoved),name:NSWindow.didResignKeyNotification,object:nil)
+        center.addObserver(self,selector:#selector(questionOpens),name:NSWindow.willBeginSheetNotification,object:self)
+        center.addObserver(self,selector:#selector(popoverOpened),name:NSPopover.didShowNotification,object:nil)
         chrome.refresh(desk,tile.id)
         let host = DesktopHost(rootView: DesktopFace(tile:tile,desk:desk,chrome:chrome))
         host.sizingOptions = []
@@ -159,6 +165,7 @@ final class DeskPanel: NSPanel {
     private let coveredWindows=NSHashTable<NSWindow>.weakObjects()
     func refreshCover() {
         if tile.covered {
+            if Self.pressed===self {Self.pressed=nil}
             func own(_ window:NSWindow)->[NSWindow] {
                 ((window.childWindows ?? [])+window.sheets).filter{$0 !== shade}.flatMap{[$0]+own($0)}
             }
@@ -329,17 +336,42 @@ final class DeskPanel: NSPanel {
         return inputAreas.allObjects.contains{$0.window === self && $0.contains(point,scroll:scroll)}
     }
 
-    /// A click brings the keys along, so Tab goes on from here. Orbit stays behind the app in front. No control is
-    /// marked before Tab, so a Space that was meant for the other app presses nothing.
-    private func takeKeys() {
+    /// A click brings the keys along where they are needed. Orbit stays behind the app in front. No control is marked
+    /// before Tab, so a Space that was meant for the other app presses nothing.
+    private func takeKeys(at point:CGPoint) {
         visited=true
-        guard DeskKeys.take(navigation:Self.navigation(),key:isKeyWindow,covered:tile.covered,arranging:chrome.arranging) else{return}
-        makeKey()
+        let asked=slider(at:point) != nil || keyAreas.allObjects.contains{$0.window === self && $0.contains(point)}
+        guard bringKeys(asked:asked),Self.navigation() else{return}
         if !(firstResponder is NSText) {makeFirstResponder(nil)}
+    }
+    @discardableResult private func bringKeys(asked:Bool)->Bool {
+        guard DeskKeys.take(navigation:Self.navigation(),asked:asked,key:isKeyWindow,covered:tile.covered,arranging:chrome.arranging) else{return false}
+        makeKey()
+        return true
+    }
+    /// A press on a card has opened a text, a file panel or a preview, and the press itself may have left the keys in
+    /// the app in front. The catalog and a popover have keys of their own.
+    static func askForKeys() {
+        guard NSApp.keyWindow==nil || NSApp.keyWindow is DeskPanel else{return}
+        pressed?.bringKeys(asked:true)
+    }
+
+    /// A popover and a question open only after a press. There is something to type or to choose in them, and Esc closes
+    /// them, so the card has the keys before they come.
+    override func addChildWindow(_ child:NSWindow,ordered place:NSWindow.OrderingMode) {
+        if child !== shade,child.canBecomeKey,!child.ignoresMouseEvents {bringKeys(asked:true)}
+        super.addChildWindow(child,ordered:place)
+    }
+    @objc private func questionOpens() {bringKeys(asked:true)}
+    @objc private func popoverOpened(_ note:Notification) {
+        guard let child=(note.object as? NSPopover)?.contentViewController?.view.window,child.parent===self,
+              !child.isKeyWindow,bringKeys(asked:true) else{return}
+        child.makeKey()
     }
 
     override func becomeKey() {
         visited=true
+        Self.pressed=self
         super.becomeKey()
     }
     /// AppKit offers the first control of a new window the focus. On a desk of cards that marked one on every card,
@@ -364,7 +396,7 @@ final class DeskPanel: NSPanel {
     /// original up available to that loop. If it wasn't consumed, forward it
     /// to the same SwiftUI view immediately, exactly once.
     private func click(_ down:NSEvent,_ up:NSEvent) {
-        takeKeys()
+        takeKeys(at:down.locationInWindow)
         NSApp.postEvent(up,atStart:true)
         super.sendEvent(down)
         // AppKit copies posted events and rounds their timestamps to nanoseconds.
@@ -458,6 +490,7 @@ final class DeskPanel: NSPanel {
             }
             if let press {trackPress(press,event);return}
         case .leftMouseDown,.rightMouseDown,.otherMouseDown:
+            Self.pressed=self
             if hasDrag {
                 cancelDrag()
                 if event.type == .rightMouseDown {return}
@@ -480,7 +513,7 @@ final class DeskPanel: NSPanel {
                event.modifierFlags.intersection([.command,.shift,.option]).isEmpty,
                let slider=slider(at:event.locationInWindow) {
                 trackingSlider=slider;ownsSliderGesture=true
-                takeKeys()
+                takeKeys(at:event.locationInWindow)
                 slider.mouseDown(with:event)
                 return
             }
@@ -491,7 +524,7 @@ final class DeskPanel: NSPanel {
                 grab=event.locationInWindow
                 return
             }
-            if event.type == .leftMouseDown {takeKeys()}
+            if event.type == .leftMouseDown {takeKeys(at:event.locationInWindow)}
         default: break
         }
         super.sendEvent(event)
