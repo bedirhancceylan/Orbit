@@ -77,7 +77,7 @@ struct InkLayers:NSViewRepresentable {
         switch state {
         case .timer(_,_,_,_,let study,_,_):key=study ? "flower":"dial"
         case .battery(let level,_,_):key="power\(Int(level*200))"
-        case .rain(_,let values,_):key="rain\(values)"
+        case .rain(_,let values,_,_):key="rain\(values)"
         case .music:key="record"
         default:clear();return
         }
@@ -138,7 +138,7 @@ struct InkLayers:NSViewRepresentable {
             stylus.anchorPoint=CGPoint(x:0.5,y:0.15)
             stylus.position=CGPoint(x:134,y:31)
             stylus.setAffineTransform(.init(rotationAngle:-0.08+(position ?? 0)*0.336))
-        case .rain(_,let values,_):rain(values)
+        case .rain(_,let values,_,_):rain(values)
         case .battery(let level,_,_):power(level)
         default:break
         }
