@@ -110,6 +110,22 @@ extension CardStateTests {
             ])
         }
     }
+
+    @MainActor func testBackupStates() throws {
+        try Self.each { english in
+            let moment = SystemPreview.sample.measuredAt ?? .distantPast
+            @MainActor func face(_ backup: SystemReadings.Backup, light: Bool = false) -> AnyView {
+                var data = MeterReadings()
+                data.backup = backup
+                return Self.tool(.timeMachine, data, light: light)
+            }
+            try export("backup-" + (english ? "en" : "tr"), columns: 4, cell: WidgetSize.wide.size, [
+                ("Running", face(.init(running: true, percent: 0.63, last: moment - 3600))), ("Running, no share yet", face(.init(running: true, percent: nil, last: moment - 3600))),
+                ("First backup", face(.init(running: true, percent: 0.02, last: nil))), ("At rest", face(.init(running: false, percent: nil, last: moment - 3600))),
+                ("No date", face(.init())), ("Light", face(.init(running: true, percent: 0.63, last: moment - 3600), light: true))
+            ])
+        }
+    }
 }
 
 final class SystemCardInsetTests: XCTestCase {
@@ -180,6 +196,10 @@ final class SystemCardInsetTests: XCTestCase {
             }
             XCTAssertGreaterThanOrEqual(WidgetSize.wide.height - ink.maxY, CardLook.inset - 2)
         }
+    }
+
+    @MainActor func testTheBackupKeepsItsDistanceToTheEdge() throws {
+        try check([("backup", CardStateTests.tool(.timeMachine, SystemPreview.sample))])
     }
 
     func testOnlyAFullPartIsAmber() {
