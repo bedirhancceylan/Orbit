@@ -6,10 +6,10 @@ enum InkColor {
     static func hex(_ value: Int) -> Color {
         Color(red:Double(value >> 16)/255,green:Double((value >> 8) & 255)/255,blue:Double(value & 255)/255)
     }
-    static let black=hex(0x08090b), white=hex(0xf8f9fa), gray=hex(0xaeb3bb)
+    static let black=hex(CardLook.ground), white=hex(CardLook.text), gray=hex(CardLook.quiet)
     static let orange=hex(0xff923d), lime=hex(0xc3fa7b), green=hex(0x65f79d), red=hex(0xff715d)
     static let blue=hex(0x7fc7ff), violet=hex(0xc3a1ff), gold=hex(0xffd352)
-    static let mint=hex(0x60f0d1), sky=hex(0x59b9ff), cyan=hex(0x55e3ff), purple=hex(0xb398ff)
+    static let mint=hex(CardLook.accent), sky=hex(0x59b9ff), cyan=hex(0x55e3ff), purple=hex(0xb398ff)
 }
 
 struct InkDrawing {

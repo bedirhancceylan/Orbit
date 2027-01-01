@@ -112,10 +112,14 @@ private struct TapeControl: NSViewRepresentable {
 /// Follows the panel's own display. There is no active link while dragging,
 /// paused, asleep, offscreen, in Reduce Motion, or waiting for a response.
 private struct TapeClock: NSViewRepresentable {
+    /// Winding, starting and running out follow the display. The even turn of a playing tape is a motion
+    /// without an end and takes the frames of a scene.
+    let hurries: Bool
     let tick: (Date)->Void
 
     final class Host: NSView {
         private var link: CADisplayLink?
+        var hurries=true { didSet { if oldValue != hurries {if let link {pace(link)}} } }
         var tick: ((Date)->Void)?
         private final class WeakTarget: NSObject {
             weak var host: Host?
@@ -134,19 +138,23 @@ private struct TapeClock: NSViewRepresentable {
             let target=WeakTarget()
             target.host=self
             let display=displayLink(target:target,selector:#selector(WeakTarget.step))
-            let fps: Float = ProcessInfo.processInfo.isLowPowerModeEnabled ? 30:60
-            display.preferredFrameRateRange=CAFrameRateRange(minimum:24,maximum:fps,preferred:fps)
+            pace(display)
             link=display
             display.add(to:.main,forMode:.common)
+        }
+        private func pace(_ display: CADisplayLink) {
+            let fps=Float(1/Cadence.interval(hurries ? 60:Cadence.scene))
+            display.preferredFrameRateRange=CAFrameRateRange(minimum:min(15,fps),maximum:fps,preferred:fps)
         }
         func stop() {link?.invalidate();link=nil}
     }
     func makeNSView(context:Context) -> Host {
         let view=Host(frame:.zero)
+        view.hurries=hurries
         view.tick=tick
         return view
     }
-    func updateNSView(_ view:Host,context:Context) {view.tick=tick}
+    func updateNSView(_ view:Host,context:Context) {view.hurries=hurries;view.tick=tick}
     static func dismantleNSView(_ view:Host,coordinator:()) {
         view.stop()
         view.tick=nil
@@ -165,7 +173,10 @@ struct TapeDeck: View {
     let example: Bool
     let active: Bool
     let motionPaused: Bool
+    /// The first song has come. Then the line draws itself up to its place, once.
+    var arrived=true
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.catalogTurn) private var turn
     @Environment(\.catalogPulse) private var pulse
     @Environment(\.tapeSample) private var sample
@@ -192,20 +203,22 @@ struct TapeDeck: View {
                             active:active,reduced:reduced)
         let flowing=example ? (sample?.needsFrames ?? (pulse>0)) : transport.needsFrames
         ZStack {
-            TapeDrawing(frame:frame,flowing:!reduced && (flowing || frame.holding),rush:example ? 0:transport.rush)
-            TapeReadout(track:track,frame:frame,rejected:!example && player.seekRejected,
-                        cover:example ? nil:player.cover,example:example,note:example ? nil:player.link.note,
-                        request:!example && player.offersCover ? {player.setOnlineCovers(true)}:nil)
-            if !example && track.target(fraction:0) != nil {
-                TapeControl(track:track,frame:frame,enabled:active && !player.pending && transport.awaiting == nil,input:input)
-                    .frame(width:TapeGeometry.end-TapeGeometry.start+10,height:23)
-                    .position(x:162,y:TapeGeometry.rail)
-            }
+            ZStack {
+                TapeDrawing(frame:frame,flowing:!reduced && (flowing || frame.holding),rush:example ? 0:transport.rush,
+                            taut:track.playing || frame.holding,reach:arrived || reduced ? 1:0)
+                if !example && track.target(fraction:0) != nil {
+                    TapeControl(track:track,frame:frame,enabled:active && !player.pending && transport.awaiting == nil,input:input)
+                        .frame(width:TapeGeometry.end-TapeGeometry.start+10,height:23)
+                        .position(x:162,y:TapeGeometry.rail)
+                }
+            }.tapeSheet()
+            times(frame,rejected:!example && player.seekRejected,note:example ? nil:player.link.note)
+                .position(x:WidgetSize.width/2,y:TapeLabelLayout.times)
         }
-        .frame(width:324,height:148)
+        .frame(width:WidgetSize.width,height:WidgetSize.wide.height)
         .background {
             if active && !example && transport.needsFrames {
-                TapeClock {date in transport.step(at:date)}
+                TapeClock(hurries:transport.hurries) {date in transport.step(at:date)}
                     .frame(width:1,height:1).allowsHitTesting(false).accessibilityHidden(true)
             }
         }
@@ -222,5 +235,36 @@ struct TapeDeck: View {
                 transport.step(at:.now)
             }
         }
+    }
+
+    /// The two ends of the line in numbers, and between them what the line has to say.
+    private func times(_ frame: TapeFrame, rejected: Bool, note: String?) -> some View {
+        let quiet=TapeLabelLayout.quiet(scheme), notice=rejected ? PersonalMusicIssue.seekRejected.title:note
+        return HStack(spacing:CardLook.steps[1]) {
+            Text(frame.seconds.map(PlaybackPosition.clock) ?? "–:––").cardText(.note,quiet)
+                .accessibilityLabel(orbitText("Geçen süre","Elapsed"))
+                .accessibilityValue(frame.seconds.map(PlaybackPosition.clock) ?? orbitText("Bilinmiyor","Unknown"))
+            Spacer(minLength:0)
+            if let notice {
+                Text(notice).cardText(.note,scheme == .light ? Color.rgb(0x8a4b00):InkColor.hex(CardLook.caution)).help(notice)
+                    .transition(.opacity)
+                Spacer(minLength:0)
+            }
+            if let duration=frame.duration {
+                Text(PlaybackPosition.clock(duration)).cardText(.note,quiet)
+                    .accessibilityLabel(orbitText("Toplam süre","Duration"))
+                    .accessibilityValue(PlaybackPosition.clock(duration))
+            }
+        }
+        .frame(width:WidgetSize.width-2*CardLook.inset,height:16)
+        .animation(CardLook.motion(.change,reduced:reduce || motionPaused),value:notice)
+    }
+}
+
+extension View {
+    /// The sheet of the deck on its card. The drawing and the native target for a drag are scaled as one.
+    func tapeSheet() -> some View {
+        frame(width:TapeLabelLayout.sheet.width,height:TapeLabelLayout.sheet.height).scaleEffect(TapeLabelLayout.zoom)
+            .position(x:WidgetSize.width/2,y:TapeLabelLayout.height(TapeLabelLayout.sheet.height/2))
     }
 }

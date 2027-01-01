@@ -284,7 +284,7 @@ private struct CountedPatch: View, Animatable {
     func testTheBarsLookLikeThePaintedBars() throws {
         let palette = SystemPalette(.dark), wide = CGSize(width: 200, height: 10)
         for value in [nil, 0.0, 0.012, 0.4, 1] as [Double?] {
-            let bar = ReadingBars(shares: [value], colors: [palette.lilac], plate: palette.plate, duration: 0.16)
+            let bar = ReadingBars(shares: [value], color: palette.lilac, plate: palette.plate, duration: 0.16)
             let result = distance(try picture(bar, wide), try picture(SystemBar(value: value, color: palette.lilac, height: 10), wide))
             XCTAssertLessThan(result.worst, 0.5, "\(String(describing: value))")
             XCTAssertLessThan(result.mean, 0.008, "\(String(describing: value))")
@@ -292,7 +292,7 @@ private struct CountedPatch: View, Animatable {
         // The window of a test can have coarser pixels than its picture. These columns and lengths are whole in both.
         for (cores, width) in [([0.25, 0.875, 0.5], 150.0), ((1...8).map { Double($0) / 8 }, 152), ((1...12).map { Double($0) / 12 }, 216)] {
             let tall = CGSize(width: width, height: 48)
-            let bars = ReadingBars(shares: cores, colors: [palette.aqua, palette.lilac], plate: palette.plate, upright: true, duration: 0.20)
+            let bars = ReadingBars(shares: cores, color: palette.lilac, busy: palette.warm, plate: palette.plate, upright: true, duration: 0.20)
             let layers = try picture(bars, tall), result = distance(layers, try picture(SensorCores(cores: cores), tall))
             XCTAssertLessThan(result.worst, 0.5, "\(cores.count)")
             XCTAssertLessThan(result.mean, 0.012, "\(cores.count)")
@@ -323,7 +323,7 @@ private struct CountedPatch: View, Animatable {
             let cores = Array(repeating: 0.0, count: count)
             try check("\(count) painted", count, SensorCores(cores: cores).frame(width: room.width, height: room.height).frame(width: 200, height: 90))
             for scale in [0.68, 1, 1.175] {
-                let bars = ReadingBars(shares: cores, colors: [palette.aqua, palette.lilac], plate: palette.plate, upright: true, duration: nil)
+                let bars = ReadingBars(shares: cores, color: palette.lilac, busy: palette.warm, plate: palette.plate, upright: true, duration: nil)
                 try check("\(count) in layers at \(scale)", count, bars.frame(width: room.width, height: room.height).scaleEffect(scale).frame(width: 200, height: 90))
             }
         }
@@ -334,7 +334,7 @@ private struct CountedPatch: View, Animatable {
         defer { Cadence.held = nil }
         let stage = ReadingBarStage(frame: CGRect(x: 0, y: 0, width: 100, height: 48)), white = Color.white.resolve(in: EnvironmentValues())
         func show(_ shares: [Double?]) throws -> [[String]] {
-            stage.show(.init(shares: shares, colors: [white], plate: white, upright: true), over: 0.2)
+            stage.show(.init(shares: shares, color: white, plate: white, upright: true), over: 0.2)
             return try XCTUnwrap(stage.layer?.sublayers).map { $0.sublayers?.first?.animationKeys() ?? [] }
         }
         XCTAssertEqual(try show([0.5, 0.5, 0.5, nil]), [[], [], [], []])
@@ -346,6 +346,36 @@ private struct CountedPatch: View, Animatable {
         XCTAssertEqual(fill.bounds.height * 2, (fill.bounds.height * 2).rounded(), accuracy: 1e-6)
         XCTAssertEqual(motion.duration, 0.2)
         XCTAssertEqual(motion.preferredFrameRateRange.maximum, 30)
+    }
+
+    /// The cores rise one after the other when their card arrives, and never again.
+    func testCoresRiseAsAWaveOnlyOnce() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil; EndlessMotion.held = nil }
+        EndlessMotion.held = .init(media: 5000, date: 820_497_600)
+        let stage = ReadingBarStage(frame: CGRect(x: 0, y: 0, width: 100, height: 48)), white = Color.white.resolve(in: EnvironmentValues())
+        let amber = Color.orange.resolve(in: EnvironmentValues())
+        func show(_ shares: [Double?], grown: Bool = true) throws -> [CALayer] {
+            stage.show(.init(shares: shares, color: white, busy: amber, plate: white, upright: true, grown: grown), over: 0.22)
+            return try XCTUnwrap(stage.layer?.sublayers).compactMap { $0.sublayers?.first }
+        }
+        XCTAssertTrue(try show([0.5, 0.95, 0.7], grown: false).allSatisfy { $0.bounds.height == 0 && $0.animationKeys() == nil })
+        let risen = try show([0.5, 0.95, 0.7]), motions = risen.compactMap { $0.animation(forKey: "bounds.size.height") as? CABasicAnimation }
+        XCTAssertEqual(motions.map(\.beginTime), (0..<3).map { 5000 + CardLook.wave($0, of: 3) })
+        XCTAssertTrue(motions.allSatisfy { $0.fillMode == .backwards && $0.fromValue as? CGFloat == 0 && $0.duration == 0.28 })
+        XCTAssertEqual(risen[1].backgroundColor, amber.cgColor)
+        XCTAssertEqual(risen[2].backgroundColor, white.cgColor)
+        // Another display in the middle of it. The layers are new and go on with the same wave.
+        stage.rebuild()
+        XCTAssertEqual(stage.layer?.sublayers?.last?.sublayers?.first?.animation(forKey: "bounds.size.height")?.beginTime, 5000 + CardLook.wave(2, of: 3))
+        EndlessMotion.held = .init(media: 5001, date: 820_497_601)
+        stage.rebuild()
+        XCTAssertNil(stage.layer?.sublayers?.last?.sublayers?.first?.animationKeys())
+        // A core that runs out of room changes its colour on the way.
+        let later = try show([0.5, 0.95, 0.96])
+        XCTAssertNil(later[0].animationKeys())
+        XCTAssertEqual(Set(later[2].animationKeys() ?? []), ["backgroundColor", "bounds.size.height"])
+        XCTAssertEqual(later[2].backgroundColor, amber.cgColor)
     }
 
     /// SwiftUI asks a short change for its value with every frame of the display. Where the value
@@ -492,7 +522,14 @@ private struct CountedPatch: View, Animatable {
         }
         Cadence.held = true
         NotificationCenter.default.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
-        RunLoop.main.run(until: .now + 0.05)
+        // The news comes with a later turn of the main loop, and on a busy Mac not with the first one. The dial and
+        // the river follow with their next second.
+        func told() -> Bool {
+            stages.filter { !["dial", "river"].contains($0.0) }.allSatisfy { name, stage in
+                motions(stage).allSatisfy { $0.preferredFrameRateRange.maximum < pace(name) }
+            }
+        }
+        for _ in 0..<100 where !told() { RunLoop.main.run(until: .now + 0.05) }
         second()
         for (stage, old) in zip(stages, before) {
             let new = motions(stage.1)

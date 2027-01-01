@@ -133,7 +133,7 @@ final class LinkList {
         open.setIconTextGap(icon!=null?8:9);open.setForeground(gone||read(item)?faint:white);
         var metrics=open.getFontMetrics(open.getFont());String where="";
         // The room that is left beside a scroll bar.
-        int room=(reading?160:192)-(icon!=null?6:0);
+        int room=(reading?156:188)-(icon!=null?6:0);
         if(gone)where=Ui.t("bulunamadı");
         else if(!reading){var parent=new File(item).getParentFile();if(parent!=null&&!card.preview)where=parent.getName();}
         String tail=where.isBlank()?"":"   ·   "+where;

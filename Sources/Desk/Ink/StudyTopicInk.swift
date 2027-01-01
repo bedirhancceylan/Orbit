@@ -5,17 +5,9 @@ import SwiftUI
 /// Further topics repeat the hues as a frame around a darker centre.
 enum StudyTopicInk {
     static let hues = [0xFFAB6C, 0x894AC2, 0x29F1B9, 0xE95CB6, 0xFFEA48, 0xD20143, 0x45A66F, 0xD16F02]
-    private static let blue = [Color.rgb(0x5CC0FF), Color.rgb(0x43B5FF), Color.rgb(0x38A4F2)]
-    private static let white = ChargeTint.RGB(0xFFFFFF), black = ChargeTint.RGB(0x000000)
 
-    private static func hue(_ slot: Int) -> ChargeTint.RGB { .init(hues[slot % hues.count]) }
     static func framed(_ slot: Int?) -> Bool { (slot ?? 0) >= hues.count }
-    static func color(_ slot: Int?) -> Color { slot.map { hue($0).color } ?? blue[1] }
-    static func light(_ slot: Int?) -> Color { slot.map { hue($0).toward(white, 0.5).color } ?? Color.rgb(0xA2E4FF) }
-    private static func fill(_ slot: Int?) -> Gradient {
-        guard let slot else { return Gradient(colors: blue) }
-        return Gradient(colors: [hue(slot).toward(white, 0.08).color, hue(slot).color, hue(slot).toward(black, 0.06).color])
-    }
+    static func color(_ slot: Int?) -> Color { Color.rgb(slot.map { hues[$0 % hues.count] } ?? 0x43B5FF) }
 
     /// Draws a bar from its beginning, the lower or left end, in the order in
     /// which its parts were studied.
@@ -37,10 +29,7 @@ enum StudyTopicInk {
                 piece.fill(Path(area), with: .color(color(part.slot).opacity(0.3)))
                 piece.stroke(Path(area.insetBy(dx: 1, dy: 1)), with: .color(color(part.slot)), lineWidth: 2)
             } else {
-                // Time without a topic keeps one blue across the whole bar.
-                let span = part.slot == nil ? bar : area
-                piece.fill(Path(area), with: .linearGradient(fill(part.slot), startPoint: CGPoint(x: span.midX, y: span.minY),
-                                                             endPoint: CGPoint(x: span.midX, y: span.maxY)))
+                piece.fill(Path(area), with: .color(color(part.slot)))
             }
         }
     }

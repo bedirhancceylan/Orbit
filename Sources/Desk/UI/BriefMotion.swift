@@ -6,11 +6,16 @@ import SwiftUI
 /// as often as the display can show it.
 enum BriefMotion {
     /// Moves one value of a layer. Core Animation plays it, so Orbit paints nothing.
-    @MainActor static func play(_ layer: CALayer, _ key: String, from: Any, to: Any, over duration: TimeInterval) {
+    /// A part that waits for its turn until `began` keeps its first value until then.
+    @MainActor static func play(_ layer: CALayer, _ key: String, from: Any, to: Any, over duration: TimeInterval, began: CFTimeInterval? = nil) {
         let motion = CABasicAnimation(keyPath: key), pace = Float(1 / Cadence.interval(Cadence.scene))
         motion.fromValue = from
         motion.toValue = to
         motion.duration = duration
+        if let began {
+            motion.beginTime = began
+            motion.fillMode = .backwards
+        }
         motion.timingFunction = CAMediaTimingFunction(name: .easeOut)
         motion.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, pace), maximum: pace, preferred: pace)
         layer.add(motion, forKey: key)

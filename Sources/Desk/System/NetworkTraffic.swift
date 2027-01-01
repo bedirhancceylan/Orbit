@@ -5,8 +5,10 @@ struct NetworkRatePair: Equatable {
     let down: MeterReadings.Rate
     let up: MeterReadings.Rate
 
-    init(_ sample: NetworkTrafficFrame.Reading?, bits: Bool, english: Bool = OrbitLanguage.english,
+    init(_ sample: NetworkTrafficFrame.Reading?, bits: Bool, english: Bool? = nil,
          detail: Bool = false) {
+        // Every card writes its numbers like this Mac does. The language of the words does not decide that.
+        let point = english.map { $0 ? "." : "," } ?? OrbitFormat.current.numberLocale.decimalSeparator ?? "."
         guard let sample, sample.down.isFinite, sample.up.isFinite, min(sample.down, sample.up) >= 0 else {
             down = .init(number: "—", unit: "")
             up = down
@@ -41,7 +43,7 @@ struct NetworkRatePair: Equatable {
                 while text.last == "0" { text.removeLast() }
                 if text.last == "." { text.removeLast() }
             }
-            return .init(number: english ? text : text.replacingOccurrences(of: ".", with: ","), unit: unit)
+            return .init(number: text.replacingOccurrences(of: ".", with: point), unit: unit)
         }
         down = show(sample.down)
         up = show(sample.up)

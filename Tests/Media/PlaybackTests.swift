@@ -248,14 +248,22 @@ final class PlaybackTests: XCTestCase {
         XCTAssertNil(session.track)
     }
 
-    func testCassetteLabelDoesNotOverlapReelsOrTape() {
-        XCTAssertEqual([3599,3600,46799,604800].map {TapeLabelLayout.pointSize(for:Double($0))},[29,22,19,16])
-        let deck=TapeGeometry(0.5)
-        let left=162-TapeLabelLayout.width/2
-        let right=162+TapeLabelLayout.width/2
-        XCTAssertGreaterThanOrEqual(left,deck.left.center.x+TapeGeometry.rim+6)
-        XCTAssertLessThanOrEqual(right,deck.right.center.x-TapeGeometry.rim-6)
-        XCTAssertLessThanOrEqual(42+TapeLabelLayout.side/2,TapeGeometry.rail-10)
+    @MainActor func testCassetteLabelDoesNotOverlapReelsOrTape() {
+        let deck=TapeGeometry(0.5), zoom=TapeLabelLayout.zoom, middle=WidgetSize.width/2
+        let gap=(deck.right.center.x-deck.left.center.x)/2-TapeGeometry.rim-0.7
+        XCTAssertGreaterThanOrEqual(gap*zoom-TapeLabelLayout.width/2,5)
+        XCTAssertLessThanOrEqual(TapeLabelLayout.middle+TapeLabelLayout.side/2,TapeLabelLayout.height(TapeGeometry.rail)-10)
+        // The metal of the reels ends at the inset of every card.
+        XCTAssertEqual(middle-(gap+2*(TapeGeometry.rim+0.7))*zoom,CardLook.inset,accuracy:1e-9)
+        XCTAssertEqual(TapeLabelLayout.middle-(TapeGeometry.rim+0.7)*zoom,CardLook.inset,accuracy:1e-9)
+        XCTAssertEqual(TapeLabelLayout.lines("Bir Yaz Gecesi"),2)
+        XCTAssertEqual(TapeLabelLayout.lines("Donaudampfschifffahrt"),1,"No word is torn apart")
+    }
+
+    /// Every side of the deck has the inset of all cards, with a song and without a player.
+    @MainActor func testTheDeckKeepsTheInsetOfEveryCard() throws {
+        try CardInk.check(PersonalPlayer(tile:Tile(Record(kind:.music),preview:true)).environment(\.colorScheme,.dark),"A song")
+        try CardInk.check(PersonalPlayer(tile:Tile(Record(kind:.music))).environment(\.colorScheme,.dark),"No player")
     }
 
     /// A cover that is no square is cut at its sides. It is neither stretched nor framed by bars.

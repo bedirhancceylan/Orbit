@@ -42,10 +42,8 @@ struct LegacyFace: View {
         Group {
             let room=tile.kind.widgetSize.content
             if tile.kind == .music {
-                // Scale the native stage and its AppKit seek target as one.
-                inside.frame(width:324,height:148)
-                    .scaleEffect((tile.size.width-26)/324)
-                    .frame(width:tile.size.width,height:tile.size.height)
+                // The deck keeps its own insets, because its reels are round.
+                inside.frame(width:tile.size.width,height:tile.size.height)
             } else {
                 inside.frame(width:room.width,height:room.height).padding(WidgetSize.inset)
             }

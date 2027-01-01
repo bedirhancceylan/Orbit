@@ -8,7 +8,12 @@ struct TapeDrawing: View {
     let frame: TapeFrame
     var flowing=false
     var rush=0.0
+    /// The motor pulls. Without it the tape gives a little between the reels and the rollers.
+    var taut=false
+    /// How much of the played part is drawn. It grows once, when the first song comes.
+    var reach=1.0
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     private struct Sheet: View, Equatable {
         /// Share of the tape and the look. Nothing else changes a sheet.
@@ -27,19 +32,20 @@ struct TapeDrawing: View {
         return calm
     }
 
-    private func route(_ geometry: TapeGeometry) -> Path {
-        let l=geometry.left, r=geometry.right
-        var path=Path()
-        path.move(to:l.contact)
-        path.addLine(to:l.bend)
-        path.addArc(center:l.guide,radius:TapeGeometry.wheel,
-                    startAngle:.radians(l.angle < 0 ? l.angle+2 * .pi:l.angle),
-                    endAngle:.degrees(90),clockwise:true)
-        path.addLine(to:CGPoint(x:TapeGeometry.end,y:TapeGeometry.rail))
-        path.addArc(center:r.guide,radius:TapeGeometry.wheel,startAngle:.degrees(90),
-                    endAngle:.radians(r.angle),clockwise:true)
-        path.addLine(to:r.contact)
-        return path
+    /// The whole tape, in the shade. Only the played part of it is lit.
+    private struct Ribbon: View, Equatable {
+        let position: Double?
+        let light, taut, reduced: Bool
+        static func == (a:Self,b:Self)->Bool {
+            a.position==b.position && a.light==b.light && a.taut==b.taut && a.reduced==b.reduced
+        }
+        var body: some View {
+            let way=TapeRoute(geometry:TapeGeometry(position ?? 0.5),slack:taut ? 0:TapeRoute.rest)
+            ZStack {
+                way.stroke(.black.opacity(light ? 0.15:0.50),lineWidth:3.8)
+                way.stroke(Color.rgb(light ? 0xb72f29:0xff8477).opacity(0.34),lineWidth:2.35)
+            }.animation(CardLook.travel(reduced:reduced),value:taut)
+        }
     }
 
     private func disk(_ r: Double) -> Path {
@@ -156,12 +162,10 @@ struct TapeDrawing: View {
         let coral=Color.rgb(light ? 0xb72f29:0xff8477)
         let calm=settled,still=calm.geometry,geometry=frame.geometry
         ZStack {
-            Sheet(position:calm.position,light:light) { c in
-                let path=route(still)
-                c.stroke(path,with:.color(.black.opacity(light ? 0.15:0.50)),lineWidth:3.8)
-                c.stroke(path,with:.color(coral.opacity(light ? 0.72:0.69)),lineWidth:2.35)
-            }.equatable()
-            Canvas { c, _ in rail(c,light:light,coral:coral) }
+            Ribbon(position:calm.position,light:light,taut:taut,reduced:reduced).equatable()
+            TapeRail(frame:frame,flowing:flowing,light:light,coral:coral,grip:frame.holding ? 1:0,reach:reach)
+                .animation(CardLook.motion(.press,reduced:reduced),value:frame.holding)
+                .animation(CardLook.motion(.arrive,reduced:reduced)?.delay(0.06),value:reach)
             Sheet(position:calm.position,light:light) { c in
                 for reel in [still.left,still.right] {roller(reel.guide,in:c)}
                 for reel in [still.left,still.right] {pack(reel,in:c)}
@@ -182,18 +186,60 @@ struct TapeDrawing: View {
         .frame(width:324,height:148)
         .allowsHitTesting(false).accessibilityHidden(true)
     }
+}
 
-    /// The played part of the rail, the light that flows along it and the cursor.
-    private func rail(_ c: GraphicsContext, light: Bool, coral: Color) {
+/// The way of the tape. Between a reel and its roller it can hang in a shallow bow.
+struct TapeRoute: Shape {
+    /// Points that it gives while nothing pulls.
+    static let rest=1.6
+    let geometry: TapeGeometry
+    var slack: Double
+    var animatableData: Double { get {slack} set {slack=newValue} }
+
+    /// The middle of the free tape, off its straight line towards the reel.
+    static func bow(_ reel: TapeGeometry.Reel, _ slack: Double) -> CGPoint {
+        // A curve passes halfway between its line and its control point.
+        CGPoint(x:(reel.contact.x+reel.bend.x)/2-reel.normal.x*slack*2,
+                y:(reel.contact.y+reel.bend.y)/2-reel.normal.y*slack*2)
+    }
+    func path(in _: CGRect) -> Path {
+        let l=geometry.left, r=geometry.right
+        var path=Path()
+        path.move(to:l.contact)
+        path.addQuadCurve(to:l.bend,control:Self.bow(l,slack))
+        path.addArc(center:l.guide,radius:TapeGeometry.wheel,
+                    startAngle:.radians(l.angle < 0 ? l.angle+2 * .pi:l.angle),
+                    endAngle:.degrees(90),clockwise:true)
+        path.addLine(to:CGPoint(x:TapeGeometry.end,y:TapeGeometry.rail))
+        path.addArc(center:r.guide,radius:TapeGeometry.wheel,startAngle:.degrees(90),
+                    endAngle:.radians(r.angle),clockwise:true)
+        path.addQuadCurve(to:r.contact,control:Self.bow(r,slack))
+        return path
+    }
+}
+
+/// The played part of the rail, the light that flows along it and the mark of now.
+struct TapeRail: View, Animatable {
+    let frame: TapeFrame
+    let flowing, light: Bool
+    let coral: Color
+    /// 1 while a hand holds the mark.
+    var grip: Double
+    var reach: Double
+    var animatableData: AnimatablePair<Double,Double> {
+        get {.init(grip,reach)}
+        set {grip=newValue.first;reach=newValue.second}
+    }
+    var body: some View { Canvas { c, _ in draw(c) } }
+
+    private func draw(_ c: GraphicsContext) {
         let start=TapeGeometry.start, end=TapeGeometry.end, y=TapeGeometry.rail
         guard let fraction=frame.position else {return}
-        let x=start+(end-start)*fraction
-        let line=Path(roundedRect:CGRect(x:start-0.4,y:y-1.6,width:(end-start)*fraction+0.8,height:3.2),cornerRadius:1.6)
-        c.fill(line,with:.linearGradient(.init(colors:[coral,.rgb(light ? 0x982026:0xffac8e)]),
-                                          startPoint:.init(x:start,y:y),endPoint:.init(x:end,y:y)))
+        let x=start+(end-start)*fraction*reach
+        c.fill(Path(roundedRect:CGRect(x:start-0.4,y:y-1.6,width:x-start+0.8,height:3.2),cornerRadius:1.6),with:.color(coral))
         if flowing {
             let distance=frame.travel.truncatingRemainder(dividingBy:106)
-            let glint=Color.rgb(light ? 0xffdeca:0xffe5cf).opacity(0.82)
+            let glint=Color.rgb(light ? 0xffdeca:0xffe5cf).opacity(0.6)
             for index in -2...4 {
                 let mid=start+distance+Double(index)*106
                 let left=max(start,mid-9),right=min(end,mid+9)
@@ -203,59 +249,89 @@ struct TapeDrawing: View {
                                                  startPoint:.init(x:mid-9,y:y),endPoint:.init(x:mid+9,y:y)))
             }
         }
-        let r=frame.holding ? 6.15:4.55
-        func cursor(_ radius:Double) -> Path {
-            Path(ellipseIn:CGRect(x:x-radius,y:y-radius,width:radius*2,height:radius*2))
+        // Under a finger it is thicker and longer, so the hand does not hide where it stands.
+        let wide=2.15+1.6*grip, high=17.2+4*grip
+        func mark(_ rim:Double) -> Path {
+            Path(roundedRect:CGRect(x:x-wide/2-rim,y:y-high/2-rim,width:wide+2*rim,height:high+2*rim),cornerRadius:wide/2+rim)
         }
-        if frame.holding {c.fill(cursor(9.5),with:.color(coral.opacity(0.25)))}
-        c.fill(cursor(r+1.1),with:.color(.black.opacity(0.55)))
-        c.fill(cursor(r),with:.color(.white))
+        c.fill(mark(1.6),with:.color(light ? .rgb(0xfcfdfd):.rgb(CardLook.ground)))
+        c.fill(mark(0),with:.color(light ? .rgb(0x151920):.rgb(CardLook.text)))
     }
 }
 
-struct TapeReadout: View {
-    let track: PersonalMusicTrack
-    let frame: TapeFrame
-    let rejected: Bool
+/// The song beside its cover, between the two reels. A new song turns the cover over, and its name follows
+/// the same way. It comes from the other side after a step back.
+struct TapeLabel: View {
+    /// The names of the song. The same song from the start is no new one.
+    let song: [String]
+    let title, artist: String
     let cover: CGImage?
     let example: Bool
-    var note: String? = nil
+    /// The player has been told to go on and has not named the next song yet.
+    var waits=false
+    var back=false
     var request: (()->Void)? = nil
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
-        let name=track.title.isEmpty ? orbitText("Parça yok","No track"):track.title
-        let artist=track.artist.isEmpty ? track.identity.source.rawValue:track.artist
-        let ink=Color.rgb(scheme == .light ? 0x922b2b:0xffa69a)
-        let total=frame.duration ?? track.duration ?? frame.seconds
-        let width=TapeLabelLayout.textWidth
-        let center=162+(TapeLabelLayout.gap+TapeLabelLayout.side)/2
-        if !track.title.isEmpty {
-            TapeSleeve(cover:cover,example:example,request:request)
-                .position(x:162-(width+TapeLabelLayout.gap)/2,y:40)
+        let side=back ? -1.0:1.0
+        HStack(spacing:TapeLabelLayout.gap) {
+            ZStack {
+                TapeSleeve(cover:cover,example:example,waits:waits,request:request).id(song)
+                    .transition(reduced ? .opacity:.asymmetric(insertion:.cover(180*side),removal:.cover(-180*side)))
+            }
+            ZStack(alignment:.leading) {
+                VStack(alignment:.leading,spacing:2) {
+                    Text(title).lineLimit(TapeLabelLayout.lines(title)).cardText(.title,scheme == .light ? Color.black:nil).help(title)
+                    if !artist.isEmpty {
+                        Text(artist).cardText(.label,TapeLabelLayout.quiet(scheme)).help(artist)
+                    }
+                }.truncationMode(.tail).id(song)
+                    .transition(reduced ? .opacity:.asymmetric(insertion:.offset(x:8*side).combined(with:.opacity),
+                                                               removal:.offset(x:-8*side).combined(with:.opacity)))
+            }.frame(width:TapeLabelLayout.textWidth,alignment:.leading)
         }
-        let x=track.title.isEmpty ? 162:center
-        Text(name).font(.system(size:15,weight:.semibold)).foregroundStyle(ink)
-            .lineLimit(1).truncationMode(.tail).minimumScaleFactor(0.86).help(name)
-            .frame(width:width,height:19).position(x:x,y:18)
-        Text(frame.seconds.map(PlaybackPosition.clock) ?? "–:––")
-            .font(.system(size:TapeLabelLayout.pointSize(for:total),weight:.semibold,design:.rounded))
-            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.80)
-            .frame(width:width,height:35).position(x:x,y:43)
-        Text(rejected ? PersonalMusicIssue.seekRejected.title:note ?? artist)
-            .foregroundStyle(rejected ? ink:note == nil ? Color.primary.opacity(0.80):Color.rgb(scheme == .light ? 0x8a4b00:0xffc872))
-            .font(.system(size:rejected ? 12:12.5,weight:.medium))
-            .lineLimit(1).truncationMode(.tail).minimumScaleFactor(0.84)
-            .help(rejected ? PersonalMusicIssue.seekRejected.title:artist)
-            .frame(width:rejected ? TapeLabelLayout.width:width,height:16)
-            .position(x:rejected ? 162:x,y:70)
-        if let duration=frame.duration {
-            Text(PlaybackPosition.clock(duration))
-                .font(.system(size:12,weight:.semibold,design:.rounded)).monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.74).foregroundStyle(.primary.opacity(0.79))
-                .frame(width:69,height:28).position(x:282,y:121)
-                .accessibilityLabel(orbitText("Toplam süre","Duration"))
-                .accessibilityValue(PlaybackPosition.clock(duration))
+        .animation(reduced ? .brief(0.14):CardLook.travel(reduced:false),value:song)
+        .frame(width:TapeLabelLayout.width,height:2*TapeLabelLayout.middle)
+    }
+}
+
+/// One side of a cover that turns over. Each of the two is seen for its half of the turn.
+private struct CoverSide: ViewModifier, Animatable {
+    var angle: Double
+    var animatableData: Double { get {angle} set {angle=newValue} }
+    func body(content: Content) -> some View {
+        content.opacity(abs(angle)<90 ? 1:0).rotation3DEffect(.degrees(angle),axis:(x:0,y:1,z:0),perspective:0.4)
+    }
+}
+private extension AnyTransition {
+    static func cover(_ angle: Double) -> AnyTransition {
+        .modifier(active:CoverSide(angle:angle),identity:CoverSide(angle:0))
+    }
+}
+
+/// Play and pause in one shape. The triangle parts into two bars and closes again, also half way.
+struct PlayMark: Shape {
+    /// 0 is the triangle, 1 are the bars.
+    var bars: Double
+    var animatableData: Double { get {bars} set {bars=newValue} }
+    /// The halves of the triangle and the bar that each of them becomes, in shares of the mark.
+    static let halves: [[(play: CGPoint,pause: CGPoint)]] = [
+        [(.init(x:0,y:0),.init(x:0.08,y:0)),(.init(x:0.52,y:0.26),.init(x:0.36,y:0)),
+         (.init(x:0.52,y:0.74),.init(x:0.36,y:1)),(.init(x:0,y:1),.init(x:0.08,y:1))],
+        [(.init(x:0.5,y:0.25),.init(x:0.64,y:0)),(.init(x:1,y:0.5),.init(x:0.92,y:0)),
+         (.init(x:1,y:0.5),.init(x:0.92,y:1)),(.init(x:0.5,y:0.75),.init(x:0.64,y:1))]
+    ]
+    func path(in rect: CGRect) -> Path {
+        var path=Path()
+        for half in Self.halves {
+            path.addLines(half.map { point in
+                CGPoint(x:rect.minX+rect.width*(point.play.x+(point.pause.x-point.play.x)*bars),
+                        y:rect.minY+rect.height*(point.play.y+(point.pause.y-point.play.y)*bars))
+            })
+            path.closeSubpath()
         }
+        return path
     }
 }

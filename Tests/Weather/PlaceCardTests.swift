@@ -215,7 +215,7 @@ final class PlaceCardTests: XCTestCase {
             let linear = color.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
             return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
         }
-        for (ground, ice, number) in [(0x090B10, 0x65E7E1, 0xF7F9FC), (0xFFFFFF, 0x006D72, 0x151920)] {
+        for (ground, ice, number) in [(CardLook.ground, CardLook.accent, CardLook.text), (0xFFFFFF, 0x096B58, 0x151920)] {
             let cell = light(zip(parts(ground), parts(ice)).map { $0 * (1 - most) + $1 * most }), text = light(parts(number))
             XCTAssertGreaterThan((max(cell, text) + 0.05) / (min(cell, text) + 0.05), 4.5)
         }

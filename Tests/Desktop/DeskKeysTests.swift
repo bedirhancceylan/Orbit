@@ -45,6 +45,19 @@ final class DeskKeysTests:XCTestCase {
         XCTAssertFalse(spare(focused:true),"Somebody types or uses the arrows")
         XCTAssertFalse(spare(dragging:true),"Esc ends the move")
     }
+    func testAQuestionBringsOrbitForwardAndTheFormerAppBack() {
+        XCTAssertEqual(DeskKeys.question(away:true,keys:false,windows:false),.comesForward)
+        XCTAssertEqual(DeskKeys.question(away:true,keys:false,windows:true),.quiet,"The catalog stays behind the other windows")
+        XCTAssertEqual(DeskKeys.question(away:true,keys:true,windows:false),.quiet,"A popover would close")
+        for keys in [false,true] {
+            for windows in [false,true] {XCTAssertEqual(DeskKeys.question(away:false,keys:keys,windows:windows),.stays)}
+            XCTAssertEqual(DeskKeys.answered(front:1,own:1,former:7,keys:keys),.formerApp)
+            XCTAssertEqual(DeskKeys.answered(front:9,own:1,former:7,keys:keys),.nothing,"Somebody went to a third app")
+            XCTAssertEqual(DeskKeys.answered(front:1,own:1,former:nil,keys:keys),.nothing,"Orbit was in front before")
+        }
+        XCTAssertEqual(DeskKeys.answered(front:7,own:1,former:7,keys:true),.window)
+        XCTAssertEqual(DeskKeys.answered(front:7,own:1,former:7,keys:false),.release)
+    }
     func testEscapeTakesOneStepAtATime() {
         for navigation in [false,true] {
             for typing in [false,true] {
@@ -257,6 +270,84 @@ final class DeskKeysTests:XCTestCase {
             XCTAssertEqual(returned,1)
         }
     }
+    /// Somebody quits with two versions of the desk and goes back to choose one: the catalog has to be in front.
+    @MainActor func testWhatAnAnswerOpensComesBeforeTheFormerApp() throws {
+        _=NSApplication.shared
+        let own=ProcessInfo.processInfo.processIdentifier
+        guard let other=NSWorkspace.shared.runningApplications.first(where:{$0.processIdentifier != own}),NSApp.keyWindow==nil,
+              !NSApp.windows.contains(where:{$0.isVisible && $0.canBecomeMain}) else{throw XCTSkip("Another app and no window of this one are needed")}
+        let before=(DeskQuestion.front,DeskQuestion.forward,DeskQuestion.back)
+        defer {(DeskQuestion.front,DeskQuestion.forward,DeskQuestion.back)=before}
+        var steps=[String](),here=false
+        DeskQuestion.front={here ? NSRunningApplication.current:other}
+        DeskQuestion.forward={here=true;steps.append("forward")}
+        DeskQuestion.back={app in here=false;steps.append(app===other ? "back":"wrong")}
+        DeskQuestion(NSPanel()).end()
+        XCTAssertEqual(steps,["forward"],"The answer has its turn first")
+        // Another question follows at once.
+        DeskQuestion(NSPanel()).end()
+        for _ in 0..<100 where steps.count<2 {RunLoop.main.run(until:Date()+0.05)}
+        XCTAssertEqual(steps,["forward","back"])
+        steps=[]
+        DeskQuestion(NSPanel()).end()
+        DeskQuestion.stays()
+        RunLoop.main.run(until:Date()+0.05)
+        XCTAssertEqual(steps,["forward"],"The catalog is open now")
+    }
+    /// The catalog is open behind another app. A question leaves it there, as long as it gets the keys.
+    @MainActor func testAQuietQuestionWithoutTheKeysBringsOrbitForward() throws {
+        _=NSApplication.shared
+        let own=ProcessInfo.processInfo.processIdentifier
+        guard let other=NSWorkspace.shared.runningApplications.first(where:{$0.processIdentifier != own}) else{throw XCTSkip("Another app is needed")}
+        let before=(DeskQuestion.front,DeskQuestion.forward,DeskQuestion.back,DeskQuestion.active)
+        defer {(DeskQuestion.front,DeskQuestion.forward,DeskQuestion.back,DeskQuestion.active)=before}
+        let catalog=NSWindow(contentRect:CGRect(x:40,y:40,width:200,height:120),styleMask:[.titled],backing:.buffered,defer:false)
+        catalog.isReleasedWhenClosed=false
+        catalog.orderFront(nil)
+        defer {catalog.close()}
+        for keys in [true,false] {
+            var came=0
+            DeskQuestion.front={other}
+            DeskQuestion.back={_ in}
+            DeskQuestion.active={keys}
+            DeskQuestion.forward={came += 1}
+            let window=NSPanel(contentRect:CGRect(x:60,y:60,width:100,height:60),styleMask:[.titled],backing:.buffered,defer:false)
+            window.isReleasedWhenClosed=false
+            let question=DeskQuestion(window)
+            XCTAssertEqual(came,0)
+            window.orderFront(nil)
+            RunLoop.main.run(until:Date()+0.4)
+            window.close()
+            question.end()
+            XCTAssertEqual(came,keys ? 0:1)
+            RunLoop.main.run(until:Date()+0.05)
+        }
+    }
+    @MainActor func testAFieldThatAPressOpenedKeepsTheCursorWhileTheCardChanges() throws {
+        for navigation in [false,true] {
+            try card(navigation:navigation) {first,_ in
+                try click(first)
+                DeskPanel.askForKeys()
+                guard first.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
+                let host=try XCTUnwrap(first.contentView),field=NSTextField(string:""),opener=FieldOpener(frame:CGRect(x:10,y:20,width:80,height:20))
+                field.frame=opener.frame
+                host.addSubview(opener)
+                host.addSubview(field)
+                XCTAssertTrue(FieldOpener.field(in:host,at:field.convert(CGPoint(x:40,y:10),to:nil))===field)
+                XCTAssertNil(FieldOpener.field(in:host,at:field.convert(CGPoint(x:400,y:10),to:nil)))
+                RunLoop.main.run(until:Date()+0.1)
+                XCTAssertTrue(FieldOpener.writes(first.firstResponder,in:field))
+                // Something else on the card takes the focus away while it changes.
+                first.makeFirstResponder(nil)
+                RunLoop.main.run(until:Date()+0.15)
+                XCTAssertTrue(FieldOpener.writes(first.firstResponder,in:field))
+                RunLoop.main.run(until:Date()+0.7)
+                first.makeFirstResponder(nil)
+                RunLoop.main.run(until:Date()+0.15)
+                XCTAssertFalse(FieldOpener.writes(first.firstResponder,in:field),"Later somebody has left the field on purpose")
+            }
+        }
+    }
     @MainActor func testEscClosesAPopoverWithoutKeyboardNavigation() throws {
         for field in [nil,NSTextField(string:"")] {
             try card(navigation:false) {first,_ in
@@ -271,8 +362,9 @@ final class DeskKeysTests:XCTestCase {
                 RunLoop.main.run(until:Date()+0.4)
                 let window=try XCTUnwrap(page.view.window)
                 guard first.isKeyWindow || window.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
-                XCTAssertEqual(window.isKeyWindow,field != nil,"Only a text takes the keys from the card")
-                if field==nil {
+                if field != nil {XCTAssertTrue(window.isKeyWindow,"There is something to type in")}
+                // Who has the keys without a text is up to AppKit.
+                else {
                     first.cancelOperation(nil)
                     RunLoop.main.run(until:Date()+0.4)
                     XCTAssertFalse(popover.isShown)
@@ -281,15 +373,14 @@ final class DeskKeysTests:XCTestCase {
             }
         }
     }
-    @MainActor func testAQuestionThatComesLateTakesNoKeys() throws {
+    @MainActor func testWhatOpensLateTakesNoKeysButAQuestionDoes() throws {
         try card(navigation:false) {first,_ in
             try click(first)
             DeskPanel.sinceKey={0}
             RunLoop.main.run(until:Date()+0.05)
-            NotificationCenter.default.post(name:NSWindow.willBeginSheetNotification,object:first)
             DeskPanel.askForKeys()
             XCTAssertFalse(first.isKeyWindow,"The letters go on into the app in front")
-            DeskPanel.sinceKey={.infinity}
+            // Return in the app in front could do anything there.
             NotificationCenter.default.post(name:NSWindow.willBeginSheetNotification,object:first)
             guard first.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
         }

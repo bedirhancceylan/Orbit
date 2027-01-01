@@ -170,7 +170,7 @@ extension Desktop: UNUserNotificationCenterDelegate {
 
         Enter minutes, m:ss or h:mm:ss. In Study Focus, enter a topic and start the timer. Open History to see each day by topic and session. Sleep pauses focus.
         """)
-        NSApp.activate(ignoringOtherApps:true);alert.runModal()
+        alert.runInFront()
     }
 }
 private struct LimitAccountSettings:View {

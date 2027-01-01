@@ -1,0 +1,157 @@
+# Follows a trial branch step by step on disposable Macs. Publishes nothing.
+name: Orbit live
+on:
+  push:
+    branches: ['check/**']
+permissions:
+  contents: read
+  checks: write
+concurrency:
+  group: orbit-live-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  live:
+    if: github.repository == 'bedirhancceylan/Orbit'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{mac: macos-26, role: tests}, {mac: macos-26, role: pictures}]
+    runs-on: ${{ matrix.mac }}
+    continue-on-error: true
+    timeout-minutes: 90
+    env:
+      ROLE: ${{ matrix.role }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          echo "END=$(($(date +%s)+4500))" >> "$GITHUB_ENV"
+          cp .github/measure/live.py "$RUNNER_TEMP/live.py"
+      - name: Round 1
+        run: python3 -I "$RUNNER_TEMP/live.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.role == 'pictures'
+        with:
+          name: live-1
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Round 2
+        run: python3 -I "$RUNNER_TEMP/live.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.role == 'pictures'
+        with:
+          name: live-2
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Round 3
+        run: python3 -I "$RUNNER_TEMP/live.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.role == 'pictures'
+        with:
+          name: live-3
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Round 4
+        run: python3 -I "$RUNNER_TEMP/live.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.role == 'pictures'
+        with:
+          name: live-4
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Round 5
+        run: python3 -I "$RUNNER_TEMP/live.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.role == 'pictures'
+        with:
+          name: live-5
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Round 6
+        run: python3 -I "$RUNNER_TEMP/live.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.role == 'pictures'
+        with:
+          name: live-6
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Round 7
+        run: python3 -I "$RUNNER_TEMP/live.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.role == 'pictures'
+        with:
+          name: live-7
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Round 8
+        run: python3 -I "$RUNNER_TEMP/live.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.role == 'pictures'
+        with:
+          name: live-8
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Round 9
+        run: python3 -I "$RUNNER_TEMP/live.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.role == 'pictures'
+        with:
+          name: live-9
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Round 10
+        run: python3 -I "$RUNNER_TEMP/live.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.role == 'pictures'
+        with:
+          name: live-10
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Round 11
+        run: python3 -I "$RUNNER_TEMP/live.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.role == 'pictures'
+        with:
+          name: live-11
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Round 12
+        run: python3 -I "$RUNNER_TEMP/live.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.role == 'pictures'
+        with:
+          name: live-12
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Round 13
+        run: python3 -I "$RUNNER_TEMP/live.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.role == 'pictures'
+        with:
+          name: live-13
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Round 14
+        run: python3 -I "$RUNNER_TEMP/live.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.role == 'pictures'
+        with:
+          name: live-14
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: ignore
+          retention-days: 1

@@ -21,7 +21,7 @@ final class CardSheet extends JPanel {
 
     private CardSheet(JComponent card,JComponent head,JComponent body,String detail,boolean waits){
         super(new BorderLayout(8,8));this.card=card;this.waits=waits;setOpaque(false);
-        if(card.getInsets().left==0)setBorder(BorderFactory.createEmptyBorder(14,18,14,18));
+        if(card.getInsets().left==0)setBorder(BorderFactory.createEmptyBorder(CardLook.INSET,CardLook.INSET,CardLook.INSET,CardLook.INSET));
         before=KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
         var layout=(BorderLayout)card.getLayout();middle=layout.getLayoutComponent(BorderLayout.CENTER);
         for(var part:card.getComponents())if(part.isVisible()){below.add(part);part.setVisible(false);}
@@ -223,7 +223,7 @@ final class CardSheet extends JPanel {
         }
         @Override protected void paintComponent(Graphics original){
             var g=(Graphics2D)original.create();Cards.quality(g);int w=getWidth(),h=getHeight();
-            if(chosen){g.setColor(CardStyle.TRACK);g.fillRoundRect(0,1,w-2,h-2,14,14);}
+            if(chosen){g.setColor(CardLook.ACTIVE);g.fillRoundRect(0,1,w-2,h-2,18,18);}
             g.setFont(CardStyle.font(Font.PLAIN,12));g.setColor(Tools.faint);
             var small=g.getFontMetrics();String detail=CardStyle.fit(small,choice.detail,w/2-16);
             int end=w-10-small.stringWidth(detail);g.drawString(detail,end,h/2+4);
