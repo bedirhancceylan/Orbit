@@ -87,6 +87,28 @@ public final class DesktopSmoke {
             finally{Ink.reduced=false;}
         });
     }
+    /** The page with the laps covers the card. The time in its head runs like the card did, and rests with the watch. */
+    private static void laps() throws Exception {
+        var watch=tile("stopwatch","time.carried","61000","time.laps","30000,60000");var view=(JComponent)watch.view();
+        var drawn=new int[1];var usual=RepaintManager.currentManager(view);
+        step(()->{
+            // Only one clock runs at a time.
+            TimerGate.live().forEach(clock->{if(clock.running())TimerGate.blocker(null).pause();});
+            RepaintManager.setCurrentManager(new RepaintManager(){
+                @Override public void addDirtyRegion(JComponent part,int x,int y,int w,int h){if(part.getClass().getSimpleName().equals("Total"))drawn[0]++;super.addDirtyRegion(part,x,y,w,h);}
+            });
+            TimeCards.resumeRecovered(view);InteractionTest.click(view,157*view.getWidth()/320,132*view.getHeight()/168);
+        });
+        try{
+            keyboard(watch,at->at==button(watch,"Kapat"),"The laps");
+            int[] seen=new int[1];step(()->seen[0]=drawn[0]);Thread.sleep(600);
+            step(()->check(drawn[0]-seen[0]>12,"The time above the laps moved "+(drawn[0]-seen[0])+" times in 600 ms"));
+            step(()->TimeCards.pauseRunning(view));Thread.sleep(100);step(()->seen[0]=drawn[0]);Thread.sleep(300);
+            step(()->check(drawn[0]==seen[0],"A watch that stands still is drawn again"));
+            step(()->button(watch,"Kapat").doClick(0));step(()->check(view.isVisible()&&!CardSheet.open(watch.surface()),"The card does not come back"));
+        }finally{step(()->RepaintManager.setCurrentManager(usual));}
+        step(()->watch.window().setVisible(false));
+    }
     /** What only a real window can show: the keyboard, long lists and pages that lie above a card. */
     private static void pages() throws Exception {
         step(()->app.language(Ui.Mode.TR));study();
@@ -156,6 +178,7 @@ public final class DesktopSmoke {
             check(path.length>0&&((JPopupMenu)path[0]).getComponentCount()==2,"Files and folders");MenuSelectionManager.defaultManager().clearSelectedPath();
         });
 
+        laps();
         var watch=tile("stopwatch");step(()->CardSheet.show(watch.surface(),"Tur süreleri",new JLabel()));
         remove(watch);step(()->check(CardSheet.waiting(watch.view()),"No question above an open page"));
         // A press at the place of the entry that was chosen just before does not answer.

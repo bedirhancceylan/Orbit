@@ -126,10 +126,15 @@ final class CardSheet extends JPanel {
     }
 
     /** Something to read, like the laps of the stopwatch. */
-    static void show(JComponent card,String title,JComponent body){
+    static void show(JComponent card,String title,JComponent body){show(card,title,Tools.panel(null),body);}
+    /** The same with a figure beside the title, which takes all the room up to the way out. */
+    static void show(JComponent card,String title,JComponent figure,JComponent body){
         if(busy(card))return;
         var leave=enter(Tools.small("Kaldır","Kapat",()->leave(card)));
-        new CardSheet(card,Tools.row(Tools.text(title,15,Tools.white),leave),body,"",false).getAccessibleContext().setAccessibleName(Ui.t(title));
+        var line=Tools.panel(new BorderLayout(8,0));line.add(Tools.text(title,15,Tools.white),BorderLayout.WEST);line.add(figure);
+        var sheet=new CardSheet(card,Tools.row(line,leave),body,"",false);sheet.getAccessibleContext().setAccessibleName(Ui.t(title));
+        // Nothing in such a list takes the focus, so its keys work from the whole page.
+        if(body instanceof RowList list)list.keys(sheet);
         SwingUtilities.invokeLater(leave::requestFocusInWindow);
     }
 
