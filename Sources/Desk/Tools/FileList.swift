@@ -168,21 +168,27 @@ import UniformTypeIdentifiers
             lose(path)
             return
         }
-        let note = WorkNotice.waiting(name(path))
-        reach.press(path, on: tile.id, check, slow: { [weak self] in self?.notice = note }, then: { [weak self] answer in
+        let note = WorkNotice.waiting(name(path)), before = notice?.id
+        reach.press(path, on: tile.id, check, slow: { [weak self] in
+            if let self, !undoes(since: before) { notice = note }
+        }, then: { [weak self] answer in
             guard let self else { return }
             if notice?.id == note.id { notice = nil }
             // Taken off the card in the meantime.
             guard tile.workItems.contains(path) else { return }
+            let quiet = undoes(since: before)
             switch answer {
             case .yes:
                 found(path)
                 go()
+            case .no where quiet: missing.insert(path)
             case .no: lose(path)
-            case .silent: notice = .unreachable(name(path), app: apps)
+            case .silent: if !quiet { notice = .unreachable(name(path), app: apps) }
             }
         })
     }
+    /// Another entry was taken off while the disk was asked. Only this line can bring it back, so a late answer leaves it.
+    private func undoes(since press: UUID?) -> Bool { notice.map { $0.undoes && $0.id != press } ?? false }
     private func found(_ path: String) {
         missing.remove(path)
         if notice?.tone == .bad { notice = nil }

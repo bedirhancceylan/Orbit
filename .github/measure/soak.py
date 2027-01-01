@@ -6,6 +6,7 @@ soak.py TAG MINUTES"""
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -96,6 +97,8 @@ def restart(count, hidden=False, warm=22, only=None):
     run("pkill", "-x", "Orbit")
     time.sleep(2)
     seed(count, hidden, only)
+    shutil.rmtree(APP, ignore_errors=True)
+    run("ditto", BUILDS[build], APP, check=True)
     run("open", APP)
     time.sleep(warm)
     if not pid("Orbit"):
@@ -120,16 +123,34 @@ run("killall", "cfprefsd")
 time.sleep(2)
 print(run("swift", "-e", MOTION).strip(), flush=True)
 
-if tag.startswith("/"):  # A build of this branch.
-    run("ditto", tag, "/Applications/Orbit.app", check=True)
-else:
-    run("curl", "-fsSL", "-o", "/tmp/orbit.zip", f"https://github.com/bedirhancceylan/Orbit/releases/download/{tag}/Orbit-macOS.zip", check=True)
-    run("ditto", "-x", "-k", "/tmp/orbit.zip", "/Applications", check=True)
+# The release and this branch take turns on one Mac, so a slower machine or a busy minute meets both.
+run("curl", "-fsSL", "-o", "/tmp/orbit.zip", "https://github.com/bedirhancceylan/Orbit/releases/download/orbit-mac-133/Orbit-macOS.zip", check=True)
+run("ditto", "-x", "-k", "/tmp/orbit.zip", "/tmp/release", check=True)
+BUILDS, build = {"old": "/tmp/release/Orbit.app", "new": tag}, "old"
 run("defaults", "write", "local.kiyi.desktop", "Orbit.Active.Declined", "-bool", "true")
-print(run("sw_vers").replace("\n", " "), run("sysctl", "-n", "machdep.cpu.brand_string").strip(), run("sysctl", "-n", "hw.ncpu").strip(), "cores", tag)
+# The release must not find a newer one in the middle of the measurement.
+subprocess.run(["sudo", "tee", "-a", "/etc/hosts"], input="127.0.0.1 github.com api.github.com release-assets.githubusercontent.com\n", capture_output=True, text=True)
+print(run("sw_vers").replace("\n", " "), run("sysctl", "-n", "machdep.cpu.brand_string").strip(), run("sysctl", "-n", "hw.ncpu").strip(), "cores")
 print("state\tOrbit CPU %\tWindowServer CPU %\tmemory MB\tthreads\topen files", flush=True)
-restart(1)  # The first start of the installed app is slower than any later one.
-for n in range(len(CARDS)):
-    restart(len(CARDS), warm=11, only=n)
-    run("osascript", "-e", 'tell application "Finder" to activate')
-    watch(f"{n} {CARDS[n][0]} {CARDS[n][1] or '-'} {'ink' if CARDS[n][2] else ''}", 18)
+try:
+    for build in BUILDS:
+        restart(1)  # The first start of a build is slower than any later one.
+    run("pkill", "-x", "Orbit")
+    time.sleep(6)
+    server = pid("WindowServer")
+    drawn, start = seconds(server), time.time()
+    time.sleep(20)
+    print(f"no Orbit\t0\t{(seconds(server) - drawn) / (time.time() - start) * 100:.2f}", flush=True)
+    for turn in (1, 2):
+        for count in (5, 10, 20, 34):
+            for build in (("old", "new") if turn == 1 else ("new", "old")):
+                restart(count, warm=18)
+                run("osascript", "-e", 'tell application "Finder" to activate')
+                watch(f"desk {count} {build} {turn}", 30)
+    for n in (6, 3, 8, 4, 13, 7, 0, 2, 11, 12, 9):
+        for build in BUILDS:
+            restart(len(CARDS), warm=11, only=n)
+            run("osascript", "-e", 'tell application "Finder" to activate')
+            watch(f"card {n} {CARDS[n][0]} {CARDS[n][1] or '-'} {'ink' if CARDS[n][2] else ''} {build}", 18)
+finally:
+    run("sudo", "sed", "-i", "", "/127.0.0.1 github.com/d", "/etc/hosts")

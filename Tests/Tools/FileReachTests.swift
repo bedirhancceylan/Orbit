@@ -24,7 +24,8 @@ final class FileReachTests: XCTestCase {
         }
     }
     @MainActor private final class Log {
-        var answers = [FileReach.Answer](), slow = 0
+        var answers = [FileReach.Answer](), slow = 0, shown = true
+        func leave() { shown = false }
         func wait(for count: Int) async {
             for _ in 0..<500 where answers.count < count { try? await Task.sleep(for: .milliseconds(10)) }
         }
@@ -79,6 +80,21 @@ final class FileReachTests: XCTestCase {
         let answers = await log.answers, slow = await log.slow
         XCTAssertEqual(answers, [.yes])
         XCTAssertEqual(slow, 1)
+    }
+    /// The card was taken off the desk while its disk was silent.
+    func testALateAnswerDoesNothingForACardThatIsGone() async {
+        let disk = Disk(), reach = await FileReach(patience: 30, hint: 0.1), log = await Log(), card = card, share = share
+        await reach.press(share, on: card, shown: { log.shown }, { disk.read($0) }, slow: { log.slow += 1 }, then: { log.answers.append($0) })
+        await log.leave()
+        try? await Task.sleep(for: .milliseconds(200))
+        disk.answer()
+        // The same file from a card that is still there, as a sign that the first answer has come.
+        await reach.press(share, on: UUID(), { disk.read($0) }, then: { log.answers.append($0) })
+        await log.wait(for: 1)
+        try? await Task.sleep(for: .milliseconds(50))
+        let answers = await log.answers, slow = await log.slow
+        XCTAssertEqual(answers, [.yes], "Only the card that is there")
+        XCTAssertEqual(slow, 0)
     }
     func testAShareIsOneDisk() {
         XCTAssertEqual(FileReach.disk("/Volumes/Okul/a/b.pdf"), FileReach.disk("/Volumes/Okul/c.pdf"))
