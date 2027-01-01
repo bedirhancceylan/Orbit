@@ -36,7 +36,8 @@ extension ClockTile {
                               stand:ClockBreakWait(elapsed:elapsed,period:stand,from:from.stand,back:snooze.stand),
                               every:(eyes/60,stand/60),elapsed:elapsed,running:run.running,run:arrival) {breakControls}.transition(.opacity)
                 }
-            }.animation(CardLook.motion(.arrive,reduced:!moving),value:reminder == nil)
+            // An answer with a key is there at once.
+            }.animation(CardLook.motion(.arrive,reduced:!moving || NSApp?.currentEvent?.type == .keyDown),value:reminder == nil)
         }
         .overlay(alignment:.topLeading) {BreakTaken(from:from,still:!moving)}
         .onChange(of:visible){_,_ in lastStep=nil}
