@@ -146,7 +146,7 @@ struct ReleaseNoticeView: View {
             }
             ForEach(entries, id: \.self) { entry in
                 HStack(alignment: .firstTextBaseline, spacing: 9) {
-                    Circle().fill(style.gold).frame(width: 5, height: 5).offset(y: -2).accessibilityHidden(true)
+                    Circle().fill(style.muted).frame(width: 5, height: 5).offset(y: -2).accessibilityHidden(true)
                     Text(entry.text).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -157,7 +157,7 @@ struct ReleaseNoticeView: View {
         VStack(alignment: .leading, spacing: 7) {
             Text(desk.releaseActivity ?? ReleaseMenuState.installing.title).font(ShellStyle.action).monospacedDigit()
             GeometryReader { area in
-                Capsule().fill(style.hover).overlay(alignment: .leading) {
+                Capsule().fill(style.control).overlay(alignment: .leading) {
                     Capsule().fill(style.accent)
                         .frame(width: area.size.width * (desk.releaseState?.installing == true ? 1 : desk.releaseProgress ?? 0.03))
                         .animation(.easeOut(duration: 0.25), value: desk.releaseProgress)

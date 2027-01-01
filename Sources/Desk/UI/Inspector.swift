@@ -99,7 +99,7 @@ struct Inspector:View {
                 Text(tile.modeTitle).font(.system(size:15,weight:.semibold)).lineLimit(2).minimumScaleFactor(0.82)
             }.frame(maxWidth:.infinity,alignment:.leading)
             Button {entry.toggleFavorite(in:desk)} label:{
-                Image(systemName:star ? "star.fill":"star").foregroundStyle(star ? style.gold:style.muted)
+                Image(systemName:star ? "star.fill":"star").foregroundStyle(star ? style.accent:style.muted)
             }.accessibilityLabel(starLabel).help(starLabel).disabled(!desk.writable)
             Button {desk.togglePin(tile)} label:{Image(systemName:pinned ? "pin.fill":"pin")}
                 .help(quick).accessibilityLabel(quick).disabled(!desk.writable)

@@ -45,7 +45,7 @@ struct CatalogPreview:View {
                 .accessibilityHidden(tile.isPreview)
             Button {entry.toggleFavorite(in:desk)} label:{
                 Image(systemName:star ? "star.fill":"star").font(.system(size:17))
-                    .foregroundStyle(star ? style.gold:style.text)
+                    .foregroundStyle(star ? style.accent:style.text)
             }.help(starLabel).accessibilityLabel(entry.actionLabel(starLabel)).disabled(desk.isReadOnly)
         }.buttonStyle(ShellButton(.icon))
     }
