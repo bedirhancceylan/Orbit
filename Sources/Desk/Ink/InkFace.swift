@@ -383,6 +383,11 @@ extension LimitReading {
         })
     }
 }
+extension Tile {
+    /// A cover stops the waves without changing the provider sessions' visibility.
+    func showsQuotaMotion(visible:Bool)->Bool {visible && !covered}
+}
+
 /// Each provider keeps its own session, failure, retry and sign-out. Only the
 /// selection and the drawing are shared.
 private struct InkLimits:View {
@@ -454,14 +459,15 @@ private struct InkLimits:View {
         }
     }
     @ViewBuilder private func face(at date:Date)->some View {
+        let live=tile.showsQuotaMotion(visible:visible)
         if tile.ringProviders.count==2 && inspecting==nil {
             PairedLimits(providers:tile.ringProviders,
                          data:Dictionary(uniqueKeysWithValues:linked.map{($0,ring($0,at:date))}),
-                         live:visible,select:select,date:date,browserFailure:browserFailure)
+                         live:live,select:select,date:date,browserFailure:browserFailure)
         } else {
             let provider=focus,session=session(provider)
             let retry=provider.live ? LimitClock.retry(session.retryAt,at:date):nil
-            InkMotion(state:state(provider,at:date),visible:visible){_ in
+            InkMotion(state:state(provider,at:date),visible:live){_ in
                 if retry==nil {select(provider)}
             }.id(page).overlay(alignment:.top) {
                 if let retry,let data=session.reading,!data.isStale(at:date) {
