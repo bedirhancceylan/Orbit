@@ -75,7 +75,10 @@ struct LimitReading: Equatable, Sendable {
               value.doubleValue.isFinite else {return nil}
         return value.doubleValue
     }
-    func isStale(at now: Date) -> Bool { now < date || now.timeIntervalSince(date) >= 900 }
+    /// A card reads its clock once a second, so a reading that just arrived can lie a
+    /// moment ahead of it. Much further ahead means that the clock was set back.
+    static func holds(_ measured: Date, at now: Date) -> Bool { (-5..<900).contains(now.timeIntervalSince(measured)) }
+    func isStale(at now: Date) -> Bool { !Self.holds(date, at: now) }
 
     /// Select only the Codex bucket. A missing value must never become a full allowance.
     static func parse(_ payload: [String:Any], now: Date = .now) throws -> Self {
@@ -138,7 +141,7 @@ extension LimitReading {
         let format=OrbitFormat.current
         func display(_ index:Int,_ label:String,_ remaining:Double?,_ reset:Date?,_ measured:Date?=nil)->LimitWindowDisplay {
             let stamp=measured ?? date
-            let stale=now<stamp || now.timeIntervalSince(stamp)>=900
+            let stale = !LimitReading.holds(stamp,at:now)
             let expired=reset.map{$0<=now} ?? false
             let renewal=expired ? orbitText("Yenileniyor","Refreshing"):reset.map {
                 format.date($0,zone:zone,template:"d MMM")+" · "+format.time($0,zone:zone)
