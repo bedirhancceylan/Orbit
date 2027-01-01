@@ -174,23 +174,32 @@ final class CardRulerTests: XCTestCase {
         }
         @MainActor func measured() -> Bool { usage.tile.meterSession.snapshot?.system.contains { $0.number != nil } == true }
         // On the tab that is chosen already. A card takes its first reading once its window has read an event.
-        try press(168, 31)
+        try press(191, 33)
         let end = Date.now + 10
         while !measured(), Date.now < end { takeEvents(for: 0.1) }
         XCTAssertTrue(measured(), "The card never got a reading")
         XCTAssertEqual(frame.minX, other.minX)
         XCTAssertEqual(frame.minY - other.maxY, 12, accuracy: 0.5)
         var rows = ["tab\twindow\tvisible\tcorner residue\troundness\tneighbour"]
-        for (name, x) in [("now", CGFloat(168)), ("minute", CGFloat(256))] {
+        for (name, x) in [("now", CGFloat(191)), ("minute", CGFloat(256))] {
             // The middle of one half of the switch at the top of the card.
-            try press(x, 31)
+            try press(x, 33)
             takeEvents(for: 0.5)
             let file = folder.appendingPathComponent("usage-" + name + ".png")
             let picture = try shot(usage, radius: usage.tile.cardRadius * usage.tile.scale, to: file)
-            // Beside the words of the right half: light when it is chosen.
+            // The selected plate is brighter than the track in both finishes.
+            // Sample both plates above the glyphs. Their widths follow the language.
             let bitmap = try XCTUnwrap(NSBitmapImageRep(data: Data(contentsOf: file)))
-            let half = bitmap.colorAt(x: Int(217 * zoom * picture.scale), y: Int(31 * zoom * picture.scale))?.brightnessComponent ?? 0
-            XCTAssertEqual(half > 0.6, name == "minute", "The tab did not change")
+            func plate(_ centre: Int) throws -> CGFloat {
+                let readings = try (-5...5).map { offset -> CGFloat in
+                    let px = Int(CGFloat(centre + offset) * zoom * picture.scale)
+                    return try XCTUnwrap(bitmap.colorAt(x: px, y: Int(24 * zoom * picture.scale))?.usingColorSpace(.sRGB)).brightnessComponent
+                }
+                return readings.sorted()[readings.count / 2]
+            }
+            let now = try plate(191), minute = try plate(256)
+            XCTAssertGreaterThan(name == "minute" ? minute - now : now - minute, 0.025,
+                                 "Wrong selected plate on \(name), now \(now), minute \(minute)")
             XCTAssertEqual(usage.frame, frame, name)
             XCTAssertEqual(neighbour.frame, other, name)
             XCTAssertEqual(picture.visible.size.width, frame.width, accuracy: 1, name)

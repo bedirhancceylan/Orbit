@@ -125,9 +125,10 @@ extension ClockTile {
     /// `count` is nil while nobody breathes with it.
     private func breathRing(_ now:Date,_ rhythm:ClockBreath.Rhythm,_ count:Int?,length:Int)->some View {
         ZStack {
-            TimelineView(.animation(minimumInterval:Cadence.interval(Cadence.scene),paused:!moving || count==nil)) { frame in
+            let animate = moving && count != nil
+            TimelineView(.animation(minimumInterval:Cadence.interval(Cadence.scene), paused: !animate)) { frame in
                 let age=frame.date.timeIntervalSince(breathStart ?? frame.date)
-                let volume=moving && count != nil ? ClockBreath(elapsed:age,rhythm:rhythm).volume:0.8
+                let volume=animate ? ClockBreath(elapsed:age,rhythm:rhythm).volume:0.8
                 BreathLines(volume:volume)
             }
             if let count {

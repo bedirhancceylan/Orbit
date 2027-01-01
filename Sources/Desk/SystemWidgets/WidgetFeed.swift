@@ -47,6 +47,32 @@ struct WidgetFeed: Codable, Equatable {
         var own: Bool
     }
     struct Limit: Codable, Equatable {
+        /// Compare the number and its warning without formatting text on every save.
+        struct Gauge: Equatable {
+            enum Warning { case critical, caution }
+            private enum Amount: Equatable { case whole(Double), tenths(Double), belowTenth }
+            private let amount: Amount
+            let warning: Warning?
+
+            init(_ left: Double) {
+                warning = left <= 10 ? .critical : left <= 30 ? .caution : nil
+                // Keep rounding down, but reserve zero for an exhausted allowance.
+                if left == 0 || left >= 1 { amount = .whole(left.rounded(.down)) }
+                else {
+                    // The feed carries 100 - used, which can put an exact tenth just below its boundary.
+                    let tenths = min(9, ((left + 100.0.ulp / 2) * 10).rounded(.down))
+                    amount = tenths > 0 ? .tenths(tenths) : .belowTenth
+                }
+            }
+
+            func text(_ format: OrbitFormat = .current) -> String {
+                switch amount {
+                case .whole(let value): return format.percent(value)
+                case .tenths(let value): return format.percent(value / 10, digits: 1)
+                case .belowTenth: return "<" + format.percent(0.1, digits: 1)
+                }
+            }
+        }
         struct Window: Codable, Equatable {
             /// As on the card, for example "Oturum".
             var title: String
@@ -55,6 +81,10 @@ struct WidgetFeed: Codable, Equatable {
             var reset: Date?
             /// The period of this reading is over. What the next one holds is not known yet.
             func ended(_ now: Date) -> Bool { reset.map { $0 <= now } ?? false }
+            func gauge(at now: Date) -> Gauge? {
+                guard !ended(now), let left, (0...100).contains(left) else { return nil }
+                return Gauge(left)
+            }
         }
         /// A younger reading counts as new. An older one shows its time. macOS
         /// allows only so many new pictures a day, so this is not shorter.
@@ -108,6 +138,12 @@ struct WidgetFeed: Codable, Equatable {
 }
 
 extension WidgetFeed {
+    /// Keep the finished session for Nova's checkmark, but offer a new start.
+    var unfinishedSession: Session? {
+        guard let session, session.left > 0 else { return nil }
+        return session
+    }
+
     func covers(_ kind: SystemWidget) -> Bool { covered?.contains(kind) == true }
     /// What no widget shows is not in the file either.
     mutating func cover(_ kinds: [SystemWidget]) {
@@ -240,13 +276,15 @@ enum SystemWidget: String, CaseIterable, Codable {
         }
         switch self {
         case .study: return old.goal == new.goal && session && old.days.count == new.days.count && zip(old.days, new.days).allSatisfy(same)
-        case .nova: return (old.closed == true) == (new.closed == true) && old.minutes == new.minutes && old.ready == new.ready && old.recent == new.recent && session && same(old.today(new.written), new.today(new.written))
+        case .nova:
+            return (old.closed == true) == (new.closed == true) && old.minutes == new.minutes && old.ready == new.ready && old.recent == new.recent &&
+                (old.unfinishedSession == nil) == (new.unfinishedSession == nil) && session && same(old.today(new.written), new.today(new.written))
         case .tasks: return (old.closed == true) == (new.closed == true) && old.tasks == new.tasks
         case .limits:
             return old.limits.count == new.limits.count && zip(old.limits, new.limits).allSatisfy { a, b in
                 // An unchanged reading only has to prove from time to time that it is new.
                 a.name == b.name && near(a.read.timeIntervalSince(b.read), 0, WidgetFeed.Limit.fresh - 300) && a.windows.count == b.windows.count && zip(a.windows, b.windows).allSatisfy {
-                    $0.title == $1.title && $0.left.map { $0.rounded() } == $1.left.map { $0.rounded() } &&
+                    $0.title == $1.title && $0.gauge(at: new.written) == $1.gauge(at: new.written) &&
                         ($0.reset == $1.reset || near($0.reset?.timeIntervalSince($1.reset ?? .distantPast) ?? .infinity, 0, 60))
                 }
             }
@@ -289,14 +327,24 @@ enum SystemWidget: String, CaseIterable, Codable {
                 // The words change when a full hour is left, not when the clock strikes.
                 let part = first.timeIntervalSince(now).truncatingRemainder(dividingBy: 3600)
                 later = (0..<24).map { now + part + 1 + Double($0) * 3600 }
-                horizon = later[23]
+                let day: TimeInterval = 86400
+                horizon = now + day + 1
+                // The other rows lose a day at their own time. Below a day the timer runs by itself.
+                for index in ahead.indices.dropFirst() {
+                    let left = ahead[index].timeIntervalSince(now)
+                    guard left >= day else { continue }
+                    let change = now + left.truncatingRemainder(dividingBy: day) + 1
+                    // Dates are in order. A fifth row can enter the visible four when the first expires.
+                    if index < 4 || ahead[index - 4] <= change { later.append(change) }
+                }
             }
             later += ahead + [midnight(WidgetFeed.here)]
         case .day:
             steps(600, 36, until: .distantFuture)
             later.append(midnight(feed?.dayZone ?? WidgetFeed.here))
         }
-        return [now] + Set(later.filter { $0 > now + 1 && $0 <= horizon }).sorted().prefix(80)
+        let cutoff = self == .countdown ? now : now + 1
+        return [now] + Set(later.filter { $0 > cutoff && $0 <= horizon }).sorted().prefix(80)
     }
     static func again(after moments: [Date]) -> Date { (moments.last ?? .now) + 60 }
 }
@@ -352,7 +400,7 @@ enum WidgetOrder: Equatable {
     /// Everything a feed offers.
     static func all(_ feed: WidgetFeed) -> [WidgetOrder] {
         let session: [WidgetOrder]
-        if let current = feed.session { session = [current.ends == nil ? .resume : .pause] }
+        if let current = feed.unfinishedSession { session = [current.ends == nil ? .resume : .pause] }
         else { session = [.start(nil)] + feed.recent.map { .start($0.mark) } }
         // A widget with a cover has no buttons.
         return (session + feed.tasks.filter(\.own).map { .task($0.id, done: !$0.done) }).filter { !feed.covers($0.widget) }

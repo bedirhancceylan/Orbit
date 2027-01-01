@@ -4,6 +4,63 @@ import XCTest
 @testable import Desk
 
 final class GapWindowTests:XCTestCase {
+    @MainActor func testShortPomodoroPhasesFillTheEntireFourHourRibbon() throws {
+        for length in [120,1] {
+            let s=Scenario(),pomo=Tile(Record(kind:.pomodoro))
+            s.register(pomo)
+            pomo.options=["rounds":"3","focusSeconds":String(length),"restSeconds":String(length),"longSeconds":String(length)]
+            XCTAssertTrue(pomo.toggleClockRun())
+            let begin=s.now
+            for offset in [0,length] {
+                s.advance(Double(offset))
+                let line=CounterTimeline(try XCTUnwrap(s.desk.gapBlocker(s.tile)),now:s.now)
+                XCTAssertEqual(line.parts.count,6)
+                XCTAssertTrue(line.continuesRight)
+                XCTAssertNil(line.part(at:line.origin-1))
+                for second in [0,length-1,length,length*6,7680,13500,14399] {
+                    let part=try XCTUnwrap(line.part(at:line.origin+Double(second)))
+                    XCTAssertEqual(part.rest,((second+offset)/length)%2==1)
+                    XCTAssertEqual(part.current,second<length)
+                    XCTAssertEqual(part.start,begin+Double(offset+second/length*length))
+                }
+            }
+        }
+    }
+
+    @MainActor func testNovaFourHoursFrom1155AndMinutePrecision() throws {
+        let date=try XCTUnwrap(Calendar.current.date(from:DateComponents(year:2027,month:1,day:1,hour:11,minute:55)))
+        let s=Scenario(date)
+        let hours=GapHourRow.labels(from:date,format:OrbitFormat(choice:.english),twelveHour:false)
+        XCTAssertEqual(hours,["11:55","12:55","13:55","14:55","15:55"])
+        XCTAssertEqual(OrbitGapRibbon.x(150*60),175)
+        XCTAssertEqual(s.plan.fraction(date+9000),0.625)
+        for minute in 5...150 {
+            XCTAssertTrue(s.plan.canStart(minute))
+            let point=OrbitGapRibbon.x(Double(minute*60))
+            XCTAssertEqual(OrbitGapRibbon.minutes(forTranslation:point),Double(minute),accuracy:0.000001)
+        }
+        XCTAssertEqual(GapLead.choices(GapPlan.longest),[5,15,25,50,90,150])
+        XCTAssertFalse(s.start(151))
+        s.tile.options["gapMinutes"]="150"
+        XCTAssertEqual(s.desk.widgetFeed(at:s.now).minutes,150)
+        XCTAssertTrue(s.start(150))
+        XCTAssertEqual(s.left,9000)
+        let session=try XCTUnwrap(s.desk.widgetFeed(at:s.now).session)
+        XCTAssertEqual(session.total,9000)
+        XCTAssertEqual(session.ends,date+9000)
+        s.advance(7201)
+        s.update()
+        XCTAssertEqual(s.left,1799)
+        XCTAssertEqual(s.tile.gapRun?.origin(at:s.now,fallback:s.now),date)
+        XCTAssertTrue(s.desk.pauseGap(s.tile))
+        s.advance(60)
+        XCTAssertTrue(s.desk.resumeGap(s.tile,at:s.now))
+        s.advance(1799)
+        s.update()
+        XCTAssertEqual(s.saved,9000,accuracy:0.01)
+        XCTAssertEqual(s.desk.focus.archive.completedCount,1)
+    }
+
     @MainActor func testNovaHourRowMaintainsFiveLocalTimesAcrossMidnightAndNoon() throws {
         var calendar=Calendar.current
         calendar.timeZone = .current
@@ -17,8 +74,9 @@ final class GapWindowTests:XCTestCase {
                     let ticks=GapHourRow.labels(from:date,format:format,twelveHour:twelve)
                     XCTAssertEqual(ticks.count,5)
                     XCTAssertEqual(ticks[0],format.time(date,twelveHour:twelve))
-                    // Past noon or midnight the half of the day is written once, on its first hour.
+                    // The period changes at noon or midnight, one hour from each origin.
                     XCTAssertEqual(ticks[1],format.time(date+3600,twelveHour:twelve))
+                    XCTAssertEqual(ticks[2],twelve ? "1:21":format.time(date+7200,twelveHour:false))
                     XCTAssertTrue(ticks.allSatisfy{!$0.isEmpty})
                 }
             }
@@ -96,6 +154,15 @@ final class GapWindowTests:XCTestCase {
         @discardableResult func start(_ minutes:Int=25) -> Bool {desk.startGap(tile,minutes:minutes,at:now)}
         func advance(_ seconds:TimeInterval) {time.elapsed+=seconds}
         func update() {desk.focus.update(tile,at:now)}
+        func novaAxis() throws -> GapAxis {
+            let run=try XCTUnwrap(tile.gapRun)
+            let anchor=tile.timer.phase == .finished || tile.timer.ringing ? desk.focus.gapEntry(tile)?.spans.last?.end ?? now:now
+            let origin=run.origin(at:anchor,fallback:time.base)
+            let plan=desk.gapPlan(for:tile,at:now,origin:origin)
+            let face=InkGapFace(tile:tile,desk:desk,plan:plan,now:now,minutes:Int(run.target/60),reference:time.base,
+                                visible:true,refresh:{})
+            return face.axis(mode:.still,covered:false)
+        }
     }
 
     /// The hours own their strip. No title, control or overlay may cover it.
@@ -159,22 +226,20 @@ final class GapWindowTests:XCTestCase {
                                     refresh:{},typing:state.typing,inspecting:state.inspecting,naming:state.naming,picking:state.picking)
                 // The row ends the axis, and it has its own place under the line of another counter.
                 let middle=mirrored == nil ? GapLead.axis+20:GapCounterStrip.hours
-                func hours(_ chosen:Date?=nil) throws->NSBitmapImageRep {
-                    try CardSheetTests.image(ZStack {
-                        colors.card
-                        GapHourRow(origin:origin,colors:colors,twelveHour:OrbitFormat.current.usesTwelveHour(nil),chosen:chosen).position(x:160,y:middle)
-                    },size,scale:2)
+                XCTAssertEqual(middle,96,"The clock row never moves between planning, running and mirroring")
+                // The early stop above is confirmed at the same instant as the last work interval ends.
+                let onNow=mirrored != nil || s.tile.timer.running || s.tile.timer.paused || state.name=="ended early"
+                let hours=ZStack {
+                    colors.card
+                    GapHourRow(origin:origin,colors:colors,twelveHour:OrbitFormat.current.usesTwelveHour(nil),chosen:onNow ? s.now:nil).position(x:160,y:middle)
                 }
-                let card=try CardSheetTests.image(face,size,scale:2),alone=try hours()
-                // The hour under the needle is brighter than the others, and the needle can stand on any of them.
-                let lit=try GapHourRow.dates(from:origin).map {try hours($0)}
-                let a=try XCTUnwrap(card.bitmapData),b=try XCTUnwrap(alone.bitmapData),c=try lit.map {try XCTUnwrap($0.bitmapData)}
+                let card=try CardSheetTests.image(face,size,scale:2),alone=try CardSheetTests.image(hours,size,scale:2)
+                let a=try XCTUnwrap(card.bitmapData),b=try XCTUnwrap(alone.bitmapData)
                 var ink=0,visible=0
                 for y in Int((middle-8)*2)..<Int((middle+8)*2) {
                     for x in 0..<card.pixelsWide where b[y*alone.bytesPerRow+x*4]>110 {
                         ink+=1
-                        let seen=Int(a[y*card.bytesPerRow+x*4]),quiet=Int(b[y*alone.bytesPerRow+x*4]),bright=c.map {Int($0[y*alone.bytesPerRow+x*4])}.max() ?? quiet
-                        if abs(seen-quiet)<48 || abs(seen-bright)<48 {visible+=1}
+                        if abs(Int(a[y*card.bytesPerRow+x*4])-Int(b[y*alone.bytesPerRow+x*4]))<48 {visible+=1}
                     }
                 }
                 let name=state.name+(english ? " en":" tr")
@@ -589,6 +654,52 @@ final class GapWindowTests:XCTestCase {
         XCTAssertEqual(s.desk.focus.archive.completedCount,1)
     }
 
+    @MainActor func testNovaSpeaksTheEndBeyondTheFourHourAxisAfterAMidnightPause() throws {
+        let begin=try XCTUnwrap(Calendar(identifier:.gregorian).date(from:.init(year:2026,month:12,day:30,hour:23)))
+        let s=Scenario(begin)
+        s.tile.options["12h"]="0"
+        XCTAssertTrue(s.start(150))
+        s.advance(30*60)
+        XCTAssertTrue(s.desk.pauseGap(s.tile))
+        s.advance(100*60)
+        let paused=try s.novaAxis()
+        XCTAssertEqual(paused.plan.origin,begin)
+        XCTAssertEqual(paused.edge,1)
+        XCTAssertEqual(paused.hours.chosen,s.now)
+        XCTAssertTrue(paused.description.hasSuffix("23:00 – 03:10"),paused.description)
+
+        XCTAssertTrue(s.desk.resumeGap(s.tile,at:s.now))
+        let running=try s.novaAxis()
+        XCTAssertEqual(running.edge,1)
+        XCTAssertTrue(running.description.hasSuffix("23:00 – 03:10"),running.description)
+        s.advance(120*60)
+        s.update()
+        let completed=try s.novaAxis()
+        XCTAssertTrue(completed.finished)
+        XCTAssertFalse(completed.early)
+        XCTAssertEqual(completed.plan.origin,begin+GapPlan.horizon)
+        XCTAssertEqual(completed.hours.chosen,begin+250*60)
+        XCTAssertTrue(completed.description.hasSuffix("23:00 – 03:10"),completed.description)
+    }
+
+    @MainActor func testNovaEarlyFinishHighlightsMidnightAndPreservesThePlannedEnd() throws {
+        let begin=try XCTUnwrap(Calendar(identifier:.gregorian).date(from:.init(year:2026,month:12,day:30,hour:23)))
+        let s=Scenario(begin)
+        s.tile.options["12h"]="0"
+        XCTAssertTrue(s.start(150))
+        s.advance(60*60)
+        let midnight=s.now
+        let request=try XCTUnwrap(s.desk.beginEndingGap(s.tile))
+        s.advance(90)
+        XCTAssertTrue(s.desk.confirmEndGap(s.tile,request:request))
+        let axis=try s.novaAxis()
+        XCTAssertTrue(axis.finished && axis.early)
+        XCTAssertEqual(axis.plan.origin+axis.edge*GapPlan.horizon,begin+150*60)
+        XCTAssertEqual(axis.position,midnight)
+        XCTAssertEqual(axis.hours.chosen,GapHourRow.dates(from:begin)[1])
+        XCTAssertTrue(axis.description.contains("23:00:00 – 00:00:00"),axis.description)
+    }
+
     /// What an older version has started or paused keeps its time, its goal and its question after two hours.
     @MainActor func testASessionOfAnOlderVersionGoesOnUnchanged() throws {
         let s=Scenario()
@@ -625,7 +736,7 @@ final class GapWindowTests:XCTestCase {
         XCTAssertEqual(line.parts.prefix(4).map{$0.end.timeIntervalSince(begin)/60},[48,53,101,106])
         XCTAssertEqual(line.parts.prefix(4).map(\.rest),[false,true,false,true])
         XCTAssertEqual(line.parts.filter(\.current).count,1)
-        XCTAssertGreaterThanOrEqual(try XCTUnwrap(line.parts.last).end,line.origin+CounterTimeline.horizon)
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(line.part(at:begin+14399)).end,line.origin+CounterTimeline.horizon)
         XCTAssertTrue(line.continuesRight,"The next round lies behind the last hour")
         XCTAssertFalse(line.continuesLeft)
         XCTAssertEqual(GapHourRow.dates(from:line.origin)[1],begin+GapPlan.mark)

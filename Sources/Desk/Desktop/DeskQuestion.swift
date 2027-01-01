@@ -21,7 +21,11 @@ import AppKit
     private static weak var watched:DeskQuestion?
     private var ended=0.0
     /// Seconds since somebody pressed the mouse, in any app. A test sets its own.
-    static var sinceClick:@MainActor ()->Double = {CGEventSource.secondsSinceLastEventType(.combinedSessionState,eventType:.leftMouseDown)}
+    static var sinceClick:@MainActor ()->Double = {
+        [CGEventType.leftMouseDown,.rightMouseDown,.otherMouseDown].map {
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState,eventType:$0)
+        }.min() ?? .infinity
+    }
 
     init(_ window:NSWindow) {
         let front=Self.front(),away=DeskKeys.returns(front:front?.processIdentifier,own:Self.own)
@@ -57,11 +61,18 @@ import AppKit
     /// The answer has opened the catalog. Orbit stays in front with it.
     nonisolated static func stays() {MainActor.assumeIsolated {due=nil;watched=nil}}
     /// Something opens on a card next and has the keys by right.
-    static func lookAway() {watched=nil}
+    static func lookAway() {due=nil;watched=nil}
     private func giveBack() {
         guard Self.due===self else{return}
         Self.due=nil
-        let held=holder.flatMap{$0.isVisible ? $0:nil}
+        guard (NSApp.keyWindow as? DeskPanel)?.needsKeys != true else{return}
+        // A contextual menu may briefly make the mouse-only card key.
+        // Preserve real editors, keyboard navigation and other windows.
+        let held=holder.flatMap { window -> NSWindow? in
+            guard window.isVisible else{return nil}
+            if let card=window as? DeskPanel,former != nil,!DeskPanel.navigation(),!card.needsKeys {return nil}
+            return window
+        }
         handOver(held)
         guard former != nil,held==nil else{return}
         Self.watched=self
@@ -74,7 +85,12 @@ import AppKit
         DispatchQueue.main.asyncAfter(deadline:.now()+0.1) {
             guard Self.watched===self else{return}
             let key=NSApp.keyWindow
-            guard times>0,key==nil || key is DeskPanel,Self.sinceClick()>=ProcessInfo.processInfo.systemUptime-self.ended else{Self.watched=nil;return}
+            let elapsed=ProcessInfo.processInfo.systemUptime-self.ended
+            let front=Self.front()?.processIdentifier
+            guard times>0,!NSWorkspace.shared.isVoiceOverEnabled,
+                  key==nil || (key as? DeskPanel)?.needsKeys==false,
+                  front==Self.own || front==self.former?.processIdentifier,
+                  min(Self.sinceClick(),DeskPanel.sinceKey())>=elapsed else{Self.watched=nil;return}
             if Self.active() {self.handOver(nil)}
             self.look(times-1)
         }

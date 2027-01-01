@@ -55,6 +55,28 @@ final class QuotaWaterTests: XCTestCase {
         XCTAssertTrue(hidden.rings.allSatisfy { $0.level == nil })
     }
 
+    @MainActor func testCoverStopsWavesAndRefreshMotionUntilTheCardIsVisibleAgain() throws {
+        let tile = Tile(PanelID.limits.record())
+        tile.options[InkDesign.key] = "1"
+        let wave = QuotaRing(provider: .codex, fraction: 0.42, slot: 0, name: "weekly", reset: now)
+        let request = QuotaRing(provider: .claude, fraction: 0, slot: 0, name: "weekly", reset: now, busy: true)
+        for rings in [[wave], [wave, request]] {
+            let fill = try XCTUnwrap(QuotaLevelChange(filling: rings, at: 1))
+            func water(visible: Bool) -> QuotaWater {
+                QuotaWater(rings: rings, y: 66, time: 0, live: tile.showsQuotaMotion(visible: visible))
+            }
+            for covered in [false, true, false] {
+                tile.covered = covered
+                let card = water(visible: true)
+                XCTAssertEqual(card.running, !covered)
+                XCTAssertEqual(card.needsTimeline(for: fill), !covered)
+                XCTAssertEqual(card.needsTimeline(for: nil), !covered && rings.contains(request))
+                XCTAssertFalse(water(visible: false).running)
+                XCTAssertFalse(water(visible: false).needsTimeline(for: fill))
+            }
+        }
+    }
+
     func testFlowMovesWithoutChangingTheMeanOrExceedingTheWell() {
         let codex = QuotaWave.layers(.codex), claude = QuotaWave.layers(.claude)
         XCTAssertEqual(codex.count, 3)
@@ -158,6 +180,63 @@ final class QuotaWaterTests: XCTestCase {
         XCTAssertNotEqual(ring(0.42).period, ring(0.36, reset: now + 10).period)
     }
 
+    func testProviderChangeNeverInheritsTheOtherWaterLevelOrItsFill() throws {
+        for reset: Date? in [now, nil] {
+            func ring(_ provider: LimitProvider, _ level: Double) -> QuotaRing {
+                QuotaRing(provider: provider, fraction: level, slot: 0, name: "weekly", reset: reset)
+            }
+            let chat = ring(.codex, 0.42), claude = ring(.claude, 0.78)
+            XCTAssertNotEqual(chat.period, claude.period)
+            for (old, new) in [(chat, claude), (claude, chat)] {
+                let fill = try XCTUnwrap(QuotaLevelChange(filling: [old], at: 1))
+                XCTAssertNil(QuotaLevelChange(from: [old], to: [new], previous: nil, at: 1.2))
+                XCTAssertNil(QuotaLevelChange(from: [old], to: [new], previous: fill, at: 1.2))
+            }
+        }
+    }
+
+    func testEmptyAndFullWellsStopAsSoonAsTheLevelArrives() throws {
+        func rings(_ level: Double) -> [QuotaRing] {
+            [QuotaRing(provider: .codex, fraction: level, slot: 0, name: "weekly", reset: now)]
+        }
+        let start = 1.0, arrival = start + 0.9
+        for target in [0.0, 1.0] {
+            let change = try XCTUnwrap(QuotaLevelChange(from: rings(0.42), to: rings(target), previous: nil, at: start))
+            XCTAssertFalse(change.finished(at: arrival.nextDown))
+            XCTAssertEqual(change.value(0, target: target, at: arrival), target)
+            XCTAssertEqual(change.tilt(0, target: target, at: arrival), 0)
+            XCTAssertTrue(change.finished(at: arrival))
+        }
+        let full = try XCTUnwrap(QuotaLevelChange(filling: rings(1), at: start))
+        XCTAssertFalse(full.finished(at: arrival.nextDown))
+        XCTAssertTrue(full.finished(at: arrival))
+        let partial = try XCTUnwrap(QuotaLevelChange(filling: rings(0.42), at: start))
+        XCTAssertFalse(partial.finished(at: arrival))
+        XCTAssertTrue(partial.finished(at: start + QuotaWave.rest))
+    }
+
+    @MainActor func testOnlyAChangingPartialWellNeedsTimeToSettleInAPair() throws {
+        func rings(_ chat: Double, _ claude: Double) -> [QuotaRing] {
+            let data: [LimitProvider: LimitRingData] = [
+                .codex: .init(weekly: report(chat).weekly(at: now)),
+                .claude: .init(weekly: report(claude, reversed: true).weekly(at: now))
+            ]
+            return PairedLimits(providers: [.claude, .codex], data: data, live: true, select: { _ in }, date: now).rings
+        }
+        let old = rings(42, 73), drained = rings(0, 73)
+        XCTAssertEqual(old.map(\.level), [0.42, 0.73])
+        XCTAssertNotEqual(old[0].period, old[1].period)
+        let one = try XCTUnwrap(QuotaLevelChange(from: old, to: drained, previous: nil, at: 1))
+        XCTAssertTrue(one.finished(at: 1 + QuotaWave.duration))
+        let water = QuotaWater(rings: drained, y: 66, time: 0, live: true)
+        XCTAssertTrue(water.running, "The other surface keeps moving in Core Animation")
+        XCTAssertFalse(water.needsTimeline(for: nil))
+        let both = try XCTUnwrap(QuotaLevelChange(from: old, to: rings(0, 52), previous: nil, at: 1))
+        XCTAssertFalse(both.finished(at: 1 + QuotaWave.duration))
+        XCTAssertNotEqual(both.tilt(1, target: 0.52, at: 2), 0)
+        XCTAssertTrue(both.finished(at: 1 + QuotaWave.rest))
+    }
+
     func testLevelRetargetsFromVisibleHeightAndSkipsMissingMeasurements() throws {
         func rings(_ level: Double?, reset: Date? = nil) -> [QuotaRing] {
             [QuotaRing(provider: .codex, fraction: level, slot: 0, name: "weekly", reset: reset ?? now)]
@@ -176,6 +255,7 @@ final class QuotaWaterTests: XCTestCase {
         let next = try XCTUnwrap(QuotaLevelChange(from: rings(0.78), to: rings(0), previous: first, at: 1.2))
         XCTAssertEqual(next.value(0, target: 0, at: 1.2), middle, accuracy: 0.000001)
         XCTAssertEqual(next.value(0, target: 0, at: 1.2 + QuotaWave.duration), 0)
+        XCTAssertTrue(next.finished(at: 1.2 + QuotaWave.duration))
         XCTAssertTrue(next.finished(at: 1.2 + QuotaWave.rest))
         XCTAssertNil(QuotaLevelChange(from: rings(nil), to: rings(0.42), previous: nil, at: 2))
         XCTAssertNil(QuotaLevelChange(from: rings(0.42), to: rings(nil), previous: first, at: 2))

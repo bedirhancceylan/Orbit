@@ -216,13 +216,13 @@ extension Desktop {
         let now=focus.now(),cal=focus.archive.calendar
         guard writable,(failure==nil || saveIssue?.canRetry==true),hasStarted,!quitting,
               focus.archive.ledger?.cutoffs[date]?.last == expected else{return false}
+        var record=snapshot(at:now)
         if !undo {
-            let page=StudyPage(date,at:now,archive:focus.report(),live:social.counterDay ?? [])
+            let page=StudyPage(date,at:now,archive:focus.report(),live:record.counterDay ?? [])
             guard page.days.first(where:{$0.day==date})?.nonempty==true else{return false}
         }
-        var next=focus.archive.ledger ?? StudyLedger(since:cal.startOfDay(for:now))
+        var next=record.focus?.ledger ?? StudyLedger(since:cal.startOfDay(for:now))
         guard next.change(day:date,at:now,calendar:cal,undo:undo) else{return false}
-        var record=snapshot()
         record.focus?.ledger=next
         guard record.focus != nil,commitLayout(record) else{return false}
         focus.archive.ledger=next

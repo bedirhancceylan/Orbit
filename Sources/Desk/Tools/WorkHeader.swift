@@ -168,7 +168,7 @@ struct WorkNoticeLine: View {
     }
     private var line: some View {
         HStack(spacing: 10) {
-            if notice.tone == .good { WorkCheck() }
+            if notice.tone == .good { WorkNoticeCheck() }
             Text(verbatim: notice.text).font(.system(size: 13, weight: .medium)).foregroundStyle(color)
                 .lineLimit(2).minimumScaleFactor(0.9).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).help(notice.text)
             if let button = notice.button {
@@ -180,7 +180,7 @@ struct WorkNoticeLine: View {
 }
 
 /// Something worked. The check draws itself once.
-struct WorkCheck: View {
+private struct WorkNoticeCheck: View {
     var color = WorkInk.mint
     @State private var drawn = false
     @Environment(\.workStill) private var still

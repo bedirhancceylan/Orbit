@@ -35,7 +35,7 @@ struct NetworkToolFace: View {
         VStack(alignment: .leading, spacing: 0) {
             connection.frame(height: 16)
             address.frame(height: 32).padding(.top, 6)
-            if interactive && frame.hasHistory {
+            if interactive && frame.hasHistoryInEitherWindow {
                 Button { showing.toggle() } label: { traffic(pair).contentShape(Rectangle()) }
                     .buttonStyle(CardPress()).focused($reading).focusEffectDisabled()
                     .overlay {

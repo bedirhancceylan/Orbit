@@ -21,8 +21,10 @@ final class SunWayTests: XCTestCase {
     func testTheWayBehindTheSunEndsAtTheSun() {
         for place in [0.1, 0.5, 0.93] {
             let end = SunWay.path(to: place, in: room).currentPoint, sun = SunWay.point(place, in: room)
-            XCTAssertEqual(end?.x ?? 0, sun.x, accuracy: 1e-6)
-            XCTAssertEqual(end?.y ?? 0, sun.y, accuracy: 1e-6)
+            // SwiftUI Path can store coordinates as Float. Compare both endpoints at the path's precision.
+            XCTAssertNotNil(end)
+            XCTAssertEqual(Float(end?.x ?? .nan), Float(sun.x))
+            XCTAssertEqual(Float(end?.y ?? .nan), Float(sun.y))
         }
     }
 }

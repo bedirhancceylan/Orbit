@@ -115,7 +115,7 @@ struct NetworkTrafficFace: View {
         let pair = NetworkRatePair(frame.last, bits: bits)
         // Around the button, which comes and goes with the history. A card that is seen again does not arrive a second time.
         Arriving(ready: frame.status != .warming) { run in
-            if interactive && frame.hasHistory {
+            if interactive && frame.hasHistoryInEitherWindow {
                 Button { showing.toggle() } label: { content(pair, run).contentShape(Rectangle()) }
                     .buttonStyle(CardPress())
                     .help(Self.hint(shown, bits: bits))
@@ -133,7 +133,8 @@ struct NetworkTrafficFace: View {
     }
 
     private func content(_ pair: NetworkRatePair, _ run: Double) -> some View {
-        VStack(spacing: 0) {
+        let shown = self.shown
+        return VStack(spacing: 0) {
             if let last = frame.last {
                 HStack(alignment: .top, spacing: 8) {
                     column(pair, last.down, incoming: true, run)
@@ -146,7 +147,7 @@ struct NetworkTrafficFace: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
             Spacer(minLength: 0)
-            if frame.hasHistory {
+            if shown.hasHistory {
                 NetworkTraceView(shown: shown, colors: colors, mirrored: true, moving: interactive && !reduced, grown: run > 0)
                     .frame(height: Self.graph).accessibilityHidden(true)
             }
@@ -169,6 +170,7 @@ struct NetworkTrafficFace: View {
     static func hint(_ frame: NetworkTrafficFrame, bits: Bool, mirrored: Bool = true) -> String {
         let top = NetworkRatePair(.init(end: frame.now, span: 0, down: frame.ceiling, up: 0), bits: bits).down, seconds = Int(frame.window)
         var lines = [[orbitText("Son \(seconds) sn", "Last \(seconds) s"), note(frame, bits: bits)].compactMap(\.self).joined(separator: " · ")]
+        if !frame.hasHistory { lines.append(NetworkTrafficDetail.emptyWindow) }
         if frame.hasActivity {
             lines.append(orbitText("İki yön aynı ölçekte, en çok ", "Both ways on one scale, up to ") + top.number + " " + top.unit)
         }
@@ -191,6 +193,7 @@ struct NetworkTrafficFace: View {
 }
 
 struct NetworkTrafficDetail: View {
+    static var emptyWindow: String { orbitText("Bu aralıkta ölçüm yok", "No readings in this interval") }
     let frame: NetworkTrafficFrame
     let bits: Bool
     @Binding var minute: Bool
@@ -211,21 +214,27 @@ struct NetworkTrafficDetail: View {
                     Text(label).font(.system(size: 12, weight: .medium)).foregroundStyle(colors.secondary)
                 }
             }
-            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 7) {
-                GridRow {
-                    Text("")
-                    Text(orbitText("Alınan", "Received")).foregroundStyle(colors.down)
-                    Text(orbitText("Gönderilen", "Sent")).foregroundStyle(colors.up)
-                }.fontWeight(.semibold)
-                row(orbitText("En yüksek", "Peak"), top, colors.secondary)
-                row(orbitText("Ortalama", "Average"), average, colors.secondary)
-            }.font(.system(size: 13, weight: .medium)).monospacedDigit()
-            HStack {
-                Text(frame.scale.knee == nil ? orbitText("Ölçek", "Scale") :
-                     orbitText("Zirveler sıkıştırıldı", "Peaks compressed"))
-                Spacer()
-                Text("0 – \(bound.number) \(bound.unit)").monospacedDigit()
-            }.font(.system(size: 12)).foregroundStyle(colors.secondary)
+            if frame.hasHistory {
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 7) {
+                    GridRow {
+                        Text("")
+                        Text(orbitText("Alınan", "Received")).foregroundStyle(colors.down)
+                        Text(orbitText("Gönderilen", "Sent")).foregroundStyle(colors.up)
+                    }.fontWeight(.semibold)
+                    row(orbitText("En yüksek", "Peak"), top, colors.secondary)
+                    row(orbitText("Ortalama", "Average"), average, colors.secondary)
+                }.font(.system(size: 13, weight: .medium)).monospacedDigit()
+                HStack {
+                    Text(frame.scale.knee == nil ? orbitText("Ölçek", "Scale") :
+                         orbitText("Zirveler sıkıştırıldı", "Peaks compressed"))
+                    Spacer()
+                    Text("0 – \(bound.number) \(bound.unit)").monospacedDigit()
+                }.font(.system(size: 12)).foregroundStyle(colors.secondary)
+            } else {
+                // Keep the window selector available when the last reading is over 30 seconds old.
+                Text(Self.emptyWindow).font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(colors.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
         .foregroundStyle(colors.text).lineLimit(1).minimumScaleFactor(0.8)
         .padding(18).frame(width: WidgetSize.width, height: WidgetSize.wide.height)

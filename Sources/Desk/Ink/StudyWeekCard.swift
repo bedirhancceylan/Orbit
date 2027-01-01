@@ -35,13 +35,28 @@ struct StudyWeekCard:View {
     private var still:Bool {reduced || desk==nil}
     private var settled:Bool {arrived || still}
 
-    private enum Failure {case reset,undo}
+    struct Failure {
+        let request:Request
+        let undo:Bool
+
+        // History may have taken back this reset, exposing an older one on the same day.
+        func retry(on day:Date,in archive:FocusArchive)->Self? {
+            guard request.column.day==day,request.prior==archive.ledger?.cutoffs[day]?.last else{return nil}
+            return self
+        }
+    }
+    private var retry:Failure? {failed?.retry(on:current,in:archive)}
+
     /// The controls that can go away or come to rest, and the ring of the goal, which never does.
     enum Spot:Hashable {case today,link,back,forth,goal}
     struct Request:Identifiable {
         let id=UUID()
         let column:StudyColumn
         let prior:Date?
+
+        @MainActor func apply(to desk:Desktop,undo:Bool)->Failure? {
+            desk.changeStudyDay(column.day,undo:undo,expected:prior) ? nil:Failure(request:self,undo:undo)
+        }
     }
 
     static var sample:Self {
@@ -111,7 +126,7 @@ struct StudyWeekCard:View {
     }
     private func apply(_ request:Request,undo:Bool) {
         guard let desk,request.column.day==current else{return}
-        failed=desk.changeStudyDay(current,undo:undo,expected:request.prior) ? nil:undo ? .undo:.reset
+        failed=request.apply(to:desk,undo:undo)
     }
 
     var body:some View {
@@ -146,6 +161,7 @@ struct StudyWeekCard:View {
             .background(InkColor.hex(CardLook.ground))
             .foregroundStyle(InkColor.hex(CardLook.text)).buttonStyle(CardPress()).lineLimit(1)
             .allowsHitTesting(desk != nil)
+            .onChange(of:[item.column.day,item.prior]) {_,_ in failed=nil}
             .onChange(of:seen,initial:true) {_,seen in if seen {arrived=true}}
             .onKeyPress(.leftArrow) {move(-1);return .handled}
             .onKeyPress(.rightArrow) {move(1);return .handled}
@@ -219,10 +235,10 @@ struct StudyWeekCard:View {
     }
     /// One line under the number: what matters most about this day, and what can be done about it.
     @ViewBuilder private func detail(_ page:StudyPage,_ day:StudyColumn,_ item:Request,_ progress:StudyGoalProgress?)->some View {
-        if let failed {
+        if let retry {
             HStack(spacing:6) {
                 Text(orbitText("Kaydedilemedi","Couldn’t save")).foregroundStyle(InkColor.hex(CardLook.caution))
-                link(orbitText("Tekrar dene","Try again")) {if failed == .undo {apply(item,undo:true)} else {request=item}}
+                link(orbitText("Tekrar dene","Try again")) {if retry.undo {apply(retry.request,undo:true)} else {request=item}}
             }
         } else if day.future {
             Text(orbitText("Henüz başlamadı","Upcoming"))
@@ -251,7 +267,7 @@ struct StudyWeekCard:View {
     private enum Offer {case retry,undo,goal}
     /// The one thing that the line under the number offers, if it does.
     private func offer(_ page:StudyPage,_ day:StudyColumn)->Offer? {
-        if failed != nil {return .retry}
+        if retry != nil {return .retry}
         if day.future {return nil}
         if day.reset {return .undo}
         return day.hasOthers || day.total==nil || page.progress(day) != nil ? nil:.goal

@@ -129,6 +129,63 @@ final class PlacementTests:XCTestCase {
         }
     }
 
+    @MainActor func testReopeningAPanelDoesNotRestartItsArrival() throws {
+        try isolated { desk, bounds in
+            let previous = EndlessMotion.held
+            defer { EndlessMotion.held = previous }
+            EndlessMotion.held = .init(media: 100, date: 820_497_600)
+            let tile = Tile(Record(kind: .convert, origin: bounds.origin))
+            let panel = desk.install(tile)
+            panel.contentView?.layoutSubtreeIfNeeded()
+            let deadline = Date.now + 1
+            while !tile.cardArrival.over(at: 101), Date.now < deadline { RunLoop.main.run(until: .now + 0.01) }
+            XCTAssertTrue(tile.cardArrival.over(at: 101), "The first host started the wave on the tile")
+            XCTAssertTrue(tile.cardArrival.joins(at: 100.01), "Another part joins the same wave")
+            let saved = tile.record
+            panel.conceal()
+            XCTAssertNil(panel.contentView)
+            EndlessMotion.held = .init(media: 100.2, date: 820_497_600.2)
+            panel.present()
+            XCTAssertNotNil(panel.contentView)
+            XCTAssertFalse(tile.cardArrival.joins(at: 100.2), "Even a quick hide and show ends the wave")
+            XCTAssertEqual(tile.record, saved)
+            let restored = Tile(saved)
+            restored.cardArrival.conceal()
+            XCTAssertTrue(restored.cardArrival.joins(at: 101), "A fresh tile hidden before its first reading still arrives")
+        }
+    }
+
+    @MainActor func testQuickStackRoundTripDoesNotRestartArrival() throws {
+        try isolated { desk, bounds in
+            let previous = EndlessMotion.held
+            defer { EndlessMotion.held = previous }
+            EndlessMotion.held = .init(media: 100, date: 820_497_600)
+            let a = Tile(Record(kind: .convert, origin: bounds.origin, locked: false))
+            let b = Tile(Record(kind: .convert, origin: bounds.origin, locked: false))
+            for tile in [a, b] { desk.track(tile, restoring: false) }
+            desk.board = OrbitBoard([a.record, b.record])
+            desk.join(a.id, b.id)
+            let first = try XCTUnwrap(desk.panels[a.id])
+            XCTAssertNil(desk.panels[b.id])
+            XCTAssertTrue(a.cardArrival.joins(at: 100))
+
+            EndlessMotion.held = .init(media: 100.1, date: 820_497_600.1)
+            desk.rotate(a.id, by: 1)
+            XCTAssertNil(desk.panels[a.id])
+            XCTAssertNil(first.contentView)
+            XCTAssertTrue(desk.panels[b.id]?.tile === b)
+            XCTAssertTrue(b.cardArrival.joins(at: 100.1), "The other card gets its own first arrival")
+
+            EndlessMotion.held = .init(media: 100.2, date: 820_497_600.2)
+            desk.reveal(a.id)
+            let returned = try XCTUnwrap(desk.panels[a.id])
+            XCTAssertNil(desk.panels[b.id])
+            XCTAssertTrue(returned !== first && returned.tile === a)
+            XCTAssertFalse(a.cardArrival.joins(at: 100.2), "Returning within the original wave must not replay it")
+            XCTAssertFalse(b.cardArrival.joins(at: 100.2), "Leaving the stack view ends the second wave too")
+        }
+    }
+
     @MainActor func testInterruptedDragRestoresLevelAndIgnoresLateRelease() throws {
         try isolated {desk,bounds in
             let tile=Tile(PanelID.timer.record())

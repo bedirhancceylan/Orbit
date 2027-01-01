@@ -43,6 +43,32 @@ import XCTest
         }
     }
 
+    func testTheFirstAirHourStartsAtTheInsetWithoutClipping() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        let us = Locale(identifier: "en_US")
+        let formats = [OrbitFormat(choice: .english, region: us), OrbitFormat(choice: .turkish),
+                       OrbitFormat(choice: .system, languages: ["tr"], region: us)]
+        // Isolate the bottom row with one hour so neither the columns nor another label can hide a clipped digit.
+        let strip = CGSize(width: WidgetSize.width, height: 16)
+        var model = ForecastExamples.air
+        model.hours = [("10:00", 10)]
+        for format in formats {
+            OrbitLanguage.snapshot = format
+            let label = RainWindow.tick(model.hours[0].hour)
+            let reference = Text(verbatim: label).workType(11, WorkInk.gray).monospacedDigit().fixedSize()
+                .padding(.leading, CardLook.inset).frame(width: strip.width, alignment: .leading)
+            let expected = try CardInk.bounds(reference, strip)
+            for live in [true, false] {
+                let track = AirTrack(model: model, live: live, selected: .constant(nil))
+                    .frame(width: strip.width, height: strip.height, alignment: .bottom)
+                let box = try CardInk.bounds(track, strip)
+                XCTAssertEqual(box.minX, expected.minX, accuracy: 0.5, "\(label) live=\(live)")
+                XCTAssertEqual(box.maxX, expected.maxX, accuracy: 0.5, "\(label) live=\(live)")
+            }
+        }
+    }
+
     /// On the light finish every part of the picture still stands out from the white card.
     func testTheSkyIsSeenOnALightCard() {
         func light(_ hex: Int) -> Double {

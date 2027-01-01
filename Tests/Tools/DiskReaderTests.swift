@@ -99,7 +99,10 @@ final class DiskReaderTests: XCTestCase {
     /// macOS gives up on a share after a while. The next read finds out whether it is back.
     func testADiskThatLetsGoWithNothingIsAskedAgain() async {
         let tries = Tries(), reader = await DiskReader(patience: 0.05) { _ in tries.next() }
-        let found = await reader.readWhenBack("/Volumes/Okul/Kapak.jpg", late: {}, empty: { $0 == nil })
+        let late = await Late()
+        let found = await reader.readWhenBack("/Volumes/Okul/Kapak.jpg", late: { late.count += 1 }, empty: { $0 == nil })
+        let count = await late.count
+        XCTAssertEqual(count, 1, "Multiple slow replies belong to the same wait")
         XCTAssertEqual(found, "3", "Held twice, then there")
         XCTAssertEqual(tries.count, 3)
         // A quick no is a no.

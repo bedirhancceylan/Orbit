@@ -37,7 +37,15 @@ import Foundation
     /// goes on waiting, so its answer is also the sign that the disk is back. When it held the read and then had
     /// nothing, it may have come back only now and is asked again. No clock asks a disk that is gone.
     func readWhenBack(_ place: String, late: @escaping @MainActor () -> Void, empty: (Value) -> Bool) async -> Value? {
-        while let round = await look(place, late: late), let value = round.value {
+        // A queued read and all of its retries are one wait for this caller.
+        // Separate cards sharing the disk still each receive their own notice.
+        var notified = false
+        let notifyOnce: @MainActor () -> Void = {
+            guard !notified else { return }
+            notified = true
+            late()
+        }
+        while let round = await look(place, late: notifyOnce), let value = round.value {
             if round.took < patience || !empty(value) { return value }
         }
         return nil

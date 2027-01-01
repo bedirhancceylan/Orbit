@@ -174,6 +174,66 @@ final class CampusDepartureTests:XCTestCase {
         words(true) {XCTAssertEqual(past.notes(plan.current),["You can’t make the 12:05 AM shuttle anymore"])}
     }
 
+    func testAnEmptyDayOnlyIncludesRidesRequiringAnExitBeforeMidnight() {
+        var plan=CampusPlan.example
+        let midnight=CampusClock.date(2026,12,29),now=midnight-10*60
+        plan.custom[0].last=CampusClock.date(2026,12,30)
+        plan.custom[0].byDay=[3:[13,720],4:[5]]
+        XCTAssertEqual(plan.window(at:now),CampusPlan.Window(state:.noService))
+        plan.overrides["sample"]=["2026-12-28":[]]
+        XCTAssertEqual(plan.window(at:now),CampusPlan.Window(state:.holiday,exception:true))
+        XCTAssertEqual(plan.window(at:midnight).state,.go)
+
+        plan.overrides["sample"]?["2026-12-29"]=[5,13,720]
+        let ride=midnight+5*60,leave=midnight-8*60
+        let trip=plan.window(at:now)
+        XCTAssertTrue(trip.exception)
+        XCTAssertEqual(trip.departures,[ride])
+        XCTAssertEqual(trip.alertDate,leave)
+        XCTAssertTrue(plan.keeps(alarm:leave))
+        XCTAssertEqual(plan.window(at:ride-8*60).departures,[ride])
+        let late=plan.window(at:ride-8*60+1)
+        XCTAssertEqual(late.state,.missed)
+        XCTAssertEqual(late.missed,ride)
+        XCTAssertTrue(late.departures.isEmpty)
+        XCTAssertNil(late.alertDate)
+        XCTAssertEqual(plan.window(at:midnight).departures,[midnight+13*60,midnight+720*60])
+        plan.overrides["sample"]?["2026-12-29"]=[5,1440]
+        XCTAssertEqual(plan.window(at:now),CampusPlan.Window(state:.invalid))
+    }
+
+    func testInkRefreshesAtLeaveAndMidnightEvenWhenTheCardOpensOffCycle() {
+        var plan=CampusPlan.example
+        let midnight=CampusClock.date(2026,12,29),leave=midnight-8*60
+        plan.custom[0].last=midnight
+        plan.custom[0].byDay=[3:[5]]
+        let before=leave-10,delayed=before+30
+        XCTAssertEqual(CampusPlan.inkInterval(at:before).end,leave)
+        XCTAssertEqual(CampusPlan.inkInterval(at:delayed).end,leave+30)
+        XCTAssertEqual(CampusPlan.inkInterval(at:midnight-10).end,midnight)
+        XCTAssertEqual(plan.window(at:leave).state,.go)
+        XCTAssertEqual(plan.window(at:delayed).state,.reduced)
+        XCTAssertNil(plan.window(at:delayed).alertDate)
+        for english in [false,true] {
+            words(english) {
+                func caption(_ date:Date)->String? {
+                    guard case let .shuttle(_,remaining,_,_,_)=plan.ink(at:date) else {return nil}
+                    return remaining
+                }
+                XCTAssertEqual(caption(before),english ? "1 min":"1 dk")
+                for tick in [leave,leave+0.1,delayed] {
+                    XCTAssertEqual(caption(tick),english ? "Leave now":"Şimdi çık")
+                }
+                XCTAssertEqual(caption(leave+30),english ? "Leave soon":"Payın azaldı")
+            }
+        }
+        // With no buffer, even a slightly late wake must not resurrect a missed ride.
+        plan.buffer=0
+        let lastChance=midnight-3*60
+        XCTAssertEqual(plan.window(at:lastChance).state,.go)
+        guard case .empty=plan.ink(at:lastChance+0.1) else {return XCTFail("Walk no longer fits")}
+    }
+
     func testFridayEveningGoesOnToSundayAndKeepsItsAlert() throws {
         let plan=CampusPlan(favorite:"levent-out")
         let friday=CampusClock.date(2026,12,25,19,35),sunday=CampusClock.date(2026,12,27,19,40)

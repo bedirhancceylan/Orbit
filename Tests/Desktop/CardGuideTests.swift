@@ -48,6 +48,7 @@ final class CardGuideTests: XCTestCase {
                                                             refresh: {}, naming: naming, topicInput: typed))
         }
         try inBothLanguages { ending in
+            try save("nova-catalog" + ending, WidgetSize.wide.size, GapCatalogArtwork())
             var s = scenario()
             try draw("boslugum" + ending, s)
             try draw("boslugum-konu-yaz" + ending, s, naming: true)
@@ -76,6 +77,40 @@ final class CardGuideTests: XCTestCase {
             s.desk.hasStarted = true
             try draw("boslugum-erken" + ending, s)
             s.desk.hasStarted = false
+        }
+    }
+
+    @MainActor func testNovaLongSessionPictures() throws {
+        let date = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 11, minute: 55)))
+        try inBothLanguages { ending in
+            let s = GapWindowTests.Scenario(date)
+            s.tile.options["gapMinutes"] = "150"
+            s.tile.options["12h"] = "0"
+            try save("nova-150" + ending, WidgetSize.wide.size, InkGap(tile: s.tile, desk: s.desk, visible: false))
+            try save("nova-presets" + ending, WidgetSize.wide.size,
+                     InkGapFace(tile: s.tile, desk: s.desk, plan: s.plan, now: s.now, minutes: 150, reference: s.now, visible: false, refresh: {}, input: "150", typing: true))
+            XCTAssertTrue(s.start(150))
+            try save("nova-start" + ending, WidgetSize.wide.size, InkGap(tile: s.tile, desk: s.desk, visible: false))
+            s.tile.options["12h"] = "1"
+            s.advance(3600)
+            s.update()
+            try save("nova-running" + ending, WidgetSize.wide.size, InkGap(tile: s.tile, desk: s.desk, visible: false))
+
+            let mirrored = GapWindowTests.Scenario(date)
+            let dial = Tile(InkDesign.timer.draft(mirrored.desk).record)
+            mirrored.register(dial)
+            dial.timer.configure(minutes: 90)
+            dial.toggle()
+            mirrored.advance(36 * 60)
+            try save("nova-diger-tur" + ending, WidgetSize.wide.size, InkGap(tile: mirrored.tile, desk: mirrored.desk, visible: false))
+
+            let other = GapWindowTests.Scenario(date)
+            let pomo = Tile(Record(kind: .pomodoro))
+            other.register(pomo)
+            pomo.options = ["focus":"40","rest":"7","long":"18","rounds":"3"]
+            XCTAssertTrue(pomo.toggleClockRun())
+            other.advance(59 * 60)
+            try save("nova-pomodoro" + ending, WidgetSize.wide.size, InkGap(tile: other.tile, desk: other.desk, visible: false))
         }
     }
 
