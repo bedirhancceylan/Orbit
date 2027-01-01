@@ -96,10 +96,13 @@ struct PersonalFilePage {
         range = index * 3 ..< min(index * 3 + 3, items)
     }
 
+    /// Between the two sides of the card.
+    static let room = WidgetSize.width - 2 * CardLook.inset
+
     // Drops append. An earlier page or a full row must never suggest replacement.
     func layout(receiving: Bool, reduced: Bool) -> (width: CGFloat, slot: Bool) {
         let slot = receiving && !reduced && index == count - 1 && (1...2).contains(range.count)
-        return (222 / CGFloat(max(1, range.count + (slot ? 1 : 0))), slot)
+        return (Self.room / CGFloat(max(1, range.count + (slot ? 1 : 0))), slot)
     }
 
     func next(_ offset: Int) -> Int {
@@ -107,6 +110,7 @@ struct PersonalFilePage {
     }
 }
 
+/// Files at hand, three on a page. A dropped one lands in its place while the others make room.
 struct PersonalFiles: View {
     @ObservedObject var tile: Tile
     @State private var page = 0
@@ -114,7 +118,12 @@ struct PersonalFiles: View {
     @State private var missing = false
     /// The disk of the file gave no answer, which is not the same as a file that moved.
     @State private var silent = false
+    @State private var over: String?
+    /// Where the next page comes from.
+    @State private var way = PageWay()
+    @State private var tally = CardNumber.Way()
     @Environment(\.accessibilityReduceMotion) private var reduced
+    private let text = InkColor.hex(CardLook.text), raised = InkColor.hex(CardLook.raised), accent = InkColor.hex(CardLook.accent)
 
     private func open(_ path: String) {
         guard !tile.isPreview, tile.personalPaths.contains(path) else { return }
@@ -124,126 +133,128 @@ struct PersonalFiles: View {
             missing = answer != .yes || !NSWorkspace.shared.open(URL(fileURLWithPath: path))
         }
     }
+    private func add() { if !tile.isPreview { tile.choosePersonal() } }
 
     private func paging(_ files: PersonalFilePage, offset: Int) -> some View {
         let title = offset < 0 ? orbitText("Önceki dosyalar", "Previous files") : orbitText("Sonraki dosyalar", "Next files")
-        return Button { page = files.next(offset) } label: {
+        return Button {
+            way.side = offset < 0 ? -1 : 1
+            withTransaction(PagePassage.change(still: reduced, after: NSApp?.currentEvent?.type)) { page = files.next(offset) }
+        } label: {
             Image(systemName: offset < 0 ? "chevron.left" : "chevron.right")
-                .font(.system(size: 11, weight: .bold)).frame(width: 23, height: 25)
+                .font(.system(size: 12, weight: .semibold)).foregroundStyle(InkColor.hex(CardLook.quiet))
+                .frame(width: 24, height: 28).contentShape(Rectangle())
         }
         .accessibilityLabel(title).help(title)
     }
 
     private func header(_ files: PersonalFilePage, count: Int) -> some View {
-        HStack(spacing: 3) {
-            Button { if !tile.isPreview { tile.choosePersonal() } } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "tray.fill").font(.system(size: 14)).foregroundStyle(Color.rgb(0x9adfff))
-                    Text(orbitText("Dosyalar", "Files")).font(.system(size: 15, weight: .semibold))
+        HStack(spacing: 4) {
+            Button(action: add) {
+                HStack(spacing: 8) {
+                    Text(orbitText("Dosyalar", "Files")).cardText(.title)
                     if count > 0 {
-                        Text(verbatim: String(count))
-                            .font(.system(size: 11.5, weight: .bold, design: .rounded)).monospacedDigit()
-                            .foregroundStyle(Color.rgb(0x9adfff))
-                            .padding(.horizontal, 6).frame(height: 18)
-                            .background(.black.opacity(0.24), in: Capsule())
-                        Spacer(minLength: 0)
-                        Image(systemName: "plus").font(.system(size: 12, weight: .bold))
-                            .frame(width: 25, height: 25)
-                            .background(.white.opacity(0.14), in: Circle())
+                        RollingDigits(text: String(count), height: 15, down: tally.falls(Double(count)), still: reduced).cardText(.label)
                     }
-                }
-                .frame(height: 26)
+                    Spacer(minLength: 0)
+                }.frame(height: 28).contentShape(Rectangle())
             }
-            .accessibilityLabel(orbitText("Dosya ekle", "Add files"))
-            .accessibilityValue(String(count))
-            .help(orbitText("Dosya ekle", "Add files"))
-            if count == 0 { Spacer(minLength: 0) }
+            // The button at the end of the line does the same and is read instead.
+            .focusable(false).accessibilityHidden(true)
             if files.count > 1 {
                 paging(files, offset: -1)
-                Text(verbatim: "\(files.index + 1)/\(files.count)")
-                    .font(.system(size: 11.5, weight: .medium)).monospacedDigit()
+                Text(verbatim: "\(files.index + 1)/\(files.count)").cardText(.label)
                     .accessibilityLabel(orbitText("Sayfa", "Page") + " \(files.index + 1) / \(files.count)")
                 paging(files, offset: 1)
             }
-        }.frame(height: 26)
+            if count > 0 {
+                Button(action: add) {
+                    Image(systemName: "plus").font(.system(size: 13, weight: .semibold)).foregroundStyle(text)
+                        .frame(width: 28, height: 28).background(raised, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .padding(.leading, 4)
+                .accessibilityLabel(orbitText("Dosya ekle", "Add files"))
+                .accessibilityValue(String(count))
+                .help(orbitText("Dosya ekle", "Add files"))
+            }
+        }.frame(height: 28)
     }
 
-    private func file(_ path: String, caption: PersonalFileCaption, width: CGFloat) -> some View {
-        return Button { open(path) } label: {
-            VStack(spacing: caption.folder == nil ? 2 : 1) {
-                UtilityArtwork(kind: .document(caption.name), side: caption.folder == nil ? 48 : 34)
-                Text(verbatim: caption.name).font(.system(size: 12, weight: .medium))
-                if let folder = caption.folder {
-                    Text(verbatim: folder).font(.system(size: 12)).opacity(0.86)
-                }
+    /// All names of a page stand on one line, also when one of them needs its folder below it.
+    private func file(_ path: String, caption: PersonalFileCaption, width: CGFloat, folders: Bool) -> some View {
+        Button { open(path) } label: {
+            VStack(spacing: 0) {
+                UtilityArtwork(kind: .document(caption.name), side: folders ? 52 : 64)
+                Text(verbatim: caption.name).cardText(.note, text, minimum: 1).padding(.top, 6)
+                if let folder = caption.folder { Text(verbatim: folder).cardText(.note, minimum: 1) }
             }
-            .lineLimit(1).truncationMode(.middle)
-            .padding(.horizontal, 2)
-            .frame(width: width, height: 67)
+            .lineLimit(1).truncationMode(.middle).padding(.horizontal, 6)
+            .frame(height: folders ? 88 : 85, alignment: .top).padding(.bottom, 6)
+            .frame(width: width, height: 96, alignment: .bottom)
+            .background {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(raised).padding(.horizontal, 2).opacity(over == path ? 1 : 0)
+            }
+            .contentShape(Rectangle())
         }
+        .onHover { over = $0 ? path : over == path ? nil : over }
         .help(tile.isPreview ? caption.spoken : path)
         .accessibilityLabel(Text(verbatim: caption.spoken))
         .accessibilityHint(orbitText("Dosyayı açar", "Opens the file"))
     }
+    /// The place that the file over the card will get.
+    private func slot(_ width: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous).fill(raised)
+            .overlay { Image(systemName: "plus").font(.system(size: 18, weight: .medium)).foregroundStyle(accent) }
+            .frame(width: 64, height: 64).padding(.bottom, 27).frame(width: width, height: 96, alignment: .bottom)
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private func row(_ paths: [String], _ files: PersonalFilePage, _ run: Double) -> some View {
+        let captions = PersonalFileCaption.captions(for: paths), layout = files.layout(receiving: receiving, reduced: reduced)
+        let folders = captions[files.range].contains { $0.folder != nil }
+        return HStack(spacing: 0) {
+            ForEach(Array(paths[files.range].enumerated()), id: \.element) { place, path in
+                file(path, caption: captions[files.range.lowerBound + place], width: layout.width, folders: folders)
+                    .fileArrival(run, place, of: files.range.count).transition(.fileLanding)
+            }
+            if layout.slot { slot(layout.width).transition(.scale(scale: 0.96).combined(with: .opacity)) }
+        }.frame(width: PersonalFilePage.room)
+    }
 
     private var empty: some View {
-        Button { if !tile.isPreview { tile.choosePersonal() } } label: {
-            HStack(spacing: 10) {
-                UtilityArtwork(kind: .folder, side: 58)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(orbitText("Dosya seç…", "Choose files…")).font(.system(size: 14, weight: .semibold))
-                    Text(orbitText("veya buraya sürükle", "or drag them here"))
-                        .font(.system(size: 12)).opacity(0.82)
+        Button(action: add) {
+            HStack(spacing: 16) {
+                UtilityArtwork(kind: .folder, side: 56)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(orbitText("Dosya seç", "Choose files")).cardText(.title)
+                    Text(orbitText("veya buraya sürükle", "or drag them here")).cardText(.label)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 72)
-            .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 13))
-            .overlay {
-                RoundedRectangle(cornerRadius: 13)
-                    .strokeBorder(.white.opacity(0.32), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-            }
-        }
+            .frame(maxWidth: .infinity).frame(height: 88)
+            .background(raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).contentShape(Rectangle())
+        }.padding(.bottom, 8)
     }
 
     private func content(_ paths: [String]) -> some View {
         let files = PersonalFilePage(items: paths.count, selected: page)
-        let captions = PersonalFileCaption.captions(for: paths)
-        let layout = files.layout(receiving: receiving, reduced: reduced)
-        return VStack(spacing: 4) {
-            header(files, count: paths.count)
-            if paths.isEmpty { empty }
-            else {
-                HStack(spacing: 0) {
-                    ForEach(files.range, id: \.self) { index in
-                        file(paths[index], caption: captions[index], width: layout.width)
-                    }
-                    if layout.slot {
-                        Image(systemName: "arrow.down")
-                            .frame(width: layout.width - 8, height: 61)
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 11)
-                                    .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                            }
-                            .frame(width: layout.width, height: 67)
-                            .allowsHitTesting(false).accessibilityHidden(true)
-                            .transition(.opacity)
-                    }
-                }.id(files.index).transition(.opacity)
-            }
+        return Arriving(ready: true) { run in
+            VStack(spacing: 12) {
+                header(files, count: paths.count)
+                if paths.isEmpty { empty }
+                else { ZStack { row(paths, files, run).id(files.index).transition(PagePassage(way: way)) }.frame(height: 96) }
+            }.padding(.horizontal, CardLook.inset).padding(.top, CardLook.inset).padding(.bottom, 12)
         }
-        .frame(width: 222, height: 106)
-        .frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
-        .buttonStyle(UtilityButtonStyle())
+        .buttonStyle(CardPress())
         .overlay {
-            if receiving {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(.cyan.opacity(0.12))
-                    .strokeBorder(Color.rgb(0x96eaff), lineWidth: 2)
-                    .allowsHitTesting(false)
-            }
+            RoundedRectangle(cornerRadius: tile.cardRadius, style: .continuous).strokeBorder(accent, lineWidth: 2)
+                .opacity(receiving ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true)
         }
-        .animation(reduced ? nil : .easeOut(duration: 0.17), value: files.index)
-        .animation(reduced ? nil : .easeOut(duration: 0.17), value: receiving)
+        .animation(CardLook.travel(reduced: reduced), value: paths)
+        .animation(CardLook.travel(reduced: reduced), value: receiving)
+        .animation(CardLook.motion(.press, reduced: reduced), value: over)
+        // Drawn in the real size of the card. The sheet of the older panels is smaller.
+        .frame(width: WidgetSize.width, height: WidgetSize.wide.height).scaleEffect(1 / WidgetSize.sheetZoom)
+        .frame(width: WidgetSize.wide.sheet.width, height: WidgetSize.wide.sheet.height)
     }
 
     var body: some View {
@@ -261,6 +272,12 @@ struct PersonalFiles: View {
                         }
                     }
                     return true
+                }
+                // A new file stands at the end, so its page comes with it.
+                .onChange(of: tile.personalPaths.count) { old, now in
+                    guard now > old else { return }
+                    way.side = 1
+                    withTransaction(PagePassage.change(still: reduced, after: nil)) { page = PersonalFilePage(items: now, selected: now).index }
                 }
                 .alert(orbitText("Dosya açılamadı", "Couldn’t open file"), isPresented: $missing) {
                     Button(orbitText("Tamam", "OK"), role: .cancel) {}
