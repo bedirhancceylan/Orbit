@@ -132,6 +132,31 @@ final class LayoutRepairTests:XCTestCase {
         }
     }
 
+    /// The last good copy can be the only whole one. A damaged or foreign file never takes its place.
+    func testOnlyAFileThatWasReadInFullBecomesTheLastGoodCopy() throws {
+        let archive=sample(),good=try JSONEncoder().encode(archive)
+        let start=Int(day.timeIntervalSinceReferenceDate)
+        let damaged=try changed(archive,#""end":\#(start+60),"start":\#(start)"#,#""end":\#(start),"start":\#(start)"#)
+        let file=try store(damaged)
+        try good.write(to:file.backup)
+        var open=try XCTUnwrap(file.load())
+        try file.commit(open)
+        XCTAssertEqual(try Data(contentsOf:file.unread),damaged)
+        XCTAssertEqual(try Data(contentsOf:file.backup),good)
+        // From now on the file is whole, and the copy follows one save behind.
+        let repaired=try Data(contentsOf:file.url)
+        open.items[0].label="next"
+        try file.commit(open)
+        XCTAssertEqual(try Data(contentsOf:file.backup),repaired)
+
+        let mine=try Data(contentsOf:file.url),foreign=Data("{".utf8)
+        try foreign.write(to:file.url)
+        open.items[0].label="mine"
+        try file.overrule(open)
+        XCTAssertEqual(try Data(contentsOf:file.contested),foreign)
+        XCTAssertEqual(try Data(contentsOf:file.backup),mine)
+    }
+
     func testAFinishedSessionWithoutAnyTimeLeavesAlone() throws {
         var archive=sample()
         let empty=FocusEntry(id:UUID(),widget:UUID(),label:"D",started:day,spans:[.init(start:day,end:day)],completed:true)

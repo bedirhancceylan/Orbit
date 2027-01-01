@@ -359,9 +359,10 @@ final class LayoutFile {
             try inject?(.takeover)
             guard try contents()==current else {throw Problem.conflict}
             // Do not replace a last-good backup with an invalid draft, or
-            // touch it when an external edit arrived during staging.
-            if let current {
-                try current.write(to:backup,options:.atomic)
+            // touch it when an external edit arrived during staging. A file that
+            // was not read in full is no good copy, so the older one stays.
+            if let previous,leftOut.isEmpty {
+                try previous.write(to:backup,options:.atomic)
                 guard try contents()==current else {throw Problem.conflict}
             }
             try takeOver()
