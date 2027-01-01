@@ -19,7 +19,7 @@ final class RowList extends JPanel {
     private double turned;
     /** Where a row stands on its way. Rows are made anew with every change, only their names stay. */
     private static final class Place{
-        final CardMotion.Track y=new CardMotion.Track(true),light=new CardMotion.Track(false);
+        final CardMotion.Track y=new CardMotion.Track(true,.25),light=new CardMotion.Track(false,.002);
         JComponent row;
         int way;
         boolean moving(long now){return y.moving(now)||light.moving(now);}
