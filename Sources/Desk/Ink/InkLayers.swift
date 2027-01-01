@@ -41,8 +41,24 @@ struct InkLayers:NSViewRepresentable {
         scene.setAffineTransform(CGAffineTransform(scaleX:bounds.width/320,y:bounds.height/168))
         CATransaction.commit()
     }
-    /// The next second of the counter starts its motion in the new pace.
-    override func changePace() {timer=nil}
+    /// The next second of the counter starts its motion in the new pace. What goes round without a
+    /// counter, like the record, keeps its place and takes the new frames at once.
+    override func changePace() {
+        guard timer==nil else {timer=nil;return}
+        func repace(_ layer:CALayer) {
+            for key in layer.animationKeys() ?? [] {
+                guard let motion=layer.animation(forKey:key)?.copy() as? CAAnimation else{continue}
+                motion.preferredFrameRateRange=Self.range
+                layer.add(motion,forKey:key)
+            }
+            layer.sublayers?.forEach(repace)
+        }
+        repace(scene)
+    }
+    private static var range:CAFrameRateRange {
+        let pace=Float(1/Cadence.interval(Cadence.scene))
+        return CAFrameRateRange(minimum:min(15,pace),maximum:pace,preferred:pace)
+    }
     func clear(){
         timer=nil
         signature=""
@@ -159,8 +175,7 @@ struct InkLayers:NSViewRepresentable {
         motion.duration=duration;motion.repeatCount = .infinity
         motion.beginTime=layer.convertTime(CACurrentMediaTime(),from:nil)-delay
         motion.timingFunction=CAMediaTimingFunction(name:.linear)
-        let pace=Float(1/Cadence.interval(Cadence.scene))
-        motion.preferredFrameRateRange=CAFrameRateRange(minimum:min(15,pace),maximum:pace,preferred:pace)
+        motion.preferredFrameRateRange=Self.range
         layer.add(motion,forKey:key)
     }
     /// Called with every second of the counter. The hand goes round once in a minute and the

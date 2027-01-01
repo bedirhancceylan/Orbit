@@ -433,7 +433,7 @@ private struct CountedPatch: View, Animatable {
         func paint(_ color: Color) -> CGColor { CGColor(gray: 1, alpha: 1) }
         let white = Color.white.resolve(in: EnvironmentValues()), room = CGRect(x: 0, y: 0, width: 320, height: 168)
         let hands = ClockHandStage(frame: room), light = StageGlowView(frame: room), record = TurningLabelStage(frame: room)
-        let bars = GapCounterBarStage(frame: room), dial = InkLayerHost(frame: room), river = RiverStage(frame: CGRect(x: 0, y: 0, width: 252, height: 252))
+        let bars = GapCounterBarStage(frame: room), dial = InkLayerHost(frame: room), vinyl = InkLayerHost(frame: room), river = RiverStage(frame: CGRect(x: 0, y: 0, width: 252, height: 252))
         // What a card tells its layers with every second.
         func second() {
             hands.show(white, white)
@@ -441,6 +441,7 @@ private struct CountedPatch: View, Animatable {
             record.show(TurningLabel(image: nil, phase: 0, start: now))
             bars.show(GapCounterBars(bars: [.init(x: 20, unit: 0.4, tint: .white, opacity: nil)], elapsed: 60, now: now), paint)
             dial.configure(.timer(left: 762.5, total: 1500, running: true, caption: "", study: false, rest: false, canSet: false), now)
+            vinyl.configure(.music("", "", playing: true, position: 0.4, canSeek: false), now)
             river.show(.init(light: RiverLight(hour: 9, minute: 20), part: .life, saving: Cadence.saving))
         }
         func motions(_ stage: NSView) -> [CAAnimation] {
@@ -449,7 +450,7 @@ private struct CountedPatch: View, Animatable {
             }
             return stage.layer.map(all) ?? []
         }
-        let stages: [(String, NSView)] = [("hands", hands), ("light", light), ("record", record), ("bars", bars), ("dial", dial), ("river", river)]
+        let stages: [(String, NSView)] = [("hands", hands), ("light", light), ("record", record), ("bars", bars), ("dial", dial), ("vinyl", vinyl), ("river", river)]
         second()
         let before = stages.map { motions($0.1) }
         // The end of a hand moves by less than six points in a second.
