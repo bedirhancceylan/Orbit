@@ -15,6 +15,11 @@ enum DeskKeys {
     /// A disk that sleeps or a second try answers much later. Somebody who has typed since the press works in another app
     /// by then, so what opens on the card leaves the keys there. Both are seconds that have passed.
     static func late(press:Double,key:Double)->Bool {key<press}
+    /// A popover, a question or a file panel has closed. Without keyboard navigation nothing else on the card needs the
+    /// keys, unless somebody went on to a text or a chart there.
+    static func spare(navigation:Bool,key:Bool,open:Bool,focused:Bool,dragging:Bool)->Bool {
+        !navigation && key && !open && !focused && !dragging
+    }
     enum Escape {case stays, leavesText, goesBack}
     /// Esc on a card, once nothing on it had a use for it. A popover or a question closes first. With keyboard navigation
     /// Tab can go on from a text, so Esc only leaves the text. Without it nothing else on the card needs the keys.
