@@ -361,4 +361,19 @@ final class ReelTests: XCTestCase {
         XCTAssertEqual(seeks,[81,76,42])
         knob.send=nil
     }
+
+    /// A paused tape brings no new second, but another language brings new words.
+    @MainActor func testThePausedKnobFollowsTheLanguage() {
+        let saved=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=saved}
+        let knob=TapeKnob(frame:.zero),paused=TapeFrame(seconds:76,duration:200)
+        OrbitLanguage.english=false
+        knob.say(paused)
+        XCTAssertEqual(knob.accessibilityLabel(),"Parça konumu")
+        OrbitLanguage.english=true
+        knob.say(paused)
+        XCTAssertEqual(knob.accessibilityLabel(),"Playback position")
+        XCTAssertEqual(knob.toolTip,"Click or drag · ← / → 5 seconds")
+        XCTAssertEqual(knob.doubleValue,0.38,accuracy:1e-9)
+    }
 }
