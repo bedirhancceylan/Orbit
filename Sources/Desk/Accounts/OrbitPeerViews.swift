@@ -266,7 +266,7 @@ struct OrbitPeerPane: View {
                 Spacer(minLength: 4)
                 if removing == person.id {
                     Button(orbitText("Çıkar", "Remove"), role: .destructive) { circle.remove(person.id); removing = nil }
-                    Button(orbitText("İptal", "Cancel")) { removing = nil }
+                    Button(orbitText("Vazgeç", "Cancel")) { removing = nil }
                 } else {
                     Button { removing = person.id } label: {
                         Image(systemName: "person.fill.xmark").frame(width: 24, height: 26)

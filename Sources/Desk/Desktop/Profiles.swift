@@ -383,7 +383,7 @@ extension Desktop {
             Image(nsImage:OrbitMark.template)
             Text(orbitText("Sürükleyerek seç · ⌘ ile ekle","Drag to select · ⌘ to add")).font(.callout.weight(.medium)).lineLimit(1)
             Spacer()
-            Button(orbitText("İptal","Cancel")){[weak self] in self?.finishEditing(cancel:true)}.keyboardShortcut(.cancelAction)
+            Button(orbitText("Vazgeç","Cancel")){[weak self] in self?.finishEditing(cancel:true)}.keyboardShortcut(.cancelAction)
             Button(orbitText("Bitti","Done")){[weak self] in self?.finishEditing(cancel:false)}.keyboardShortcut(.defaultAction)
         }.padding(.horizontal,12).frame(width:470,height:48).background(.regularMaterial,in:Capsule()))
         view.sizingOptions=[];bar.contentView=view

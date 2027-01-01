@@ -416,11 +416,11 @@ private struct InkLimits:View {
         let text=session.authorizing ? orbitText("Tarayıcıda giriş yap","Sign in in your browser"):
             session.busy ? orbitText("Bağlanıyor…","Connecting…"):idle
         let connect=provider == .claude ? provider.signIn:orbitText("ChatGPT ile bağlan","Connect ChatGPT")
-        return .empty(.limits,text,action:session.busy ? orbitText("İptal","Cancel"):connect)
+        return .empty(.limits,text,action:session.busy ? orbitText("Vazgeç","Cancel"):connect)
     }
     private func primaryAction(_ provider:LimitProvider)->String? {
         let session=session(provider)
-        if session.busy && session.reading == nil {return orbitText("İptal","Cancel")}
+        if session.busy && session.reading == nil {return orbitText("Vazgeç","Cancel")}
         if session.failure?.needsTool==true {return provider.helpAction}
         if session.failure != nil,session.connected || provider == .codex {return orbitText("Yenile","Refresh")}
         return session.connected ? nil:orbitText("Bağlan","Connect")

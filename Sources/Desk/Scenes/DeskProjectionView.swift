@@ -120,7 +120,7 @@ private struct DeskMirrorButton:View {
                 HStack(spacing:5) {
                     Image(systemName:mirror.inUse ? "stop.fill":mirror.message == nil ? "rectangle.on.rectangle":"exclamationmark.triangle.fill")
                         .foregroundStyle(mirror.inUse ? Color.rgb(0xff847c):.white)
-                    Text(mirror.phase == .active ? orbitText("Durdur","Stop") : mirror.inUse ? orbitText("İptal","Cancel") : orbitText("Yansıt","Mirror"))
+                    Text(mirror.phase == .active ? orbitText("Durdur","Stop") : mirror.inUse ? orbitText("Vazgeç","Cancel") : orbitText("Yansıt","Mirror"))
                 }
                 .font(.system(size:11,weight:.semibold,design:.rounded))
                 .padding(.horizontal,10).frame(height:25)

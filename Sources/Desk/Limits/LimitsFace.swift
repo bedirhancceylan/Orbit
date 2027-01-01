@@ -180,7 +180,7 @@ private struct ActiveLimitsFace:View {
             keychain ? orbitText("Anahtar zincirine erişilemedi","Keychain unavailable"):provider.headline
         let label = waiting ? (session.authorizing ? orbitText("Tarayıcıda giriş yap","Sign in in your browser"):orbitText("Bağlanıyor…","Connecting…")) : heading
         let detail = waiting ? orbitText("Giriş tamamlanınca bu kart kendiliğinden güncellenir.","This card will update when sign-in is complete.") : warning?.message(for:provider) ?? provider.details
-        let title = waiting ? orbitText("İptal","Cancel") : needsTool ? provider.helpAction : isWeb ? LimitProvider.usageAction :
+        let title = waiting ? orbitText("Vazgeç","Cancel") : needsTool ? provider.helpAction : isWeb ? LimitProvider.usageAction :
             (keychain || (native && session.connected) ? orbitText("Tekrar dene","Retry"):provider.signIn)
         return VStack(alignment:.leading,spacing:12) {
             HStack(spacing:14) {
@@ -211,7 +211,7 @@ private struct ActiveLimitsFace:View {
                 }.disabled(retry != nil)
                 if !isWeb && !waiting {
                     Button {dashboard()} label:{
-                        Label(orbitText("Web’de aç","Open web"),systemImage:"safari").font(.system(size:12,weight:.medium))
+                        Label(orbitText("Tarayıcıda aç","Open in browser"),systemImage:"safari").font(.system(size:12,weight:.medium))
                             .padding(.horizontal,14).frame(height:35).background(.white.opacity(0.10),in:Capsule())
                     }
                 }

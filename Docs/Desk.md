@@ -5,7 +5,7 @@
 1. Galeriden **Desk** ekle ve masaüstünde görebildiğin bir yere koy. Kartı başka bir pencere tamamen kapatıyorsa kenara taşı veya üstte tut.
 2. Kartın üzerine geldiğinde sağ üstte beliren **Yansıt** düğmesini aç. Aynı kontrolleri kart ayarlarındaki **Mini ekran** bölümünde de bulabilirsin.
 3. **Pencere veya ekran seç…** düğmesine bas. macOS seçicisinde yalnızca göstermek istediğin içeriği seç. macOS 15.0 ve 15.1’de tek pencere seçilebilir. Ekran seçimi 15.2 ve üzerindedir.
-4. Minik ekranda seçimin ve imleç görünür. **Durdur** düğmesi anında özgün çizime döner. Seçim sırasında **İptal** ile vazgeçebilirsin.
+4. Minik ekranda seçimin ve imleç görünür. **Durdur** düğmesi anında özgün çizime döner. Seçim sırasında **Vazgeç** ile çıkabilirsin.
 
 Görüntü masaüstündeki gerçek kartta gösterilir. Ayarlar, Hub ve katalogda minik ekran çizimi korunur. Aynı anda bir kart yansıtabilir. Tam ekran seçtiğinde kişisel bildirimler de minik ekranda görünebilir. Özel içerik için yalnız ilgili pencereyi seç. Ekranda tekrar eden görüntüleri önlemek amacıyla kartın kendi küçük LCD bölgesine denk gelen alan yerel bir maske ile kapatılır. Bu bölgenin önüne gelen pencereler de orada kısmen gizlenebilir.
 

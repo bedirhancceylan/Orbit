@@ -539,7 +539,7 @@ struct PersonalClipboard: View {
                 session.confirm()
                 copiedIndex = nil
             }
-            Button(orbitText("İptal", "Cancel"), role: .cancel) {}
+            Button(orbitText("Vazgeç", "Cancel"), role: .cancel) {}
         } message: {
             Text(orbitText("Bundan sonra kopyaladığın son iki metin bellekte tutulur ve ekranda görünür. Gizli bilgiler de görünebilir. Durdurunca silinir.",
                            "The two newest texts copied after you start will be kept in memory and displayed. They may include private information. Stopping clears them."))

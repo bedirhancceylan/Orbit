@@ -78,7 +78,7 @@ struct InkGapSettings:View {
                 Button {
                     if page == .home {close?()} else {back()}
                 } label:{
-                    Text(page == .manual ? orbitText("İptal","Cancel"):orbitText("Bitti","Done"))
+                    Text(page == .manual ? orbitText("Vazgeç","Cancel"):orbitText("Bitti","Done"))
                         .foregroundStyle(colors.ink).frame(minWidth:42,minHeight:32)
                 }.keyboardShortcut(.cancelAction)
             }

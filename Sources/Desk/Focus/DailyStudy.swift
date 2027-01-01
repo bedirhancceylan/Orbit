@@ -363,8 +363,8 @@ private struct FocusSessionRow:View {
                             .frame(width:26,height:26).contentShape(Circle())
                             .background(.primary.opacity(0.06),in:Circle())
                     }.buttonStyle(.plain)
-                        .help(editing ? orbitText("İptal","Cancel"):orbitText("Oturumu düzenle","Edit session"))
-                        .accessibilityLabel(editing ? orbitText("İptal","Cancel"):orbitText("Oturumu düzenle","Edit session"))
+                        .help(editing ? orbitText("Vazgeç","Cancel"):orbitText("Oturumu düzenle","Edit session"))
+                        .accessibilityLabel(editing ? orbitText("Vazgeç","Cancel"):orbitText("Oturumu düzenle","Edit session"))
                 }
             }
             if editing && canEdit && !active && !pending && !row.hasTopicHistory {
