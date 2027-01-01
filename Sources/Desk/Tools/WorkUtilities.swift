@@ -27,84 +27,65 @@ struct WorkClipboardHistory {
 struct WorkClipboard:View {
     private let example:Bool
     @State private var history:WorkClipboardHistory
-    @State private var feedback:Bool?
-    init(example:Bool=false) {
+    /// The last text that could not be taken in.
+    @State private var skipped=false
+    /// The row that was just copied. It says so itself.
+    @State private var copied:String?
+    @State private var notice:WorkNotice?
+    init(example:Bool=false,history:WorkClipboardHistory?=nil,copied:String?=nil) {
         self.example=example
-        _history=State(initialValue:example ? CardSamples.clipboard:.init())
+        _history=State(initialValue:history ?? (example ? CardSamples.clipboard:.init()))
+        _copied=State(initialValue:copied)
+    }
+    /// What the card does now and how many texts it holds.
+    static func state(active:Bool,count:Int)->String {
+        let now=active ? orbitText("İzliyor","Recording"):orbitText("Durduruldu","Stopped")
+        return now+" · "+orbitText("\(count) metin",count==1 ? "1 text":"\(count) texts")
+    }
+    private var detail:Text {
+        let word=skipped ? Text(orbitText("Bir öğe atlandı","Skipped an item")).foregroundStyle(WorkInk.gold)
+            :Text(verbatim:Self.state(active:history.active,count:history.items.count))
+        return history.active ? Text(verbatim:"● ").foregroundStyle(WorkInk.mint)+word:word
     }
     var body:some View {
-        VStack(alignment:.leading,spacing:10) {
-            HStack {
-                Text(orbitText("Pano geçmişi","Clipboard history")).workType(18,WorkInk.white,.bold)
-                Spacer()
-                if history.active {
-                    WorkButton(orbitText("Durdur","Stop"),symbol:"stop.fill",
-                               hint:orbitText("Yeni metinleri almayı bırakır, liste kalır","Stops adding texts and keeps the list")) {
-                        history.stop()
-                        feedback=nil
-                    }
-                } else if !history.items.isEmpty {
-                    WorkButton(orbitText("Sürdür","Resume"),symbol:"play.fill"){start()}
-                }
-            }
+        VStack(alignment:.leading,spacing:0) {
             if !history.active && history.items.isEmpty {
+                WorkHeader(orbitText("Pano geçmişi","Clipboard history"))
                 Spacer()
                 WorkInputDrawing(kind:.clipboard,height:84).frame(maxWidth:.infinity,alignment:.center)
                 Text(orbitText("Başlattıktan sonra kopyaladığın son 20 metin bellekte kalır. Hassas bilgiler görünebilir.",
                                "The last 20 texts copied after you start are kept in memory. Sensitive content may appear."))
                     .font(.system(size:16,weight:.medium)).foregroundStyle(WorkInk.white)
                     .fixedSize(horizontal:false,vertical:true)
-                    .multilineTextAlignment(.center).frame(maxWidth:.infinity,alignment:.center)
+                    .multilineTextAlignment(.center).frame(maxWidth:.infinity,alignment:.center).padding(.top,10)
                 Spacer()
-                WorkButton(orbitText("İzlemeyi başlat","Start monitoring"),WorkInk.violet,symbol:"play.fill"){start()}
-            } else if history.items.isEmpty {
-                Spacer()
-                Text(orbitText("Bir metin kopyala.","Copy some text.")).workType(17)
-                Text(orbitText("Kilit ve uyku listeyi siler.","Lock and sleep delete the list.")).workType(14,WorkInk.gray)
-                Spacer()
+                WorkButton(orbitText("İzlemeyi başlat","Start monitoring"),WorkInk.violet,symbol:"play.fill",size:.regular){start()}
+                    .frame(maxWidth:.infinity,alignment:.leading)
             } else {
-                ScrollView {
-                    LazyVStack(alignment:.leading,spacing:7) {
-                        ForEach(history.items,id:\.self){item in
-                            Button {
-                                guard history.items.contains(item) else{return}
-                                feedback=workCopyConfirmed(item)
-                                history.skip(to:NSPasteboard.general.changeCount)
-                            } label:{
-                                HStack {
-                                    VStack(alignment:.leading,spacing:4) {
-                                        Text(String(item.prefix(170))).font(.system(size:15,weight:.medium))
-                                            .foregroundStyle(WorkInk.white).lineLimit(2).multilineTextAlignment(.leading)
-                                        Text(String(item.count)+orbitText(" karakter",item.count==1 ? " character":" characters"))
-                                            .workType(12,WorkInk.gray)
-                                    }
-                                    Spacer(minLength:8)
-                                    Image(systemName:"doc.on.doc").foregroundStyle(WorkInk.violet)
-                                        .workArrival()
-                                }
-                                .padding(9).background(WorkInk.plate,in:RoundedRectangle(cornerRadius:12))
-                                .contentShape(Rectangle())
-                            }.buttonStyle(ClockPressure()).privacySensitive()
-                        }
-                    }.padding(.trailing,history.items.count>3 ? 4:0)
-                }.widgetInput(scrollOnly:true)
-            }
-            if history.active || !history.items.isEmpty {
-                HStack {
-                    Text("\(history.items.count) / 20"+(history.active ? "":orbitText(" · Durduruldu"," · Stopped")))
-                        .workType(13,WorkInk.gray).monospacedDigit()
-                    if let feedback {
-                        Text(feedback ? orbitText("Kopyalandı","Copied"):orbitText("Bu öğe atlandı.","Item skipped."))
-                            .workType(13,WorkInk.gray)
+                WorkHeader(orbitText("Pano geçmişi","Clipboard history"),detail:detail,hint:orbitText("En çok 20 metin tutulur","Keeps up to 20 texts"),notice:$notice) {
+                    if !history.active {
+                        WorkButton(orbitText("Sürdür","Resume"),WorkInk.violet,symbol:"play.fill",iconOnly:true,size:.regular){start()}
                     }
-                    Spacer()
-                    if !history.items.isEmpty {
-                        WorkButton(orbitText("Listeyi sil","Delete list"),symbol:"trash",quiet:true) {
+                    WorkMenu(orbitText("Seçenekler","Options"),[
+                        history.active ? WorkCommand(orbitText("Durdur, liste kalsın","Stop and keep the list"),"stop.fill") {history.stop();skipped=false}
+                            :WorkCommand(orbitText("Sürdür","Resume"),"play.fill",action:start),
+                        WorkCommand(orbitText("Listeyi sil","Delete list"),"trash",destructive:true,enabled:!history.items.isEmpty,separated:true) {
                             history.clear(at:NSPasteboard.general.changeCount)
-                            feedback=nil
+                            skipped=false
+                        }])
+                }
+                if history.items.isEmpty {
+                    Spacer()
+                    Text(orbitText("Bir metin kopyala.","Copy some text.")).workType(17)
+                    Text(orbitText("Kilit ve uyku listeyi siler.","Lock and sleep delete the list.")).workType(14,WorkInk.gray).padding(.top,6)
+                    Spacer()
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment:.leading,spacing:0) {
+                            ForEach(history.items,id:\.self) {item in row(item)}
                         }
-                    }
-                }.frame(height:30)
+                    }.scrollIndicators(.never).widgetInput(scrollOnly:true).padding(.top,8)
+                }
             }
         }
         // Texts can be private. They do not outlive the card or an unlocked session.
@@ -120,12 +101,37 @@ struct WorkClipboard:View {
                 let blocked=WorkPrivatePasteboard.shouldSkip(board)
                 let text=blocked ? nil:board.string(forType:.string)
                 guard board.changeCount==version else{continue}
-                feedback=history.receive(text,at:version,blocked:blocked) ? nil:false
+                skipped = !history.receive(text,at:version,blocked:blocked)
             }
         }
+        .task(id:copied) {
+            guard copied != nil,!example else{return}
+            do {try await Task.sleep(for:.seconds(1.7))} catch{return}
+            copied=nil
+        }
     }
-    private func start(){history.start(at:NSPasteboard.general.changeCount);feedback=nil}
-    private func forget(){history.forget();feedback=nil}
+    /// The whole row copies. The sign at its end is quiet until it has something to say.
+    private func row(_ item:String)->some View {
+        let done=copied==item,length=item.count
+        return Button {
+            guard history.items.contains(item) else{return}
+            if workCopyConfirmed(item) {copied=item} else {notice = .failed(WorkSecret.copyTitle(false))}
+            history.skip(to:NSPasteboard.general.changeCount)
+        } label:{
+            HStack(spacing:10) {
+                Text(String(item.prefix(170))).font(.system(size:15,weight:.medium)).foregroundStyle(WorkInk.white)
+                    .lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth:.infinity,alignment:.leading)
+                Image(systemName:done ? "checkmark":"doc.on.doc").font(.system(size:13,weight:.semibold))
+                    .foregroundStyle(done ? WorkInk.mint:WorkInk.gray).frame(width:18).workReading(done,numeric:false)
+            }.padding(.vertical,8).frame(minHeight:38)
+                .overlay(alignment:.bottom) {if item != history.items.last {Rectangle().fill(WorkInk.track).frame(height:1)}}
+                .contentShape(Rectangle())
+        }.buttonStyle(ClockPressure()).privacySensitive()
+            .help(orbitText("Kopyala · \(length) karakter","Copy · \(length) "+(length==1 ? "character":"characters")))
+            .accessibilityHint(orbitText("Kopyalar","Copies it")).accessibilityValue(done ? WorkSecret.copyTitle(true):"")
+    }
+    private func start(){history.start(at:NSPasteboard.general.changeCount);skipped=false}
+    private func forget(){history.forget();skipped=false;copied=nil}
 }
 
 struct WorkSecret:View {
