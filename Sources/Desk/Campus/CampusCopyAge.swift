@@ -46,8 +46,8 @@ struct CampusCopyButton:View {
                         .foregroundStyle(InkColor.hex(0xffb861)).background(InkColor.hex(0x28292e),in:Capsule())
                 }.frame(height:28).contentShape(Rectangle())
             case .line:
-                Snug(limit:150) {words(10)}.foregroundStyle(Metrics.amber)
-                    .frame(height:24,alignment:.bottom).contentShape(Rectangle())
+                Snug(limit:150) {words(12)}.foregroundStyle(InkColor.hex(CardLook.caution))
+                    .frame(height:28).contentShape(Rectangle())
             }
         }.buttonStyle(.plain).disabled(session.importBusy).help(help)
             .accessibilityLabel(title+". "+help)
@@ -55,9 +55,9 @@ struct CampusCopyButton:View {
     }
     private func words(_ size:CGFloat) -> some View {
         HStack(spacing:4) {
-            Text(title).font(.system(size:size,weight:.semibold)).monospacedDigit()
+            Text(title).font(.system(size:size,weight:.medium)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.75)
-            Image(systemName:"arrow.clockwise").font(.system(size:size-2,weight:.bold)).accessibilityHidden(true)
+            Image(systemName:"arrow.clockwise").font(.system(size:size-2,weight:.medium)).accessibilityHidden(true)
         }
     }
 }

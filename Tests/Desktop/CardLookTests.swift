@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Desk
 
@@ -20,6 +21,53 @@ final class CardLookTests: XCTestCase {
             for ground in [CardLook.ground, CardLook.raised] { XCTAssertGreaterThan(contrast(ink, ground), 4.5) }
         }
         XCTAssertGreaterThan(contrast(CardLook.onAccent, CardLook.accent), 4.5)
+    }
+
+    /// The light finish has the same roles, and a word on a plate stays as readable as one on the card.
+    func testEveryRoleOfTextIsReadableInBothFinishes() {
+        typealias Light = CardLook.Light
+        let finishes = [
+            (name: "dark", words: [CardLook.text, CardLook.quiet, CardLook.faint, CardLook.accent, CardLook.caution, CardLook.critical],
+             grounds: [CardLook.ground, CardLook.raised, CardLook.track], active: CardLook.active, on: CardLook.onAccent),
+            (name: "light", words: [Light.text, Light.quiet, Light.faint, Light.accent, Light.caution, Light.critical],
+             grounds: [Light.ground, Light.raised, Light.track], active: Light.active, on: Light.onAccent)
+        ]
+        for finish in finishes {
+            for word in finish.words {
+                for ground in finish.grounds {
+                    XCTAssertGreaterThan(contrast(word, ground), 4.5, "\(finish.name) \(String(word, radix: 16)) on \(String(ground, radix: 16))")
+                }
+            }
+            // The plate under the pointer and the one of a choice.
+            for word in finish.words.prefix(2) { XCTAssertGreaterThan(contrast(word, finish.active), 4.5, finish.name) }
+            // The word on the main action, on a caution and on a failure.
+            for plate in finish.words.suffix(3) { XCTAssertGreaterThan(contrast(finish.on, plate), 4.5, finish.name) }
+        }
+    }
+
+    /// Two palettes draw the cards that can be light. Both take the values from the one list.
+    @MainActor func testBothPalettesShareTheLightValues() {
+        typealias Light = CardLook.Light
+        func hex(_ color: Color, _ light: Bool) -> Int {
+            var ink: NSColor?
+            NSAppearance(named: light ? .aqua : .darkAqua)?.performAsCurrentDrawingAppearance { ink = NSColor(color).usingColorSpace(.sRGB) }
+            guard let ink else { return -1 }
+            func part(_ value: CGFloat) -> Int { Int((value * 255).rounded()) }
+            return part(ink.redComponent) << 16 | part(ink.greenComponent) << 8 | part(ink.blueComponent)
+        }
+        for light in [false, true] {
+            let p = SystemPalette(light ? .light : .dark)
+            let pairs: [(Color, Color, Int)] = [
+                (ClockInk.white, p.text, light ? Light.text : CardLook.text), (ClockInk.gray, p.sub, light ? Light.quiet : CardLook.quiet),
+                (ClockInk.faint, p.faint, light ? Light.faint : CardLook.faint), (ClockInk.mint, p.mint, light ? Light.accent : CardLook.accent),
+                (ClockInk.gold, p.warm, light ? Light.caution : CardLook.caution), (ClockInk.ember, p.critical, light ? Light.critical : CardLook.critical),
+                (ClockInk.track, p.line, light ? Light.active : CardLook.active)
+            ]
+            for (clock, system, wanted) in pairs {
+                XCTAssertEqual(hex(clock, light), wanted, "\(light) \(String(wanted, radix: 16))")
+                XCTAssertEqual(hex(system, light), wanted, "\(light) \(String(wanted, radix: 16))")
+            }
+        }
     }
 
     func testAGroupArrivesAsAWave() {

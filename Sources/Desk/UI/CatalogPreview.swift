@@ -6,8 +6,11 @@ struct CatalogPreview:View {
     @ObservedObject var desk:Desktop
     @ObservedObject var tile:Tile
     let available:CGSize
+    /// The card is on the desktop now and this view is about to go.
+    var added:()->Void={}
     @State private var sampleTime = Date.now
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var style:ShellStyle {ShellStyle(scheme)}
     private var entry:CatalogEntry {
         if let design=tile.inkDesign {return .ink(design)}
@@ -35,24 +38,25 @@ struct CatalogPreview:View {
     }
     private var header:some View {
         HStack(spacing:8) {
-            Button {desk.editing=nil} label:{Image(systemName:"xmark").font(.system(size:14,weight:.semibold))}
+            Button {desk.editing=nil} label:{Image(systemName:"xmark").font(.system(size:13,weight:.medium))}
                 .accessibilityLabel(orbitText("Kapat","Close")).help(orbitText("Kapat","Close"))
-            VStack(spacing:3) {
-                Text(orbitText("Önizleme","Preview")).font(.system(size:12,weight:.medium)).foregroundStyle(style.muted)
+            VStack(spacing:4) {
+                Text(orbitText("Önizleme","Preview")).font(ShellStyle.note).foregroundStyle(style.muted)
                 Text(entry.name).font(ShellStyle.section).multilineTextAlignment(.center)
                     .lineLimit(2).fixedSize(horizontal:false,vertical:true)
             }.frame(maxWidth:.infinity)
                 .accessibilityHidden(tile.isPreview)
             Button {entry.toggleFavorite(in:desk)} label:{
-                Image(systemName:star ? "star.fill":"star").font(.system(size:17))
-                    .foregroundStyle(star ? style.gold:style.text)
-            }.help(starLabel).accessibilityLabel(entry.actionLabel(starLabel)).disabled(desk.isReadOnly)
+                Image(systemName:star ? "star.fill":"star").font(.system(size:15,weight:.medium))
+                    .foregroundStyle(star ? style.accent:style.text)
+            }.animation(CardLook.motion(.change,reduced:reduced),value:star)
+                .help(starLabel).accessibilityLabel(entry.actionLabel(starLabel)).disabled(desk.isReadOnly)
         }.buttonStyle(ShellButton(.icon))
     }
 
     var body:some View {
         let layout=CatalogPreviewLayout(card:tile.size,available:available,hasCaption:caption != nil)
-        VStack(spacing:15) {
+        VStack(spacing:16) {
             header
             // The same view as the grid and the desktop. Only the scale differs.
             CardExample(tile:tile,scale:layout.scale)
@@ -69,7 +73,10 @@ struct CatalogPreview:View {
                 Text(caption).font(ShellStyle.body).multilineTextAlignment(.center)
                     .foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true).frame(maxWidth:330)
             }
-            Button {desk.pin(tile)} label:{
+            Button {
+                desk.pin(tile)
+                if desk.editing==nil {added()}
+            } label:{
                 Label(orbitText("Masaüstüne ekle","Add to desktop"),systemImage:"plus")
                     .frame(maxWidth:.infinity,minHeight:38)
             }
@@ -78,7 +85,7 @@ struct CatalogPreview:View {
             .disabled(!desk.writable || desk.arranging || desk.placement != nil)
             .frame(maxWidth:352)
         }
-        .padding(.horizontal,22).padding(.top,15).padding(.bottom,22)
+        .padding(.horizontal,CardLook.inset).padding(.top,12).padding(.bottom,CardLook.inset)
         .frame(width:layout.width)
         .fixedSize(horizontal:false,vertical:true)
         .foregroundStyle(style.text).background(style.panel)
@@ -93,7 +100,7 @@ struct CatalogPreviewLayout {
         width=min(max(0,available.width-24),max(378,card.width+48))
         // Reserve close/star, label, optional wrapped caption and add button.
         let reserve:CGFloat=hasCaption ? 278:234
-        let bounds=CGSize(width:max(0,width-44),height:max(0,available.height-reserve))
+        let bounds=CGSize(width:max(0,width-2*CardLook.inset),height:max(0,available.height-reserve))
         scale=min(1,bounds.width/max(1,card.width),bounds.height/max(1,card.height))
     }
 }

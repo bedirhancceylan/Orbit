@@ -222,6 +222,11 @@ public final class Tools {
         });
     }
     interface Paint {void draw(Graphics2D g,int w,int h);}
+    /** A card that is one picture. It gets the room inside the insets, and the dot of an İ or a light may still reach over it. */
+    static JComponent face(Card c,Paint draw){
+        c.setBorder(null);var face=art((g,w,h)->{g.translate(CardLook.INSET,CardLook.INSET);draw.draw(g,w-2*CardLook.INSET,h-2*CardLook.INSET);});
+        c.add(face);return face;
+    }
     static JComponent art(Paint draw){
         return new JComponent(){
             protected void paintComponent(Graphics context){

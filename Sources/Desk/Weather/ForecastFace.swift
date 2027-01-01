@@ -82,6 +82,8 @@ struct ForecastFace: View {
                     feed.disappear()
                 }
             }
+            // The sky is the one thing here that goes on moving.
+            .onChange(of:id == .weather && tile.forecastPlace != nil && feed.value != nil,initial:true) {_,moves in tile.motionAvailable=moves}
             .onDisappear {
                 if listening {listening=false;feed.disappear()}
             }
@@ -94,22 +96,21 @@ struct ForecastFace: View {
     @ViewBuilder private func display(_ result:ForecastResult,place:ForecastPlace?) -> some View {
         switch result {
         case .weather(let model):
-            ForecastSheet(place:place?.displayName ?? model.place,age:age,sources:place == nil ? []:PlaceSource.links(.weather),
-                          busy:place != nil && feed.loading,open:{choosing=true},
-                          refresh:{if let place {feed.load(id,place.coordinates)}}) {
+            sheet(place,PlaceSource.links(.weather)) {
                 ForecastWeather(model:model,live:place != nil,stale:place != nil && !feed.error.isEmpty,seen:place == nil || visible,
-                                page:$tile.forecastPage).id(place?.coordinates)
-            }.allowsHitTesting(place != nil)
+                                paused:tile.motionPaused,page:$tile.forecastPage).id(place?.coordinates)
+            }
         case .air(let data):
-            frame(place,credit:PlaceSource.credit(.air,short:age.caution(.now))) {
+            // The warning beside the sources is longer than a time. All names stand in the settings.
+            sheet(place,(age.caution(.now) ? []:[PlaceSource.Page(name:"CAMS",url:PlaceSource.air.url)])+PlaceSource.links(.weather)) {
                 ForecastAtmosphere(model:data,live:place != nil,page:$tile.airPage).id(place?.coordinates)
             }
         case .radar(let data):ForecastRadar(model:data,place:place)
         }
     }
 
-    private func frame<Content:View>(_ place:ForecastPlace?,credit:(title:String,url:URL),@ViewBuilder content:@escaping ()->Content)->some View {
-        ForecastFrame(place:place?.displayName ?? ForecastExamples.weather.place,age:age,credit:place == nil ? nil:credit,
+    private func sheet<Content:View>(_ place:ForecastPlace?,_ sources:[PlaceSource.Page],@ViewBuilder content:@escaping ()->Content)->some View {
+        ForecastSheet(place:place?.displayName ?? ForecastExamples.weather.place,age:age,sources:place == nil ? []:sources,
                       busy:place != nil && feed.loading,open:{choosing=true},
                       refresh:{if let place {feed.load(id,place.coordinates)}},content:content)
             .allowsHitTesting(place != nil)

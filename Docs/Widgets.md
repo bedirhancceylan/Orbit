@@ -7,7 +7,7 @@
 | Yer | Görev |
 | --- | --- |
 | `Sources/Widgets/OrbitWidgets.swift` | Eklentinin girişi. Galerideki altı widget’ı tanımlar. |
-| `Sources/Desk/SystemWidgets/` | Eklenti ile Orbit’in ortak kaynağı. Özet dosyası, düğmelerin komutları ve çizimler. |
+| `Sources/Desk/SystemWidgets/` | Eklenti ile Orbit’in ortak kaynağı. Özet dosyası, düğmelerin komutları ve çizimler. `WidgetInk.swift`, `CardLook` değerlerinin kopyasını taşır, `SystemWidgetLookTests` ikisini karşılaştırır. |
 | `Sources/Desk/Desktop/WidgetBridge.swift`, `DesktopWidgets.swift` | Orbit tarafı. Özeti yazar, komutları dinler, tıklamayı karta götürür. |
 | `Scripts/widgets.sh` | Xcode projesi olmadan `Orbit.app/Contents/PlugIns/OrbitWidgets.appex` paketini derler ve imzalar. |
 | `.github/widgets/`, `orbit-widgets.yml` | Eklentiyi gerçek galeride deneyen otomatik deneme. |
@@ -29,6 +29,12 @@ Orbit beklenmedik biçimde kapandıysa ilk basış 1,5 saniye yanıtsız kalır.
 Orbit bir sonraki açılışta yerel parolanı soracaksa kapanırken özeti siler. Widget’lar parolayı yazana kadar hiçbir iş, konu veya tarih göstermez.
 
 [Kişisel kartlar örtülüyken](Showcase/Sunum.md) özet, örtülen widget’ların adlarını `covered` alanında taşır ve verilerini içermez. O widget’ların düğmeleri ve komutları kapalıdır. Özet bu durumda kaydın bitmesini beklemeden yazılır.
+
+## Görünüm ve hareket
+
+Her widget dört kenarda 20 noktalık boşluğu kendisi bırakır, macOS’un kendi kenar payı kapalıdır. Metinler kartların beş rolünü, çubuklar ve halkalar aynı renkleri kullanır. Şeffaf ve renklendirilmiş görünümde macOS bir rengin yalnızca yoğunluğunu kullanır, bu yüzden tonlar orada beyazın farklı yoğunluklarına döner.
+
+Bir widget görüntülerden oluşur, hareket yalnızca iki görüntü arasında olur. Haftanın çubukları ve limitler yeni değere uzar, günün işareti ilerler, sıradaki iş biteni yukarı iter. Düğmeye basılınca süre ve sayı, Orbit yanıt verene kadar soluklaşır. Hareketi Azalt açıkken yalnızca kısa bir geçiş kalır.
 
 ## Ücretsiz dağıtım
 

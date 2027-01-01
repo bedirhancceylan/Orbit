@@ -1,6 +1,7 @@
 package orbit;
 
 import java.awt.*;
+import java.awt.geom.*;
 import java.time.*;
 import java.time.format.*;
 import java.time.temporal.*;
@@ -27,10 +28,6 @@ final class ToolTime {
     static String minutes(LocalTime now){
         return (spoken(now.getMinute())+(Ui.amPm()?"  "+Ui.pattern("a").format(now):"")).toUpperCase(Ui.words());
     }
-    private static void line(Graphics2D g,String value,int width,int y,int size,Color tint){
-        while(size>12&&g.getFontMetrics(font(size)).stringWidth(value)>width-2)size--;
-        label(g,value,width/2,y,size,tint);
-    }
     /** Paints from the left and returns the width. Every digit has the same room, in some fonts
      * the 1 is narrow and the whole time would move with each second. */
     static double steady(Graphics2D g,String value,double x,double y,boolean paint){
@@ -47,19 +44,28 @@ final class ToolTime {
         while(size>12&&g.getFontMetrics(font(size)).stringWidth(value)>width)size--;
         return size;
     }
-    static void wordFace(Graphics2D g,int width,LocalDateTime now){wordFace(g,width,now,0);}
-    static void wordFace(Graphics2D g,int width,LocalDateTime now,double pulse){
-        String[] lines={hours(now.toLocalTime()),minutes(now.toLocalTime()),Ui.date(now)};
-        int[] sizes={36,30,14},baseline={34,72,124};
-        for(int i=0;i<lines.length;i++){
-            g.setFont(font(wordSize(g,lines[i],width,sizes[i])));
-            g.setColor(i==0?white:i==1?green:faint);g.drawString(lines[i],0,baseline[i]);
-            if(i==1&&pulse>0){g.setColor(CardLook.alpha(white,pulse*.7));g.drawString(lines[i],0,baseline[i]);}
+    static void wordFace(Graphics2D g,int width,LocalDateTime now){wordFace(g,width,now,null,0);}
+    /** The hour and the minute in words. A new one comes up from below while the one before leaves upwards. */
+    private static void wordFace(Graphics2D g,int width,LocalDateTime now,CardMotion motion,double light){
+        String[] lines={hours(now.toLocalTime()),minutes(now.toLocalTime())},before={hours(now.toLocalTime().minusMinutes(1)),minutes(now.toLocalTime().minusMinutes(1))};
+        // Turkish capitals have dots above them.
+        int top=Ui.en()?27:34;int[] sizes={36,30},baseline={top,top+39};long minute=now.toLocalTime().toSecondOfDay()/60+1440*now.toLocalDate().toEpochDay();
+        double come=motion==null?1:1-Math.max(0,Math.min(1,minute-motion.fade("minute",minute)));
+        for(int i=0;i<2;i++){
+            double here=motion==null?1:motion.arrive(i,4);boolean turns=come<1&&!lines[i].equals(before[i]);
+            for(int old=turns?1:0;old>=0;old--){
+                double share=old==1?1-come:turns?come:1;if(share*here<=.01)continue;
+                var line=(Graphics2D)g.create();String words=old==1?before[i]:lines[i];
+                line.setFont(font(wordSize(g,words,width,sizes[i])));line.setColor(i==0?white:CardLook.mix(green,white,light*.7));
+                if(share*here<1)line.setComposite(AlphaComposite.SrcOver.derive((float)(share*here)));
+                line.drawString(words,0,(float)(baseline[i]+(old==1?-1:1)*12*(1-share)+8*(1-here)));line.dispose();
+            }
         }
-        String numeric=Ui.clock(now);
-        g.setColor(white);g.setFont(font(15));
-        int left=width-g.getFontMetrics().stringWidth(numeric);
-        if(left>12+g.getFontMetrics(font(14)).stringWidth(lines[2]))g.drawString(numeric,left,124);
+        var foot=(Graphics2D)g.create();if(motion!=null)motion.appear(foot,motion.arrive(3,4),0,120);
+        foot.setFont(CardLook.Role.LABEL.font);foot.setColor(faint);String date=Ui.date(now),numeric=Ui.clock(now);foot.drawString(date,0,124);
+        int left=width-foot.getFontMetrics().stringWidth(numeric);
+        if(left>12+foot.getFontMetrics().stringWidth(date)){foot.setColor(white);foot.drawString(numeric,left,124);}
+        foot.dispose();
     }
     static void build(Card c){
         switch(c.kind){
@@ -68,84 +74,118 @@ final class ToolTime {
             case "countdown" -> countdown(c);
             case "progress" -> progress(c);
             default -> {
-                var secondTick=ResultMotion.of(c);
+                var motion=CardMotion.of(c);
                 long[] last={Long.MIN_VALUE};
                 c.speak(()->{var now=c.preview?Example.NOW:ZonedDateTime.now(Tools.time);return Tools.name(c.kind)+", "+Ui.clock(now)+", "+Ui.date(now);});
                 c.add(art((g,w,h)->{
-                    double pulse=c.preview?Ink.demoTime(c)/480.:secondTick.rest();
+                    motion.frame(!c.preview);
                     LocalDateTime now=c.preview?Example.NOW.toLocalDateTime():LocalDateTime.now(Tools.time);
-                    if(c.kind.equals("clock")){
-                        int x=h/2,y=h/2,r=h/2;
-                        g.setColor(CardLook.RAISED);g.fillOval(x-r,y-r,2*r,2*r);
-                        var tick=new java.awt.geom.Line2D.Double();
-                        var major=stroke(3);
-                        var minor=stroke(1);
-                        for(int i=0;i<60;i++){
-                            boolean hour=i%5==0;
-                            hand(g,tick,x,y,r-4,hour?r-14:r-7,i/60.0,hour?white:faint,hour?major:minor);
-                        }
-                        hand(g,tick,x,y,32,-4,(now.getHour()+now.getMinute()/60.0)/12,white,stroke(5));
-                        hand(g,tick,x,y,46,-4,(now.getMinute()+now.getSecond()/60.0)/60,white,major);
-                        double seconds=now.getSecond()+(Ink.reduced?0:now.getNano()/1e9);
-                        hand(g,tick,x,y,54,-10,seconds/60,green,stroke(2));
-                        g.setColor(green);g.fillOval(x-4,y-4,8,8);
-                        int at=h+10;var side=(Graphics2D)g.create(at,0,w-at,h);
-                        String date=Ui.date(now);int size=13;while(size>11&&g.getFontMetrics(font(size)).stringWidth(date)>w-at)size--;
-                        line(side,Ui.clock(now),w-at,h/2-12,44,white);line(side,date,w-at,h/2+24,size,faint);side.dispose();
-                    }else if(c.kind.equals("flip")){
-                        var format=Ui.pattern(Ui.amPm()?"hh:mm:ss":"HH:mm:ss");
-                        String stamp=format.format(now),prior=pulse>0?format.format(now.minusSeconds(1)):stamp;
-                        for(int i=0;i<3;i++){
-                            int width=(w-16)/3,x=i*(width+8);
-                            String digits=stamp.substring(i*3,i*3+2);
-                            var face=(Graphics2D)g.create();
-                            face.setPaint(new GradientPaint(0,49,ink,0,50,CardLook.ACTIVE));
-                            face.fillRoundRect(x,0,width,100,24,24);
-                            for(int d=0;d<2;d++){
-                                int center=x+width/2+(d==0?-17:17);
-                                var page=(Graphics2D)face.create();
-                                if(pulse>0&&digits.charAt(d)!=prior.charAt(i*3+d)){
-                                    page.translate(0,49*.16*pulse);page.scale(1,1-.16*pulse);
-                                }
-                                label(page,digits.substring(d,d+1),center,49,52,i==2?faint:white);page.dispose();
-                            }
-                            face.setColor(CardLook.GROUND);face.fillRoundRect(x,48,7,4,4,4);face.fillRoundRect(x+width-7,48,7,4,4,4);face.dispose();
-                        }
-                        line(g,(Ui.amPm()?Ui.pattern("a").format(now)+"  ·  ":"")+Ui.date(now),w,h-8,13,faint);
-                    }else if(c.kind.equals("word")){
-                        wordFace(g,w,now,pulse);
-                    }else{
-                        line(g,Ui.date(now),w,8,15,faint);
-                        var format=Ui.pattern(Ui.amPm()?"h:mm:ss a":"HH:mm:ss");
-                        String digits=format.format(now);
-                        int size=57;do g.setFont(font(--size));while(size>12&&steady(g,digits,0,0,false)>w-2);
-                        var fm=g.getFontMetrics();double left=(w-steady(g,digits,0,0,false))/2;
-                        if(pulse>0){
-                            int stop=digits.lastIndexOf(':')+3;
-                            String prior=format.format(now.minusSeconds(1));
-                            int start=0;
-                            while(start<stop-1&&start<prior.length()&&digits.charAt(start)==prior.charAt(start))start++;
-                            double x=left+steady(g,digits.substring(0,start),0,0,false);
-                            g.setColor(CardLook.alpha(green,pulse*.35));
-                            g.fill(new java.awt.geom.RoundRectangle2D.Double(x-3,h/2-34,steady(g,digits.substring(start,stop),0,0,false)+6,68,16,16));
-                        }
-                        g.setColor(white);steady(g,digits,left,h/2+(fm.getAscent()-fm.getDescent())/2,true);
-                        line(g,Zones.here(c.preview?Example.NOW.getZone():ZoneId.systemDefault(),c.preview?Example.NOW.toInstant():Instant.now(Tools.time)),w,h-8,13,faint);
+                    switch(c.kind){
+                        case "clock" -> hands(g,w,h,now,motion);
+                        case "flip" -> flaps(g,w,h,now,motion);
+                        case "word" -> wordFace(g,w,now,motion,Ink.demoTime(c)/480.);
+                        default -> digits(g,w,h,now,motion,Zones.here(c.preview?Example.NOW.getZone():ZoneId.systemDefault(),c.preview?Example.NOW.toInstant():Instant.now(Tools.time)));
                     }
                 }));
                 if(c.kind.equals("clock"))c.frames(true);else c.tick(1000,()->{
                     long value=Instant.now(Tools.time).getEpochSecond()/(c.kind.equals("word")?60:1);
                     if(value==last[0])return;
-                    if(last[0]!=Long.MIN_VALUE&&value==last[0]+1)secondTick.start();
                     last[0]=value;c.repaint();
                 });
             }
         }
     }
+    /** The hands come from twelve and take their places once. The second hand carries the accent, it is the one that is now. */
+    private static void hands(Graphics2D g,int w,int h,LocalDateTime now,CardMotion motion){
+        double r=h/2.;var face=(Graphics2D)g.create();motion.appear(face,motion.arrive(0,6),r,r);
+        face.setColor(CardLook.RAISED);face.fill(new Ellipse2D.Double(0,0,2*r,2*r));
+        var tick=new Line2D.Double();var major=stroke(3);var minor=stroke(1);
+        double drawn=motion.arrive(1,6);
+        for(int i=0;i<60;i++){
+            boolean hour=i%5==0;if(i/60.>drawn)break;
+            hand(face,tick,r,r,r-5,hour?r-14:r-8,i/60.0,hour?white:faint,hour?major:minor);
+        }
+        double come=motion.arrive(2,6),minute=(now.getMinute()+now.getSecond()/60.0)/60,hour=(now.getHour()%12+minute)/12;
+        hand(face,tick,r,r,32,-5,hour*come,white,stroke(5));hand(face,tick,r,r,46,-5,minute*come,white,major);
+        double seconds=(now.getSecond()+(Ink.reduced?0:now.getNano()/1e9))/60;
+        hand(face,tick,r,r,54,-11,seconds*come,green,stroke(2));
+        face.setColor(green);face.fill(new Ellipse2D.Double(r-4,r-4,8,8));face.dispose();
+        double left=h+16,room=w-left;String time=Ui.clock(now),half="";
+        int gap=time.indexOf(' ');if(gap>0){half=time.substring(gap+1);time=time.substring(0,gap);}
+        var words=(Graphics2D)g.create();motion.appear(words,motion.arrive(0,6),left,r);
+        roll(words,motion,"time",CardLook.Role.HERO,time,half,left,r+6,room);words.dispose();
+        words=(Graphics2D)g.create();motion.appear(words,motion.arrive(3,6),left,r+30);words.setColor(faint);
+        // The longest days of a year are written short beside the dial.
+        String date=Ui.date(now);int size=13;while(size>12&&words.getFontMetrics(font(size)).stringWidth(date)>room)size--;
+        if(words.getFontMetrics(font(size)).stringWidth(date)>room)date=Ui.shortDate(now);
+        words.setFont(font(size));words.drawString(date,(float)left,(float)r+32);words.dispose();
+    }
+    /** A number with its quiet end on the same line, as large as the room allows. Returns its width. */
+    private static double roll(Graphics2D g,CardMotion motion,String name,CardLook.Role role,String text,String unit,double x,double baseline,double room){
+        var small=CardStyle.font(Font.BOLD,role==CardLook.Role.HERO?17:14);var metrics=g.getFontMetrics(small);
+        double wide=RollingDigits.width(g,role.font,text),tail=unit.isEmpty()?0:metrics.getStringBounds(unit,g).getWidth()+5,size=Math.min(1,room/(wide+tail));
+        var line=(Graphics2D)g.create();line.translate(x,baseline);line.scale(size,size);motion.number(line,name,role,white,text,0,0);
+        if(!unit.isEmpty()){line.setFont(small);line.setColor(faint);line.drawString(unit,(float)wide+5,0);}
+        line.dispose();return (wide+tail)*size;
+    }
+    /** The whole time in one line. Hours and minutes lead, the seconds follow them quietly. */
+    private static void digits(Graphics2D g,int w,int h,LocalDateTime now,CardMotion motion,String place){
+        String time=Ui.pattern(Ui.amPm()?"h:mm":"HH:mm").format(now),seconds=Ui.pattern(":ss").format(now),half=Ui.amPm()?Ui.pattern("a").format(now):"";
+        var top=(Graphics2D)g.create();motion.appear(top,motion.arrive(1,4),0,8);top.setFont(CardLook.Role.LABEL.font);top.setColor(faint);top.drawString(Ui.date(now),0,10);top.dispose();
+        var line=(Graphics2D)g.create();
+        double scale=1.5,first=RollingDigits.width(g,CardLook.Role.HERO.font,time)*scale,next=RollingDigits.width(g,CardLook.Role.HERO.font,seconds)*scale,
+            tail=half.isEmpty()?0:g.getFontMetrics(CardLook.Role.TITLE.font).getStringBounds(half,g).getWidth()+6,size=Math.min(1,w/(first+next+tail));
+        line.translate(-2*size,h/2.+24*size);line.scale(size,size);motion.appear(line,motion.arrive(0,4),first/2,-24);
+        var large=(Graphics2D)line.create();large.scale(scale,scale);motion.number(large,"time",CardLook.Role.HERO,white,time,0,0);large.translate(first/scale,0);motion.number(large,"seconds",CardLook.Role.HERO,CardLook.FAINT,seconds,0,0);large.dispose();
+        if(!half.isEmpty()){line.setFont(CardLook.Role.TITLE.font);line.setColor(faint);line.drawString(half,(float)(first+next+6),0);}
+        line.dispose();
+        var foot=(Graphics2D)g.create();motion.appear(foot,motion.arrive(2,4),0,h-4);foot.setFont(CardLook.Role.NOTE.font);foot.setColor(CardLook.FAINT);foot.drawString(place,0,h-4);foot.dispose();
+    }
+    /** Three boards of two flaps. Only the flap of a digit that changes falls, and the new one stands behind it. */
+    private static void flaps(Graphics2D g,int w,int h,LocalDateTime now,CardMotion motion){
+        String stamp=Ui.pattern(Ui.amPm()?"hh:mm:ss":"HH:mm:ss").format(now),before=Ui.pattern(Ui.amPm()?"hh:mm:ss":"HH:mm:ss").format(now.minusSeconds(1));
+        // The seconds count the falls, so each of them goes its whole way once.
+        long second=now.toEpochSecond(ZoneOffset.UTC);double fall=1-Math.max(0,Math.min(1,second-motion.fade("fall",second)));
+        double wide=(w-16)/3.;
+        for(int i=0;i<3;i++){
+            double x=i*(wide+8);var board=(Graphics2D)g.create();motion.appear(board,motion.arrive(i,5),x+wide/2,52);
+            for(int d=0;d<2;d++){
+                double left=x+d*(wide/2+1),own=wide/2-1;char next=stamp.charAt(i*3+d),old=before.charAt(i*3+d);
+                if(fall>=1||next==old){
+                    plate(board,left,own,true,1);plate(board,left,own,false,1);digit(board,left,own,next,i==2);
+                    board.setColor(CardLook.GROUND);board.fill(new Rectangle2D.Double(left,FLAP-1,own,2));continue;
+                }
+                flap(board,left,own,true,next,1,i==2);flap(board,left,own,false,old,1,i==2);
+                // The old upper half falls to the middle, then the new lower half comes down from there.
+                if(fall<.5)flap(board,left,own,true,old,1-2*fall,i==2);else flap(board,left,own,false,next,2*fall-1,i==2);
+            }
+            board.dispose();
+        }
+        var foot=(Graphics2D)g.create();motion.appear(foot,motion.arrive(4,5),0,h-4);foot.setFont(CardLook.Role.NOTE.font);
+        foot.setColor(CardLook.FAINT);foot.drawString(Ui.date(now),0,h-4);
+        if(Ui.amPm()){String half=Ui.pattern("a").format(now);foot.drawString(half,w-foot.getFontMetrics().stringWidth(half),h-4);}
+        foot.dispose();
+    }
+    private static final double FLAP=52;
+    /** One half of a board with its half of the digit. Less than its whole height means that it is on its way down. */
+    private static void flap(Graphics2D original,double x,double wide,boolean upper,char digit,double open,boolean quiet){
+        if(open<=0)return;
+        var g=(Graphics2D)original.create();g.translate(0,FLAP*(1-open));g.scale(1,open);
+        g.clip(plate(g,x,wide,upper,open));digit(g,x,wide,digit,quiet);g.dispose();
+    }
+    private static Shape plate(Graphics2D g,double x,double wide,boolean upper,double open){
+        var half=new Area(new RoundRectangle2D.Double(x,0,wide,2*FLAP,20,20));half.intersect(new Area(new Rectangle2D.Double(x,upper?0:FLAP+1,wide,FLAP-1)));
+        g.setColor(CardLook.mix(upper?CardLook.RAISED:CardLook.ACTIVE,CardLook.GROUND,.45*(1-open)));g.fill(half);return half;
+    }
+    private static void digit(Graphics2D g,double x,double wide,char digit,boolean quiet){
+        g.setFont(CardStyle.font(Font.BOLD,62));g.setColor(quiet?faint:white);
+        double high=g.getFont().createGlyphVector(g.getFontRenderContext(),"0").getVisualBounds().getHeight(),own=g.getFontMetrics().getStringBounds(String.valueOf(digit),g).getWidth();
+        g.drawString(String.valueOf(digit),(float)(x+(wide-own)/2),(float)(FLAP+high/2));
+    }
     private static BasicStroke stroke(int width){
         return new BasicStroke(width,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND);
     }
-    private static void hand(Graphics2D g,java.awt.geom.Line2D tick,int x,int y,int r,int s,double f,Color color,Stroke stroke){
+    private static void hand(Graphics2D g,Line2D tick,double x,double y,double r,double s,double f,Color color,Stroke stroke){
         double a=f*2*Math.PI,X=Math.sin(a),Y=-Math.cos(a);
         tick.setLine(x+X*s,y+Y*s,x+X*r,y+Y*r);
         g.setStroke(stroke);g.setColor(color);g.draw(tick);

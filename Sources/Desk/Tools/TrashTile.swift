@@ -31,6 +31,9 @@ struct TrashCount: Equatable {
         }
     }
 
+    /// The person has emptied the Trash since the number before. A first count that finds nothing tells no such thing.
+    static func emptied(_ before: Int?, _ now: Int?) -> Bool { (before ?? 0) > 0 && now == 0 }
+
     /// Nil while nobody knows it. An unread Trash is not an empty one.
     var full: Bool? { items.map { $0 > 0 } }
     var amount: String { items.map { OrbitFormat.current.number(Double($0), grouping: true) } ?? "" }
@@ -74,21 +77,15 @@ struct WorkTrash: View {
     private var counting: Bool { request != nil }
     private enum Step: Hashable { case count, again }
     @FocusState private var focused: Step?
+    /// How far the check beside “Empty” is drawn. It comes once, when a new count finds that the Trash was emptied.
+    @State private var check = 0.0
+    /// The bin gives way for a moment and comes back, as if the last bag had just left it.
+    @State private var light = false
+    @Environment(\.workStill) private var still
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            picture.padding(.leading, 4).padding(.top, 16)
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(orbitText("Çöp Sepeti", "Trash")).workType(15, WorkInk.gray, .semibold).frame(height: 18)
-                    answer.frame(width: 168, height: 78, alignment: .topLeading)
-                }.accessibilityElement(children: .combine)
-                Spacer(minLength: 0)
-                buttons
-            }.padding(.top, 4)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .workChange(count).workChange(counting).workChange(closed)
+        Arriving(ready: true) { face($0) }.workChange(count).workChange(counting).workChange(closed)
+        .onChange(of: count.items) { old, now in if TrashCount.emptied(old, now) { finish() } else { check = 0 } }
         .task(id: request) { await ask() }
         .task(id: closed) {
             guard closed else { return }
@@ -96,6 +93,30 @@ struct WorkTrash: View {
             closed = false
         }
         .onDisappear { request = nil }
+    }
+    private func finish() {
+        guard !still else { return }
+        check = 0
+        withAnimation(.timingCurve(0.77, 0, 0.175, 1, duration: 0.3)) { check = 1 }
+        withAnimation(CardLook.motion(.press, reduced: false)) { light = true } completion: {
+            withAnimation(CardLook.travel(reduced: false)) { light = false }
+        }
+    }
+    private func face(_ run: Double) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            picture.scaleEffect(x: light ? 1.05 : 1, y: light ? 0.94 : 1, anchor: .bottom).padding(.top, 16).fileArrival(run, 1, of: 2)
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(orbitText("Çöp Sepeti", "Trash")).cardText(.label, WorkInk.gray).frame(height: 18)
+                    answer.frame(width: 164, height: 78, alignment: .topLeading)
+                }.accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                buttons
+            }.fileArrival(run, 0, of: 2)
+        }
+        // With the edge of the tool cards 20 points to the letters, the picture and the buttons.
+        .padding(.horizontal, 4).padding(.bottom, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     // MARK: Picture
@@ -112,12 +133,11 @@ struct WorkTrash: View {
     @ViewBuilder private var answer: some View {
         if let items = count.items {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Group {
                     if items == 0 {
-                        Text(orbitText("Boş", "Empty")).clockType(28)
+                        Text(orbitText("Boş", "Empty")).cardText(.figure, WorkInk.white).overlay(alignment: .trailing) { done }
                     } else {
-                        Text(verbatim: count.amount).clockType(40, minimum: 0.7).workReading(items)
-                        if let unit = count.unit { Text(verbatim: unit).workType(17, WorkInk.gray).fixedSize() }
+                        amount(items)
                     }
                 }.frame(height: 52)
                 line.frame(height: 16)
@@ -129,12 +149,27 @@ struct WorkTrash: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: count.reason ?? orbitText("Henüz sayılmadı", "Not counted yet")).workType(20, WorkInk.white, .semibold, minimum: 0.8)
+                Text(verbatim: count.reason ?? orbitText("Henüz sayılmadı", "Not counted yet")).cardText(.title, WorkInk.white)
                     .frame(height: 26)
-                Text(verbatim: closed ? unopened : explanation).font(.system(size: 12, weight: .medium)).foregroundStyle(closed ? WorkInk.ember : WorkInk.gray)
+                Text(verbatim: closed ? unopened : explanation).font(CardLook.Role.note.font).foregroundStyle(closed ? WorkInk.ember : WorkInk.gray)
                     .lineLimit(3).minimumScaleFactor(0.92).frame(maxHeight: .infinity, alignment: .top)
             }
         }
+    }
+    /// Only the digits that differ roll on. A number that needs the whole line becomes a little smaller and changes at once.
+    @ViewBuilder private func amount(_ items: Int) -> some View {
+        if items < 1_000 {
+            CardNumber(value: Double(items), unit: count.unit ?? "", color: WorkInk.white, quiet: WorkInk.gray) { OrbitFormat.current.number($0) }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(verbatim: count.amount).cardText(.hero, WorkInk.white, minimum: 0.7)
+                if let unit = count.unit { Text(verbatim: unit).workType(17, WorkInk.gray).fixedSize() }
+            }
+        }
+    }
+    private var done: some View {
+        CheckMark().trim(from: 0, to: check).stroke(WorkInk.mint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+            .frame(width: 15, height: 12).offset(x: 25).accessibilityHidden(true)
     }
     private var explanation: String {
         switch count.trouble {

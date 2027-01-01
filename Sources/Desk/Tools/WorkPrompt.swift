@@ -102,20 +102,24 @@ struct WorkPrompt: View {
     // MARK: Questions
 
     private var questions: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(orbitText("Mac’inden ne öğrenelim?", "What should we check?")).workType(17, WorkInk.white, .bold).frame(height: 32)
-                .accessibilityAddTraits(.isHeader)
-            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                ForEach(0..<3, id: \.self) { row in
-                    GridRow {
-                        ForEach(WorkLocalCommand.allCases[row * 3..<row * 3 + 3], id: \.self) { command in
-                            WorkQuestionButton(command: command) { choose(command) }
+        Arriving(ready: true) { run in
+            VStack(alignment: .leading, spacing: 8) {
+                Text(orbitText("Mac’inden ne öğrenelim?", "What should we check?")).cardText(.title, WorkInk.white).frame(height: 32)
+                    .accessibilityAddTraits(.isHeader)
+                Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                    ForEach(0..<3, id: \.self) { row in
+                        GridRow {
+                            ForEach(WorkLocalCommand.allCases[row * 3..<row * 3 + 3], id: \.self) { command in
+                                // From one corner to the other, so a row does not wait for the one above it.
+                                WorkQuestionButton(command: command) { choose(command) }.workPart(run, row + place(command) % 3, of: 5)
+                            }
                         }
                     }
                 }
             }
         }
     }
+    private func place(_ command: WorkLocalCommand) -> Int { WorkLocalCommand.allCases.firstIndex(of: command) ?? 0 }
     private func choose(_ command: WorkLocalCommand) {
         // The answer to another question must not stand under the new name.
         if state.command != command {
@@ -183,7 +187,7 @@ struct WorkPrompt: View {
 
     private func name(_ command: WorkLocalCommand) -> some View {
         HStack(spacing: 6) {
-            Text(command.name).workType(17, WorkInk.white, .bold)
+            Text(command.name).cardText(.title, WorkInk.white)
             Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(over ? WorkInk.white : WorkInk.gray)
         }
         .frame(height: 32).accessibilityHidden(true)
@@ -238,7 +242,7 @@ struct WorkPrompt: View {
     }
     private func message(_ title: String, _ color: Color, _ text: String?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).clockType(28, color)
+            Text(title).cardText(.figure, color)
             if let text {
                 Text(text).font(.system(size: 13, weight: .medium)).lineSpacing(1.5).foregroundStyle(WorkInk.gray).lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
@@ -303,8 +307,8 @@ private struct WorkQuestionButton: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(systemName: command.symbol).font(.system(size: 20, weight: .medium)).foregroundStyle(WorkInk.mint).frame(height: 24)
-                Text(command.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(WorkInk.white).multilineTextAlignment(.center)
+                Image(systemName: command.symbol).font(.system(size: 20, weight: .medium)).foregroundStyle(over ? WorkInk.white : WorkInk.gray).frame(height: 24)
+                Text(command.name).font(.system(size: 12, weight: .medium)).foregroundStyle(WorkInk.white).multilineTextAlignment(.center)
                     .lineLimit(2).minimumScaleFactor(0.92).frame(height: 30, alignment: .top)
             }
             .padding(.horizontal, 6).padding(.top, 5).frame(maxWidth: .infinity).frame(height: 77)
@@ -323,32 +327,40 @@ private struct WorkAnswerView: View {
     private var large: Bool { answer.value.isEmpty }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if !large {
-                amount(answer.value, answer.unit, 34)
-                if !answer.caption.isEmpty { Text(answer.caption).workType(13, WorkInk.gray, minimum: 0.85).frame(height: 18) }
-            }
-            ForEach(answer.rows.indices, id: \.self) { index in
-                let row = answer.rows[index]
-                if index > 0 { Rectangle().fill(WorkInk.track).frame(height: 1) }
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(row.label).workType(large ? 15 : 13, WorkInk.gray, large ? .semibold : .medium).layoutPriority(1)
-                    Spacer(minLength: 0)
-                    if large {
-                        amount(row.value, row.unit, 28)
-                    } else {
-                        Text(verbatim: row.unit.isEmpty ? row.value : row.value + " " + row.unit).workType(15, WorkInk.white, .semibold, minimum: 0.9)
-                            .monospacedDigit().truncationMode(.tail).help(row.value)
+        // The first answer comes as a wave. One that repeats only changes its values.
+        Arriving(ready: true) { run in
+            VStack(alignment: .leading, spacing: 0) {
+                if !large {
+                    amount(answer.value, answer.unit, 34).workPart(run, 0, of: count)
+                    if !answer.caption.isEmpty {
+                        Text(answer.caption).workType(13, WorkInk.gray, minimum: 0.85).frame(height: 18).workPart(run, 1, of: count)
                     }
                 }
-                .frame(height: large ? 48 : 32).padding(.top, index == 0 && !large ? 14 : 0)
-                .accessibilityElement(children: .combine)
+                ForEach(answer.rows.indices, id: \.self) { index in
+                    if index > 0 { Rectangle().fill(WorkInk.track).frame(height: 1) }
+                    line(answer.rows[index]).padding(.top, index == 0 && !large ? 14 : 0).workPart(run, index + (large ? 0 : 2), of: count)
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    /// All parts of the wave: the large value, its caption and the rows.
+    private var count: Int { answer.rows.count + (large ? 0 : 2) }
+    private func line(_ row: WorkAnswer.Row) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(row.label).workType(large ? 15 : 13, WorkInk.gray).layoutPriority(1)
+            Spacer(minLength: 0)
+            if large {
+                amount(row.value, row.unit, 28)
+            } else {
+                Text(verbatim: row.unit.isEmpty ? row.value : row.value + " " + row.unit).workType(15, WorkInk.white, .semibold, minimum: 0.9)
+                    .monospacedDigit().truncationMode(.tail).help(row.value)
             }
-        }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(height: large ? 48 : 32).accessibilityElement(children: .combine)
     }
     private func amount(_ value: String, _ unit: String, _ size: CGFloat) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(value).clockType(size, WorkInk.white, minimum: size > 28 ? 0.82 : 1).workReading(value)
+            Text(value).clockType(size, WorkInk.white, .medium, minimum: size > 28 ? 0.82 : 1).workReading(value)
             if !unit.isEmpty { Text(unit).workType(17, WorkInk.gray) }
         }
     }

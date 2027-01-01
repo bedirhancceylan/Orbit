@@ -5,7 +5,11 @@ struct ForecastRadar: View {
     let model:RegionRain
     var place:ForecastPlace?
     @State private var selected:Int?
+    /// The pointer rests on the card, and the film that it started still runs.
+    @State private var looking=false
+    @State private var film=false
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.workStill) private var still
     private var item:Int { min(max(0,selected ?? model.captions.count-1),max(0,model.captions.count-1)) }
     private var live:Bool {place != nil}
     private var name:String {place?.displayName ?? model.place}
@@ -53,32 +57,34 @@ struct ForecastRadar: View {
                 Image(systemName:"cloud.rain").font(.system(size:13,weight:.medium))
                 Text(name).lineLimit(1).truncationMode(.tail)
                 Text(caption).lineLimit(1).layoutPriority(1)
-            }.font(.system(size:13.5,weight:.semibold))
+            }.font(.system(size:13,weight:.medium)).monospacedDigit()
                 .padding(.horizontal,12).frame(height:29).frame(maxWidth:live ? 194 : 224)
                 .background(.black.opacity(0.52), in:Capsule()).fixedSize(horizontal:true,vertical:false)
                 .offset(x:10,y:10)
             // The brightest rain leaves white words a contrast of 1.6 to 1. The plate makes it 8.9.
             HStack(spacing:3) {
                 Circle().fill(Color.rgb(0x3686EB)).overlay(Circle().strokeBorder(.white,lineWidth:2)).frame(width:16,height:16)
-                Text(name).font(.system(size:12,weight:.semibold)).lineLimit(1)
+                Text(name).font(.system(size:12,weight:.medium)).lineLimit(1)
                     .padding(.horizontal,5).frame(height:18).background(.black.opacity(0.64),in:Capsule())
             }.frame(width:live ? 130 : 134,alignment:.leading)
                 .offset(x:live ? 118 : 112,y:live ? 117 : 157)
             let step = min(28,218 / CGFloat(max(1,model.captions.count)))
             HStack(spacing:0) {
                 ForEach(model.captions.indices,id:\.self) { i in
-                    ForecastSelection(preview:!live) { selected = i } label: {
-                        Capsule().fill(item == i ? Color.rgb(0x8DE3FF) : .white.opacity(0.62))
-                            .frame(width:min(step-1,item == i ? 13 : 5),height:item == i ? 8 : 5)
-                            .readingChange(item == i)
+                    ForecastSelection(preview:!live) {
+                        film=false
+                        selected = i
+                    } label: {
+                        Capsule().fill(.white.opacity(0.62)).frame(width:min(step-1,5),height:5)
                             .frame(width:step,height:26)
                             .contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(CardPress())
                         .accessibilityLabel("Radar · " + label(i))
                         .accessibilityAddTraits(item == i ? .isSelected : [])
                         .help(label(i))
                 }
-            }.padding(.horizontal,7).background(.black.opacity(0.56),in:Capsule())
+            }.overlay(alignment:.leading) {mark(step)}
+                .padding(.horizontal,7).background(.black.opacity(0.56),in:Capsule())
                 .frame(width:232).offset(x:10,y:190)
             Group {
                 if live {Link("RainViewer · Apple Maps",destination:URL(string:"https://www.rainviewer.com/")!).tint(.white)}
@@ -88,7 +94,41 @@ struct ForecastRadar: View {
             .padding(.horizontal,8).frame(height:20).background(.black.opacity(0.53),in:Capsule())
             .frame(width:232).offset(x:10,y:220)
         }.frame(width:252,height:252).clipped()
-        .onChange(of:model.dates) {_,_ in selected=nil}
+        .onChange(of:model.dates) {_,_ in
+            film=false
+            selected=nil
+        }
+        .onHover {looking=$0}
+        .task(id:looking) {await look()}
+        .workHideSensitive {stop()}
+    }
+    /// The picture on the card, with the line of every chart. It travels along the last hours and may turn back.
+    private func mark(_ step:CGFloat)->some View {
+        Capsule().fill(InkColor.hex(CardLook.accent)).frame(width:min(step-1,13),height:8).overlay {NowMark().frame(height:18)}
+            .frame(width:step).offset(x:step*CGFloat(item))
+            .animation(CardLook.travel(reduced:reduced || still),value:item).allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private func stop() {
+        if film {selected=nil}
+        film=false
+    }
+    /// The last hours run as a film while somebody looks at them. A pointer that only passes by starts nothing, and a
+    /// picture that was chosen stays. Afterwards the newest one is back.
+    private func look() async {
+        guard looking else {return stop()}
+        let last=model.frames.count-1
+        guard live,!reduced,!still,last>0,selected==nil || selected==last else {return}
+        do {
+            try await Task.sleep(for:.milliseconds(400))
+            film=true
+            while true {
+                for index in 0...last {
+                    guard film else {return}
+                    selected=index
+                    try await Task.sleep(for:.milliseconds(index==last ? 1500:500))
+                }
+            }
+        } catch {}
     }
 }
 

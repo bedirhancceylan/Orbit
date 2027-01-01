@@ -17,8 +17,16 @@ struct WorkCalculator:View {
     @State private var editing:OrbitFormat?
     /// Somebody clicked the card. Digits of the keyboard work like its own keys until the keys go elsewhere.
     @State private var listening=false
+    /// Each press on = lets its own result come up. What a key did is there at once.
+    @State private var turn=0
+    @State private var rolls=false
+    /// Where the keys and the history come from.
+    @State private var way=PageWay()
+    /// The result that was just copied. Its button says so for a moment.
+    @State private var copied:Decimal?
     @FocusState private var keys:Bool
     @Environment(\.cardExample) private var example
+    @Environment(\.workStill) private var still
     init(example:Bool=false) {
         _input=State(initialValue:example ? "200+10%":"")
         _confirmed=State(initialValue:example ? 220:nil)
@@ -39,67 +47,93 @@ struct WorkCalculator:View {
                     record(total,expression:nil)
                 }
             } else {
-                VStack(spacing:6) {
-                    HStack(spacing:6) {
-                        Text(orbitText("Hesap","Calculate")).workType(18,WorkInk.white,.semibold).allowsHitTesting(false)
-                        Spacer(minLength:2)
+                VStack(spacing:4) {
+                    HStack(spacing:8) {
+                        Text(orbitText("Hesap","Calculate")).cardText(.title,WorkInk.white).allowsHitTesting(false)
+                        Spacer(minLength:0)
                         if !showTape {
                             WorkButton(orbitText("Sütun topla","Sum column"),action:readColumn)
                         }
-                        WorkButton(showTape ? orbitText("Tuşlar","Keys"):orbitText("Geçmiş","History")) {
-                            showTape.toggle()
-                        }
+                        WorkButton(showTape ? orbitText("Tuşlar","Keys"):orbitText("Geçmiş","History"),action:changePage)
                     }.frame(height:30)
-                    if showTape {history}
-                    else {display;pad.background {listener}}
-                }.background {if !example {Color.clear.contentShape(Rectangle()).onTapGesture(perform:listen)}}
+                    // The field goes at once, so it never travels with what somebody typed.
+                    ZStack(alignment:.top) {
+                        if !showTape {display.transition(.identity)}
+                        if showTape {history.transition(PagePassage(way:way))}
+                        else {pad.background {listener}.padding(.top,62).transition(PagePassage(way:way))}
+                    }.frame(maxHeight:.infinity,alignment:.top)
+                }.padding(CardLook.inset-WidgetSize.inset)
+                    .background {if !example {Color.clear.contentShape(Rectangle()).onTapGesture(perform:listen)}}
             }
         }.buttonStyle(ClockPressure()).takesKeys(!example)
-            .workHideSensitive {column=nil;input="";editing=nil;confirmed=nil;error=nil;showTape=false;tape.removeAll()}
+            .workHideSensitive {column=nil;input="";editing=nil;confirmed=nil;copied=nil;error=nil;showTape=false;tape.removeAll()}
             .onDisappear {column=nil}
+            .task(id:copied) {
+                guard copied != nil else{return}
+                do {try await Task.sleep(for:.seconds(1.7))} catch{return}
+                copied=nil
+            }
     }
 
+    /// What was typed, and below it the number that matters. Both end at the same edge.
     private var display:some View {
-        HStack(spacing:6) {
-            VStack(alignment:.trailing,spacing:2) {
+        VStack(spacing:0) {
+            Group {
                 // A field that is switched off is dimmer than the one on the desktop.
                 if example {
-                    Text(verbatim:input).font(.system(size:18,weight:.medium)).monospacedDigit()
+                    Text(verbatim:input).font(.system(size:17,weight:.medium)).monospacedDigit()
                         .foregroundStyle(WorkInk.gray).lineLimit(1).frame(maxWidth:.infinity,alignment:.trailing)
                 } else {
                     TextField(orbitText("İşlem","Expression"),text:Binding(get:{input},set:change))
                         .textFieldStyle(.plain).multilineTextAlignment(.trailing)
-                        .font(.system(size:18,weight:.medium)).monospacedDigit()
+                        .font(.system(size:17,weight:.medium)).monospacedDigit()
                         .foregroundStyle(WorkInk.gray).widgetInput().onSubmit {calculate()}
                 }
-                if let error {Text(error.title).workType(16,WorkInk.ember,.medium).onTapGesture(perform:listen)}
-                else if let confirmed {
-                    Text(WorkMath.render(confirmed)).workType(28,WorkInk.mint,.semibold)
-                        .monospacedDigit().workArrival().help(WorkMath.render(confirmed)).onTapGesture(perform:listen)
-                } else {Text("—").workType(25,WorkInk.gray).allowsHitTesting(false)}
-            }
-            if let confirmed {
-                WorkButton(orbitText("Kopyala","Copy"),symbol:"doc.on.doc",iconOnly:true) {
-                    workCopy(WorkMath.render(confirmed))
+            }.frame(height:22)
+            HStack(spacing:8) {
+                if let confirmed {
+                    let done=copied==confirmed
+                    WorkButton(WorkSecret.copyTitle(done ? true:nil),symbol:done ? "checkmark":"doc.on.doc",iconOnly:true) {
+                        copied=workCopyConfirmed(WorkMath.render(confirmed)) ? confirmed:nil
+                    }
+                    Spacer(minLength:0)
+                    answer(WorkMath.render(confirmed)).onTapGesture(perform:listen)
+                } else {
+                    Spacer(minLength:0)
+                    if let error {Text(error.title).cardText(.title,WorkInk.ember).onTapGesture(perform:listen)}
+                    else {Text("—").cardText(.figure,WorkInk.gray).accessibilityHidden(true).allowsHitTesting(false)}
                 }
-            }
-        }.frame(height:58)
+            }.frame(height:34)
+        }.frame(height:56)
+    }
+    /// The size at which every digit of a result is seen. Nothing for a longer one. Its end is cut then, and the help says all of it.
+    nonisolated static func size(_ text:String)->CGFloat? {
+        let size=min(28,240/(CGFloat(max(1,text.count))*0.64))
+        return size<15 ? nil:size
+    }
+    @ViewBuilder private func answer(_ text:String)->some View {
+        if let size=Self.size(text) {
+            Group {
+                if rolls {Arriving(ready:true) {run in MathDigits(run:run,text:text,size:size)}.id(turn)}
+                else {MathDigits(run:1,text:text,size:size)}
+            }.help(text).accessibilityElement(children:.ignore).accessibilityLabel(text)
+        } else {
+            Text(text).font(.system(size:20,weight:.medium)).monospacedDigit().foregroundStyle(WorkInk.white)
+                .lineLimit(1).minimumScaleFactor(0.75).help(text)
+        }
     }
 
     private var pad:some View {
-        LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:5),count:4),spacing:5) {
-            ForEach(pads,id:\.self) {key in
-                Button {press(key);listen()} label:{
-                    let operation="÷×−+".contains(key)
-                    let fill=key=="=" ? WorkInk.mint:operation ? WorkInk.ice.opacity(0.17):WorkInk.plate
-                    let ink=key=="=" ? WorkInk.black:operation ? WorkInk.ice:WorkInk.white
-                    Text(key).workType(18,ink,.semibold).monospacedDigit()
-                        .frame(maxWidth:.infinity,minHeight:33)
-                        .background(fill,in:RoundedRectangle(cornerRadius:12,style:.continuous))
-                        .contentShape(Rectangle())
-                }.accessibilityLabel(key=="⌫" ? orbitText("Son basamağı sil","Delete last character"):key=="AC" ? orbitText("Temizle","Clear"):key)
-            }
+        LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:6),count:4),spacing:6) {
+            ForEach(pads,id:\.self) {key in MathKey(key:key) {press(key);listen()}}
         }
+    }
+    /// The keys and the history are two pages of one card.
+    private func changePage() {
+        way.side=showTape ? -1:1
+        // A result that has come up already is simply there when the keys come back.
+        rolls=false
+        withTransaction(PagePassage.change(still:still,after:NSApp?.currentEvent?.type)) {showTape.toggle()}
     }
 
     /// The field would mark its whole text when it gets the focus, and the next digit would replace it.
@@ -123,20 +157,20 @@ struct WorkCalculator:View {
     }
 
     private var history:some View {
-        VStack {
+        VStack(spacing:8) {
             if tape.isEmpty {
                 Spacer()
-                Text(orbitText("Henüz işlem yok","No calculations yet")).workType(15,WorkInk.gray)
+                Text(orbitText("Henüz işlem yok","No calculations yet")).cardText(.label,WorkInk.gray)
                 Spacer()
             } else {
                 ScrollView {
-                    LazyVStack(spacing:9) {
+                    LazyVStack(spacing:8) {
                         ForEach(tape) {entry in
                             HStack(spacing:8) {
-                                VStack(alignment:.leading,spacing:3) {
+                                VStack(alignment:.leading,spacing:4) {
                                     Text(entry.expression ?? orbitText("Sütun toplamı","Column total"))
-                                        .workType(13,WorkInk.gray).truncationMode(.middle)
-                                    Text(WorkMath.render(entry.value)).workType(18,WorkInk.white,.semibold)
+                                        .cardText(.label,WorkInk.gray).truncationMode(.middle)
+                                    Text(WorkMath.render(entry.value)).cardText(.title,WorkInk.white)
                                 }
                                 Spacer()
                                 WorkButton(orbitText("Kopyala","Copy"),symbol:"doc.on.doc",iconOnly:true) {
@@ -198,9 +232,64 @@ struct WorkCalculator:View {
         }
     }
     private func record(_ total:Decimal,expression:String?) {
+        rolls = !still && NSApp?.currentEvent?.type != .keyDown
+        turn+=1
         tape=Array(([MathRecord(expression:expression,value:total)]+tape).prefix(25))
         confirmed=total
         error=nil
+    }
+}
+
+/// The digits of a result. After a click on = they come up one after the other, like those of a counter.
+private struct MathDigits:View,Animatable {
+    var run:Double
+    let text:String
+    let size:CGFloat
+    var animatableData:Double {
+        get {run}
+        set {run=newValue}
+    }
+    var body:some View {
+        let digits=Array(text)
+        HStack(spacing:0) {
+            ForEach(digits.indices,id:\.self) {place in
+                let share=CardArrival.share(run,place,of:digits.count),below=CGFloat(1-share)*0.45*size
+                Text(String(digits[place])).offset(y:below).opacity(share)
+            }
+        }.font(.system(size:size,weight:.medium)).tracking(-0.4).monospacedDigit().foregroundStyle(WorkInk.white).lineLimit(1).fixedSize()
+    }
+}
+
+/// One key. A press answers at once, and the pointer raises it by one step. Only = is the accent of the card.
+private struct MathKey:View {
+    let key:String
+    let action:()->Void
+    @State private var over=false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var ink:Color {
+        if key=="=" {return WorkInk.black}
+        return ["AC","⌫","%","±"].contains(key) ? WorkInk.gray:WorkInk.white
+    }
+    private var fill:Color {
+        if key=="=" {return WorkInk.mint}
+        return ["÷","×","−","+"].contains(key) ? WorkInk.track:WorkInk.plate
+    }
+    private var spoken:String {
+        switch key {
+        case "⌫":return orbitText("Son basamağı sil","Delete last character")
+        case "AC":return orbitText("Temizle","Clear")
+        default:return key
+        }
+    }
+    var body:some View {
+        let shape=RoundedRectangle(cornerRadius:10,style:.continuous)
+        Button(action:action) {
+            Text(key).font(.system(size:17,weight:.medium)).monospacedDigit().foregroundStyle(ink)
+                .frame(maxWidth:.infinity).frame(height:32).background(fill,in:shape)
+                .overlay {shape.fill(WorkInk.white.opacity(over ? 0.08:0))}
+                .contentShape(Rectangle())
+                .animation(CardLook.motion(.press,reduced:reduced),value:over)
+        }.buttonStyle(CardPress()).onHover {over=$0}.accessibilityLabel(spoken)
     }
 }
 
@@ -216,34 +305,34 @@ struct WorkColumnReview:View {
         self.finish=finish
     }
     var body:some View {
-        VStack(alignment:.leading,spacing:9) {
+        VStack(alignment:.leading,spacing:8) {
             HStack {
-                Text(orbitText("Sütun topla","Sum column")).workType(18,WorkInk.white,.semibold)
+                Text(orbitText("Sütun topla","Sum column")).cardText(.title,WorkInk.white)
                 Spacer()
                 WorkButton(orbitText("Vazgeç","Cancel"),action:cancel)
             }
-            Text(draft.summary).workType(14,draft.unresolved>0 ? WorkInk.ember:WorkInk.gray)
+            Text(draft.summary).cardText(.label,draft.unresolved>0 ? WorkInk.ember:WorkInk.gray)
             if draft.blanks>0 {
                 let en=draft.blanks==1 ? "1 blank row skipped":"\(draft.blanks) blank rows skipped"
-                Text(orbitText("\(draft.blanks) boş satır atlandı",en)).workType(13,WorkInk.gray)
+                Text(orbitText("\(draft.blanks) boş satır atlandı",en)).cardText(.label,WorkInk.gray)
             }
             ScrollView {
-                LazyVStack(spacing:6) {
+                LazyVStack(spacing:4) {
                     ForEach(draft.rows) {row in line(row)}
                 }.padding(.trailing,6)
             }
             if let total=draft.total,rowID==nil {
                 HStack {
-                    Text(WorkMath.render(total)).workType(26,WorkInk.mint,.semibold).monospacedDigit().workReading(total)
+                    Text(WorkMath.render(total)).cardText(.figure,WorkInk.white,minimum:0.6).workReading(total)
                     Spacer()
                     WorkButton(orbitText("Onayla","Confirm"),WorkInk.mint) {finish(total)}
                 }
             } else if draft.remaining.isEmpty {
-                Text(orbitText("Geçerli satır yok","No valid rows")).workType(14,WorkInk.gray)
+                Text(orbitText("Geçerli satır yok","No valid rows")).cardText(.label,WorkInk.gray)
             } else if draft.unresolved==0,rowID==nil {
-                Text(WorkMath.MathError.range.title).workType(14,WorkInk.ember)
+                Text(WorkMath.MathError.range.title).cardText(.label,WorkInk.ember)
             }
-        }
+        }.padding(CardLook.inset-WidgetSize.inset)
     }
 
     private func line(_ row:WorkColumnDraft.Row)->some View {

@@ -12,6 +12,14 @@ enum CardLook {
     static let text = 0xEDEEF0, quiet = 0xA3A6AD, faint = 0x858991
     static let accent = 0x7DF1D5, onAccent = 0x0C0D0F
     static let caution = 0xFFB36B, critical = 0xFF7A66
+    /// The same roles on a card with the light finish. A card that can be light takes its colours from `SystemPalette`
+    /// or `ClockInk`, they know both. On the active plate only `text` and `quiet` are readable, in both finishes.
+    enum Light {
+        static let ground = 0xF6F6F6, raised = 0xEBEDF1, active = 0xCDD5DF, track = 0xE4E9F1
+        static let text = 0x151920, quiet = 0x505969, faint = 0x5F6878
+        static let accent = 0x096B58, onAccent = 0xFFFFFF
+        static let caution = 0x974800, critical = 0xBE1E1E
+    }
 
     /// The five roles of text. Size makes the order, weight does not.
     enum Role {

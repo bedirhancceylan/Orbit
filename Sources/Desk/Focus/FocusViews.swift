@@ -14,7 +14,7 @@ struct StudyNoticeSettings: View {
                     Label(orbitText("Bitişte bildir","Notify when done"),systemImage:"bell.fill")
                     Spacer()
                     Toggle(orbitText("Bitişte bildir","Notify when done"),isOn:option)
-                        .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(.indigo).disabled(pending)
+                        .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(ClockInk.mint).disabled(pending)
                 }
             } else {
                 Toggle(orbitText("Bitişte bildirim","Completion notification"),isOn:option).disabled(pending)
@@ -68,55 +68,79 @@ struct CreditButton: View {
     }
 }
 
+/// The same card as a plain timer, for a topic. A focus has the accent, a break is neutral.
 struct FocusFace: View {
     @ObservedObject var tile: Tile
     @State private var details = false
+    @Namespace private var plates
     private enum Control:Hashable { case ring, below }
     @FocusState private var focused:Control?
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var still:Bool { reduced || tile.isPreview }
+    private var tint:Color { InkColor.hex(tile.timer.ringing ? CardLook.caution : tile.studyBreak ? CardLook.quiet : CardLook.accent) }
+
     var body: some View {
         TimerFrames(tile:tile) { date in
-            let timer = tile.timer
-            let tint:Color = timer.ringing ? .orange : tile.studyBreak ? Metrics.mint : Metrics.blue
-            let done = timer.phase == .finished
-            ZStack {
-                GaugeRing(value:timer.ringing ? 1 : timer.fraction(at:date),color:tint,width:2.5,track:.white.opacity(0.13))
-                    .frame(width:62,height:62).position(x:45,y:47)
-                Button { tile.toggleInstalledTimer() } label: {
-                    Image(systemName:timer.running ? "pause.fill" : timer.ringing ? "stop.fill" : "play.fill")
-                        .font(.system(size:16,weight:.semibold)).offset(x:timer.running || timer.ringing ? 0 : 1)
-                        .frame(width:55,height:55).contentShape(Circle())
-                }.focused($focused,equals:.ring).accessibilityLabel(action).help(action).position(x:45,y:47)
-                Button { if !tile.isPreview { details = true } } label: {
-                    VStack(alignment:.leading,spacing:2) {
-                        Text(timer.display(at:date)).font(.system(size:29,weight:.semibold,design:.rounded))
-                            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.78)
-                        Text(caption).font(.system(size:12,weight:.medium))
-                            .lineLimit(2).minimumScaleFactor(0.84).foregroundStyle(.white.opacity(0.8))
-                    }.frame(width:123,height:64,alignment:.leading).contentShape(Rectangle())
-                }.popover(isPresented:$details) { FocusSettingsPanel(tile:tile) }
-                    .help(tile.studyLabel + " · " + orbitText("Konu, süre ve geçmiş","Topic, duration and history")).position(x:147,y:46)
-                Button { if !tile.isPreview { tile.reset() } } label: {
-                    Image(systemName:"arrow.counterclockwise").font(.system(size:16))
-                    .frame(width:34,height:42).contentShape(Rectangle())
-                }.opacity(timer.phase == .ready ? 0.36 : 0.84)
-                    .accessibilityLabel(orbitText("Sıfırla","Reset")).position(x:223,y:47)
-                HStack(spacing:6) {
-                    if done {
-                        Button(action) { tile.toggleInstalledTimer() }.focused($focused,equals:.below)
-                            .font(.system(size:13,weight:.semibold,design:.rounded))
-                            .frame(maxWidth:.infinity,minHeight:27)
-                            .background(tint.opacity(0.32),in:Capsule())
-                            .contentShape(Capsule())
-                    } else {
-                        preset(25,5)
-                        preset(50,10)
-                        preset(0,0)
-                    }
-                }.frame(width:226,height:28).position(x:126,y:103)
+            let done = tile.timer.phase == .finished
+            Arriving(ready:true) { run in
+                ZStack(alignment:.topLeading) {
+                    ring(run,at:date)
+                    DialPlay(running:tile.timer.running,ringing:tile.timer.ringing,tint:tint,still:still) { tile.toggleInstalledTimer() }
+                        .focused($focused,equals:.ring).accessibilityLabel(action).help(action)
+                        .position(x:DialLayout.transport.midX,y:DialLayout.transport.midY)
+                    time(run,at:date)
+                    DialReset(marked:false) { if !tile.isPreview { tile.reset() } }
+                        .opacity(tile.timer.phase == .ready ? 0.42 : 1).animation(CardLook.motion(.change,reduced:still),value:tile.timer.phase == .ready)
+                        .accessibilityLabel(orbitText("Sıfırla","Reset")).position(x:DialLayout.reset.midX,y:DialLayout.reset.midY)
+                    choices(done)
+                }
             }.frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
                 // The round button has the same action and is always there.
                 .keyboardPass($focused,when:done) {$0 == .below && !done ? .ring:nil}
         }.buttonStyle(.plain).allowsHitTesting(!tile.isPreview).accessibilityHidden(tile.isPreview)
+    }
+    private func ring(_ run:Double,at date:Date) -> some View {
+        Group {
+            if tile.isPreview { DialTrace(progress:tile.timer.ringing ? 1 : tile.timer.fraction(at:date),tint:tint) }
+            else { DialRun(run:run,timer:tile.timer,now:date,tint:tint,reduced:reduced) }
+        }.frame(width:DialLayout.ring,height:DialLayout.ring).position(x:DialLayout.transport.midX,y:DialLayout.transport.midY)
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private func time(_ run:Double,at date:Date) -> some View {
+        let area = DialLayout.duration, over = tile.timer.ringing || tile.timer.phase == .finished
+        return Button { if !tile.isPreview { details = true } } label: {
+            VStack(alignment:.leading,spacing:2.5) {
+                CounterFigure(run:run,seconds:tile.timer.remaining(at:date),running:tile.timer.running,still:still,zoom:WidgetSize.sheetZoom)
+                    .frame(height:area.height)
+                HStack(alignment:.firstTextBaseline,spacing:5) {
+                    // A session that came to its end draws its check once.
+                    if over { DoneCheck(tint:tint,still:still).frame(width:9,height:7).accessibilityHidden(true) }
+                    Text(caption).font(.system(size:DialLayout.sheet(13),weight:.medium))
+                        .lineLimit(2).minimumScaleFactor(0.9).foregroundStyle(InkColor.hex(CardLook.quiet))
+                }
+            }.frame(width:area.width,height:66,alignment:.topLeading).contentShape(Rectangle())
+        }.buttonStyle(CardPress()).popover(isPresented:$details) { FocusSettingsPanel(tile:tile) }
+            .help(tile.studyLabel + " · " + orbitText("Konu, süre ve geçmiş","Topic, duration and history")).position(x:area.midX,y:area.minY+33)
+    }
+    /// The plans, or the one thing that comes after a finished session. Both stand on the same edges.
+    private func choices(_ done:Bool) -> some View {
+        let first = DialLayout.preset(0), width = WidgetSize.sheetWidth-2*DialLayout.inset
+        return HStack(spacing:DialLayout.sheet(8)) {
+            if done {
+                Button { tile.toggleInstalledTimer() } label: {
+                    Text(action).font(.system(size:DialLayout.sheet(13),weight:.semibold)).foregroundStyle(InkColor.hex(CardLook.onAccent))
+                        .frame(maxWidth:.infinity).frame(height:DialLayout.control)
+                        .background(InkColor.hex(CardLook.accent),in:RoundedRectangle(cornerRadius:DialLayout.corner,style:.continuous))
+                        .contentShape(Rectangle())
+                }.buttonStyle(CardPress()).focused($focused,equals:.below).transition(.opacity)
+            } else {
+                preset(25,5)
+                preset(50,10)
+                preset(0,0)
+            }
+        }.frame(width:width,height:first.height).position(x:WidgetSize.sheetWidth/2,y:first.midY)
+            .animation(CardLook.motion(.change,reduced:still),value:done)
+            .animation(DialLayout.glide(still:still),value:[tile.studyWork,tile.studyRest])
     }
     private var action:String {
         if tile.timer.running { return orbitText("Duraklat","Pause") }
@@ -135,17 +159,10 @@ struct FocusFace: View {
         let custom = work == 0
         let plan=tile.taskPlanOverride ?? TaskStudyPlan(work:tile.studyWork,rest:tile.studyRest)
         let active = custom ? ![(1500,300),(3000,600)].contains(where: { plan.work == $0.0 && plan.rest == $0.1 }) : plan.work == work*60 && plan.rest == rest*60
-        return Button {
+        let width = (WidgetSize.sheetWidth-2*DialLayout.inset-2*DialLayout.sheet(8))/3
+        return DialChip(title:custom ? orbitText("Özel","Custom") : "\(work)/\(rest)",selected:active,width:width,plates:plates) {
             if custom { details = true } else { tile.configureStudy(work:work*60,rest:rest*60) }
-        } label: {
-            Text(custom ? orbitText("Özel","Custom") : "\(work)/\(rest)")
-                .font(.system(size:13,weight:active ? .semibold : .medium,design:.rounded))
-                .frame(maxWidth:.infinity,minHeight:27)
-                .background(active ? Color.black.opacity(0.14) : .white.opacity(0.08),in:Capsule())
-                .overlay(Capsule().strokeBorder(active ? Metrics.blue : .clear,lineWidth:1.4))
-                .contentShape(Capsule())
         }.disabled(!custom && (tile.timer.running || tile.timer.paused || tile.timer.ringing))
-            .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
 

@@ -14,7 +14,7 @@ Kartı yukarıdan aşağı oku: **seçtiğin gün**, **haftası**, **konuları**
 - **Hafta** günleri, **Saatler** seçtiğin günün hangi saatlerinde çalıştığını gösterir. Oklar haftalar arasında gezer.
 - Bir güne tıkla veya sol ve sağ oku kullan. Bugünün üstünde ince bir çizgi durur, günü yeşil yazılır. Seçtiğin başka bir gün açık zeminle belli olur. Başka bir gündeyken üstteki **Bugün** seni geri getirir.
 - Sütunun gri ucu diğer sayaçların eklediği süredir. Yeşil çizgi **Hedef**, soluk çizgi yanında yazan süredir. Çalışmadığın günün yeri boş kalır. İmleci bir sütunun üstüne getirince süresini okursun.
-- Grafiğin altındaki cümle haftanın toplamını ve günlük ortalamasını söyler. İmleci üstünde tutunca en verimli günün görünür. İlk kaydından önceki günler ortalamaya girmez.
+- En alttaki cümle haftanın toplamını ve günlük ortalamasını söyler. İmleci üstünde tutunca en verimli günün görünür. İlk kaydından önceki günler ortalamaya girmez.
 
 **⋯** menüsünde günün geçmişi, hedef ve **Günü sıfırla** var. Sıfırlama yalnızca seçtiğin günün kart toplamlarını temizler, oturumların geçmişte kalır. **Geri al** hemen büyük sayının altında durur ve sonradan eklenen süreleri de korur.
 
@@ -24,7 +24,7 @@ Kartı yukarıdan aşağı oku: **seçtiğin gün**, **haftası**, **konuları**
 
 <img width="320" src="../assets/cards/04-bugunku-calisma-konu.png" alt="CS 310 seçili. Haftada yalnızca mor bölümler parlak. Grafiğin altında CS 310 için 3 sa 20 dk ve günde 28 dk yazıyor.">
 
-- Seçtiğin günün konuları altta adı ve süresiyle yazar. Birine tıkla: o konu bütün haftada öne çıkar, grafiğin altındaki cümle yalnızca onun toplamını ve ortalamasını söyler. Yeniden tıklayınca hepsi geri gelir.
+- Seçtiğin günün konuları altta adı ve süresiyle yazar. Birine tıkla: o konu bütün haftada öne çıkar, en alttaki cümle yalnızca onun toplamını ve ortalamasını söyler. Yeniden tıklayınca hepsi geri gelir.
 - İmleci bir parçanın üstüne getirince konuyu, süresini ve saat aralığını okursun.
 - **CS 301** ile **CS301** iki ayrı konudur ve ayrı renk alır. Büyük ve küçük harf fark etmez.
 
@@ -34,7 +34,7 @@ Kartı yukarıdan aşağı oku: **seçtiğin gün**, **haftası**, **konuları**
 
 [Still image](../assets/cards/04-bugunku-calisma-en.png) · [Hours](../assets/cards/04-bugunku-calisma-saatler-en.png) · [One topic](../assets/cards/04-bugunku-calisma-konu-en.png)
 
-Read the card from top to bottom: **the day you chose**, **its week**, **its topics**. The large number is the study time of that day. The line below it says what matters most about the day, for example the total with all other timers. Click the ring to set a **daily goal**. **Week** shows the days, **Hours** shows when you worked, and the arrows move between weeks. The grey end of a bar is time from other timers, the green line is your **Goal**, the thin upright line is today. One sentence below the chart gives the total of the week and the average of a day. Rest the pointer on it to see your best day.
+Read the card from top to bottom: **the day you chose**, **its week**, **its topics**. The large number is the study time of that day. The line below it says what matters most about the day, for example the total with all other timers. Click the ring to set a **daily goal**. Without one it stays empty. **Week** shows the days, **Hours** shows when you worked, and the arrows move between weeks. The grey end of a bar is time from other timers, the green line is your **Goal**, the thin upright line is today. A light plate marks another day that you chose, and a day without study stays empty. The sentence at the bottom gives the total of the week and the average of a day. Rest the pointer on it to see your best day.
 
 The **⋯** menu opens the history of the day, the goal and **Reset day**. A reset clears only that day’s card totals. Your sessions stay in **History**. **Undo** stands right below the large number and keeps any time added since.
 

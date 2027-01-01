@@ -7,6 +7,9 @@ struct WorkQuotes: View {
     @State private var editing: Bool
     @State private var visible = false
     @State private var now = Date.now
+    /// The next sentence comes from the right.
+    @State private var way = PageWay()
+    @Environment(\.workStill) private var still
 
     init(tile: Tile, editing: Bool = false) {
         self.tile = tile
@@ -17,7 +20,7 @@ struct WorkQuotes: View {
 
     var body: some View {
         Group {
-            if editing { editor } else { sentence.workArrival() }
+            if editing { editor } else { sentence }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background { if !tile.isPreview { MeterVisibility(visible: $visible) } }
@@ -45,20 +48,27 @@ struct WorkQuotes: View {
         let place = values.count > 1 ? orbitText(", \(index + 1) / \(values.count)", ", \(index + 1) of \(values.count)") : ""
         let line = values[index]
         let turn: () -> Void = { page.wrappedValue = WorkPager.turned(index, by: 1, of: values.count) }
-        return VStack(alignment: .leading, spacing: 4) {
-            WorkQuoteText(text: line, label: "\(name)\(place). \(line)", next: values.count > 1 ? turn : nil)
-                .frame(width: 288, height: 104, alignment: .topLeading)
-            HStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: "quote.opening").font(.system(size: 11, weight: .semibold))
-                    Text(verbatim: name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                }.foregroundStyle(WorkInk.violet).accessibilityHidden(true)
-                Spacer(minLength: 0)
-                WorkPager(page: page, count: values.count, word: ("söz", "quote"))
-                WorkMenu(orbitText("Söz seçenekleri", "Quote options"), size: .small, commands)
-            }.frame(height: 28)
-        }
+        return Arriving(ready: true) { run in
+            VStack(alignment: .leading, spacing: 4) {
+                ZStack(alignment: .topLeading) {
+                    WorkQuoteText(text: line, label: "\(name)\(place). \(line)", next: values.count > 1 ? turn : nil)
+                        .frame(width: Self.room.width, height: Self.room.height, alignment: .topLeading)
+                        .id(line).transition(PagePassage(way: way))
+                }
+                .animation(CardLook.travel(reduced: still || NSApp?.currentEvent?.type == .keyDown), value: line)
+                .workPart(run, 0, of: 2)
+                HStack(spacing: 8) {
+                    Text(verbatim: name).cardText(.label, WorkInk.gray).accessibilityHidden(true)
+                    Spacer(minLength: 0)
+                    WorkPager(page: page, count: values.count, word: ("söz", "quote"))
+                    WorkMenu(orbitText("Söz seçenekleri", "Quote options"), size: .small, commands)
+                    // The round button is four points smaller than its room, which reaches over the edge of the line by half of it.
+                }.frame(height: 28).padding(.trailing, -2).workPart(run, 1, of: 2)
+            }
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.bottom, 2)
     }
+    /// What a sentence can fill. The first line begins a few points below its box, as on every card.
+    private static let room = CGSize(width: 280, height: 102)
     private var commands: [WorkCommand] {
         let periods = [("Günlük", orbitText("Günlük", "Daily")), ("Saatlik", orbitText("Saatlik", "Hourly")), ("Elle", orbitText("Elle", "Manual"))]
         return [
@@ -74,7 +84,7 @@ struct WorkQuotes: View {
     private var editor: some View {
         VStack(spacing: 6) {
             HStack(spacing: 8) {
-                Text(orbitText("Her satıra bir söz yaz.", "Write one quote per line.")).workType(13, WorkInk.gray)
+                Text(orbitText("Her satıra bir söz yaz", "Write one quote per line")).cardText(.label, WorkInk.gray)
                 Spacer(minLength: 0)
                 WorkButton(orbitText("Bitti", "Done"), WorkInk.ice, symbol: "checkmark", size: .regular) { editing = false }
             }.frame(height: 32)
@@ -114,6 +124,5 @@ private struct WorkQuoteText: View {
     private func line(_ size: CGFloat) -> some View {
         Text(verbatim: text).font(.system(size: size, weight: .medium, design: .serif)).foregroundStyle(WorkInk.white)
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-            .workReading(text, numeric: false)
     }
 }

@@ -317,6 +317,8 @@ struct PersonalPlayer: View {
                 }
             }
             .onChange(of:active,initial:true) { _, next in if !example {player.display(client,visible:next)} }
+            // The reels and the record turn for as long as a song plays.
+            .onChange(of:track?.playing == true,initial:true) { _, playing in if !example {tile.motionAvailable=playing} }
             .onChange(of:tile.musicSource) { _,_ in if !example {player.display(client,visible:active)} }
             .onDisappear { if !example {player.display(client,visible:false)} }
     }

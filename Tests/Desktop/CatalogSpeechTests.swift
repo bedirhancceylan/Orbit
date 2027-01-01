@@ -75,6 +75,31 @@ final class CatalogSpeechTests:XCTestCase {
         }
     }
 
+    /// The sentences about rain, study, Nova and the limits follow the examples on the cards.
+    @MainActor func testDescriptionsCountWhatTheCardsShow() {
+        let saved=OrbitLanguage.english
+        defer {OrbitLanguage.english=saved}
+        let weather=ForecastExamples.weather,study=StudyWeekCard.sample,plan=GapCatalogArtwork.example
+        let first=weather.hourlyRain.first {($0.mm ?? 0)>0}
+        XCTAssertEqual(first?.hour,"13:00")
+        XCTAssertEqual([weather.now,weather.feels],[28,26])
+        let page=StudyPage(study.now,at:study.now,archive:study.archive,live:[])
+        XCTAssertEqual(page.week.study,Double((9*60+20)*60))
+        XCTAssertEqual(plan.minutes(25),25)
+        for english in [false,true] {
+            OrbitLanguage.english=english
+            func check(_ entry:CatalogEntry,_ parts:[String]) {
+                let words=CatalogSpeech.result(entry)
+                for part in parts {XCTAssertTrue(words.contains(part),words)}
+            }
+            check(.panel(.weather),english ? ["28","26","First rain at 1 PM, 0.4"]:["28","26","İlk yağış 13.00’te, 0,4"])
+            check(.ink(.rain),english ? ["1.2 millimeters of rain at 2 PM","First rain at 1 PM, 0.4"]:["14.00’te 1,2","İlk yağış 13.00’te, 0,4"])
+            check(.ink(.today),english ? ["1 hour and 35","goal reached","9 hours and 20"]:["1 saat 35","hedef tamam","9 saat 20"])
+            check(.ink(.gap),["25",String(plan.fullMinutes),"CS 310",english ? "2:44":"14.44"])
+            check(.ink(.limits),["68","42"])
+        }
+    }
+
     /// The week of a day card belongs to the day on the card. The card is made
     /// at another time than the one it shows.
     @MainActor func testWaterAndBreathingSayWhatTheCardShows() {

@@ -21,7 +21,7 @@ final class AirTrackTests:XCTestCase {
         XCTAssertEqual(AirTrack.column(0,limit:0),1.5,"A day without dust has no columns")
         XCTAssertEqual(AirTrack.column(10,limit:10),AirTrack.tall)
         XCTAssertEqual(try XCTUnwrap(AirTrack.column(5,limit:10)),AirTrack.tall/2,accuracy:0.001)
-        XCTAssertEqual(AirTrack.step*24,288,"One column for each hour of a day fills the width")
+        XCTAssertEqual(AirTrack.step*24,ForecastTrack.width,accuracy:0.001,"One column for each hour of a day fills the width")
     }
 
     func testTheSignStandsBesideTheNameOnlyOnce() {

@@ -181,14 +181,14 @@ private struct LimitAccountSettings:View {
             HStack {
                 Label(orbitText("\(model.provider.name) bağlı","\(model.provider.name) connected"),systemImage:"checkmark.circle")
                 Spacer()
-                Button(orbitText("Çıkış yap…","Sign out…")){confirm=true}.disabled(model.busy)
+                Button(orbitText("Çıkış yap…","Sign out…")){confirm=true}.buttonStyle(ShellButton()).disabled(model.busy)
             }.alert(model.provider.signOutQuestion,isPresented:$confirm){
                 Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
                 Button(orbitText("Çıkış yap","Sign out"),role:.destructive){model.perform(.logout)}
             } message:{
                 Text(model.provider.signOutNote)
             }
-            if let failure=model.failure {Text(failure.message(for:model.provider)).font(.caption).foregroundStyle(.secondary)}
+            if let failure=model.failure {Text(failure.message(for:model.provider)).font(ShellStyle.note).foregroundStyle(.secondary)}
         }
     }
 }
@@ -285,14 +285,9 @@ struct OrbitSettings:View {
                 desk.changeDefaults{desk.preferences.style=value}
             }))
             Divider()
-            let scale=orbitText("Ölçek","Scale")
-            ShellRow(title:scale) {
-                Picker(scale,selection:Binding(get:{desk.preferences.scale},set:{value in
-                    guard value != desk.preferences.scale else{return}
-                    desk.changeDefaults{desk.preferences.scale=value}
-                })) {
-                    ForEach(Metrics.scales,id:\.self){Text(OrbitFormat.current.percent($0*100)).tag($0)}
-                }.labelsHidden()
+            ShellScalePicker(selection:desk.preferences.scale) {value in
+                guard value != desk.preferences.scale else{return}
+                desk.changeDefaults{desk.preferences.scale=value}
             }
             if let style=desk.current.style {
                 ShellRow(title:desk.current.title) {Text(style.surfaceName).foregroundStyle(self.style.muted)}
@@ -401,7 +396,7 @@ struct OrbitSettings:View {
                     .buttonStyle(ShellButton(.primary)).keyboardShortcut(.defaultAction)
             }
             ScrollView {
-                VStack(alignment:.leading,spacing:22) {
+                VStack(alignment:.leading,spacing:24) {
                     general
                     appearance
                     placement
@@ -411,7 +406,7 @@ struct OrbitSettings:View {
                         Button(orbitText("Orbit Hakkında","About Orbit")){desk.about()}
                         Button(orbitText("Yardım","Help")){desk.help()}
                     }.buttonStyle(ShellButton(.quiet))
-                }.padding(.horizontal,22).padding(.bottom,20)
+                }.padding(.horizontal,CardLook.inset).padding(.bottom,CardLook.inset)
             }
         }.frame(width:512,height:independent ? nil:min(622,max(320,(desk.window?.contentLayoutRect.height ?? 674)-38)))
             .background(style.window).foregroundStyle(style.text).tint(style.accent)

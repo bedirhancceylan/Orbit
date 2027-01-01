@@ -247,8 +247,20 @@ final class DevListTests: XCTestCase {
     }
 
     func testAFeedCanRepeatAnEntry() {
-        let twice = DevEntry(title: "Same")
-        XCTAssertEqual(DevListRow.all([twice, twice]).map(\.id), [0, 1])
+        let twice = DevEntry(title: "Same"), rows = DevListRow.all([twice, twice])
+        XCTAssertEqual(rows.map(\.place), [0, 1])
+        XCTAssertEqual(Set(rows.map(\.id)).count, 2)
+    }
+
+    /// A row that keeps its name travels to its new place instead of changing its words.
+    func testANewEntryPushesTheOthersDown() {
+        let link = URL(string: "https://example.org/"), first = DevEntry(title: "One", url: link), second = DevEntry(title: "Two", url: link)
+        let old = DevListRow.all([first, second]), new = DevListRow.all([DevEntry(title: "Three", url: link), first, second])
+        XCTAssertEqual(new.dropFirst().map(\.id), old.map(\.id))
+        XCTAssertFalse(old.map(\.id).contains(new[0].id))
+        // A pull request with another title or without its draft mark is still the same one.
+        let draft = DevListRow.all([DevEntry(title: "Week view", stableID: 48, draft: true)]), ready = DevListRow.all([DevEntry(title: "Week view, two columns", stableID: 48)])
+        XCTAssertEqual(draft.map(\.id), ready.map(\.id))
     }
 
     func testTheExamplesAreCompleteLists() {

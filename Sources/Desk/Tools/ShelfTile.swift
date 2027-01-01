@@ -57,8 +57,10 @@ struct ShelfTile: View {
     /// Only the files that did not pass stand on the shelf.
     @State private var narrowed: Bool
     @Environment(\.workStill) private var still
+    /// Where the next page comes from.
+    @State private var way = PageWay()
     /// Only a file that was just put there comes down onto its board.
-    private static let fall = AnyTransition.asymmetric(insertion: .offset(y: -10).combined(with: .opacity), removal: .opacity)
+    private static let fall = AnyTransition.asymmetric(insertion: .offset(y: -12).combined(with: .opacity), removal: .opacity)
 
     init(tile: Tile, list: FileList? = nil, dropping: Bool = false, facts: [String: ShelfFacts] = [:], narrowed: Bool = false) {
         self.tile = tile
@@ -73,9 +75,12 @@ struct ShelfTile: View {
         let key = Key(files: rules == nil || tile.isPreview ? [] : files, visible: visible, near: near, asked: asked, given: rules == nil ? [] : list.given)
         let waiting = key.files.contains { facts[$0] == nil }
         ZStack(alignment: .top) {
-            if files.isEmpty { empty(rules) } else { shelf(files, rules) }
+            if files.isEmpty { empty(rules) } else { Arriving(ready: true) { shelf(files, rules, $0) } }
         }
-        .fileDrop(tile, over: $dropping) { list.add($0) }
+        .fileDrop(tile, over: $dropping) { files in
+            way.side = 1
+            list.add(files)
+        }
         .onHover { near = rules != nil && $0 }
         .background { commands(rules) }
         .overlay(alignment: .topLeading) { panel(rules) }
@@ -99,7 +104,12 @@ struct ShelfTile: View {
             .overlay(alignment: .top) { FileMessage(list: list) }
     }
 
-    private func shelf(_ all: [String], _ rules: ShelfRules?) -> some View {
+    /// A click always asks for the next page, also from the last one to the first. A key shows its page at once.
+    private func turn(_ page: Int, _ pages: Int) {
+        way.side = page == (min(list.page, pages - 1) + 1) % pages ? 1 : -1
+        withTransaction(PagePassage.change(still: still, after: NSApp?.currentEvent?.type)) { list.page = page }
+    }
+    private func shelf(_ all: [String], _ rules: ShelfRules?, _ run: Double) -> some View {
         let notes = all.reduce(into: [String: [ShelfNote]]()) { found, path in found[path] = facts[path].flatMap { rules?.notes($0) } }
         let verdict = rules.flatMap { ShelfVerdict($0, all.map { facts[$0] }) }
         let marked = all.filter { notes[$0]?.isEmpty == false }, untouched = all.allSatisfy { notes[$0]?.contains(.waiting) == true }
@@ -114,22 +124,24 @@ struct ShelfTile: View {
                        ink: verdict.map { color($0) }, hint: rules.map { help($0, verdict, choice: choice) },
                        open: choice ? { narrowed.toggle(); list.page = 0 } : nil, opened: narrowed, notice: $list.notice) {
                 HStack(spacing: 10) {
-                    if pages > 1 { WorkPager(page: $list.page, count: pages) }
+                    if pages > 1 { WorkPager(page: Binding(get: { list.page }, set: { turn($0, pages) }), count: pages) }
                     WorkButton(orbitText("Dosya ekle", "Add files"), symbol: "plus", iconOnly: true, size: .regular) { list.choose() }
                 }
             }
             ZStack(alignment: .topLeading) {
                 if range.count <= ShelfBoards.columns { hint }
-                ForEach(Array(files[range].enumerated()), id: \.element) { place, path in
-                    let origin = ShelfBoards.origin(place)
-                    ShelfSlot(path: path, caption: captions[range.lowerBound + place], scale: CGFloat(tile.scale), list: list,
-                              rules: rules, notes: notes[path], untouched: untouched, more: checks(rules, separated: true))
-                        .offset(x: origin.x, y: origin.y - 2)
-                        .transition(list.arrived.contains(path) ? Self.fall : AnyTransition.opacity)
-                }
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(files[range].enumerated()), id: \.element) { place, path in
+                        let origin = ShelfBoards.origin(place)
+                        ShelfSlot(path: path, caption: captions[range.lowerBound + place], scale: CGFloat(tile.scale), list: list,
+                                  rules: rules, notes: notes[path], untouched: untouched, more: checks(rules, separated: true))
+                            .fileArrival(run, place, of: range.count).offset(x: origin.x, y: origin.y - 2)
+                            .transition(list.arrived.contains(path) ? Self.fall : AnyTransition.opacity)
+                    }
+                }.id(page).transition(PagePassage(way: way))
                 if dropping, files.count == all.count, let free = ShelfBoards.free(page, of: files.count) {
                     let origin = ShelfBoards.origin(free)
-                    outline.offset(x: origin.x + 16, y: origin.y + 2).transition(AnyTransition.opacity)
+                    outline.transition(.scale(scale: 0.96).combined(with: .opacity)).offset(x: origin.x + 16, y: origin.y + 2)
                 }
                 ForEach(0..<2, id: \.self) { board in
                     RoundedRectangle(cornerRadius: 2, style: .continuous).fill(WorkInk.track)
@@ -139,8 +151,7 @@ struct ShelfTile: View {
                 }
             }
             .frame(width: ShelfBoards.room.width, height: ShelfBoards.room.height, alignment: .topLeading)
-            .animation(still ? nil : .smooth(duration: 0.22), value: files)
-            .workChange(page).workChange(dropping)
+            .animation(CardLook.travel(reduced: still), value: files).animation(CardLook.travel(reduced: still), value: page).workChange(dropping)
         }
         .workChange(facts)
         .onChange(of: choice) { _, now in if !now { narrowed = false } }
@@ -153,8 +164,8 @@ struct ShelfTile: View {
     }
     /// The place that a file over the card will get.
     private var outline: some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(WorkInk.ice, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-            .overlay { Image(systemName: "plus").font(.system(size: 20, weight: .semibold)).foregroundStyle(WorkInk.ice) }
+        RoundedRectangle(cornerRadius: 14, style: .continuous).fill(WorkInk.plate)
+            .overlay { Image(systemName: "plus").font(.system(size: 20, weight: .medium)).foregroundStyle(WorkInk.ice) }
             .frame(width: ShelfBoards.icon, height: ShelfBoards.icon)
             .allowsHitTesting(false).accessibilityHidden(true)
     }

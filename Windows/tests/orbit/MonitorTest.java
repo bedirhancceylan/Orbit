@@ -27,7 +27,7 @@ public final class MonitorTest {
             check(item.frame().equals(frame)&&item.id.equals(id));
             double[] first=ToolVisual.sample(Ink.active(card)?"ink":item.kind,source);
             check(first[0]==.625&&first[1]==.625&&first[2]==-1);
-            check(ToolVisual.capacityText(first[3],first[4]).equals("10,0 / 16,0 GiB"));
+            check(MeterCard.amount(first[3]).equals("10")&&MeterCard.amount(first[4]).equals("16"));
         }finally{Cards.dispose(item.kind,card);}
     }
     public static void main(String[] args)throws Exception{
@@ -36,10 +36,13 @@ public final class MonitorTest {
         check(ToolVisual.driveTitle("D:/").equals("Disk D:"));
         for(String path:new String[]{"","/","C:\\private\\folder","\\\\server\\share","x:folder","C:\\folder\\file.txt"})
             check(ToolVisual.driveTitle(path).equals("Disk"));
-        check(ToolVisual.driveStatus(-1,-1,false).equals("Ölçüm bekleniyor"));
-        check(ToolVisual.driveStatus(-1,-1,true).equals("Disk okunamadı"));
-        check(ToolVisual.driveStatus(1,0,true).equals("0,0 GiB boş"));
-        check(ToolVisual.driveStatus(.72,143.2,true).equals("143,2 GiB boş"));
+        check(ToolVisual.unavailable(new double[]{-1,-1,-1,-1,-1,-1,-1,0},2,false).equals("Ölçüm bekleniyor"));
+        check(ToolVisual.unavailable(new double[]{-1,-1,-1,-1,-1,-1,-1,0},2,true).equals("Disk okunamadı"));
+        double[] now={.38,.6125,.75,9.8,16,128,512,0};
+        check(MeterCard.spoken("both","Disk C:",now,true).equals("İşlemci yükü %38, Bellek %61, 9,8 / 16 GiB"));
+        check(MeterCard.spoken("disks","Disk C:",now,true).equals("Boş alan · Disk C: %25, 128 / 512 GiB"));
+        check(MeterCard.spoken("system","Disk C:",new double[]{.38,-1,.75,-1,-1,128,512,2},true).equals("İşlemci yükü %38, Bellek Erişim izni yok, Disk kullanımı · C: %75"));
+        check(MeterCard.amount(0).equals("0")&&MeterCard.amount(143.2).equals("143,2"));
         check(ToolVisual.diskShare(25,100,true)==.75&&ToolVisual.diskShare(25,100,false)==.25);
         check(ToolVisual.diskShare(0,100,false)==0&&ToolVisual.diskShare(100,100,true)==0);
         for(double[] sample:new double[][]{{0,0},{1,0},{1,-1},{-1,10},{11,10},{Double.NaN,1},{1,Double.POSITIVE_INFINITY}}){

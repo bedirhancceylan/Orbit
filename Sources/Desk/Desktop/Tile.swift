@@ -52,8 +52,9 @@ final class Tile: ObservableObject, Identifiable {
         get {motion.paused}
         set {motion.paused=newValue}
     }
+    /// Something on the card goes on moving by itself. Other cards than these say so once they have it.
     var motionAvailable:Bool {
-        get {motion.available ?? [.landscape,.mac,.concert,.hourglass,.stars].contains(kind)}
+        get {motion.available ?? [.landscape,.mac,.concert,.hourglass,.stars,.speedTest].contains(kind)}
         set {motion.available=newValue}
     }
     /// Set by the desktop while private cards are covered.
@@ -61,13 +62,12 @@ final class Tile: ObservableObject, Identifiable {
         get {motion.covered}
         set {motion.covered=newValue}
     }
-    var canPauseMotion:Bool {
-        !isPreview && [.landscape,.mac,.concert,.hourglass,.stars,.photos].contains(kind)
-            && (motionAvailable || motionPaused)
-    }
+    var canPauseMotion:Bool {!isPreview && (motionAvailable || motionPaused)}
     let id: UUID
     let kind: Kind
     weak var desktop: Desktop?
+    /// The panel may release its entire view when hidden. Only this in-memory tile remembers its arrival.
+    @MainActor lazy var cardArrival = ArrivalMemory()
     @MainActor lazy var deskMirror = DeskMirrorSession()
     lazy var forecasts=ForecastSession()
     @MainActor lazy var market = MarketSession(tile:self)

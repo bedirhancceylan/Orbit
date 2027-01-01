@@ -111,35 +111,41 @@ private struct DeskMirrorButton:View {
     @ObservedObject var mirror:DeskMirrorSession
     var hovering:Bool
     @State private var detail = false
+    @State private var over = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var shown:Bool { hovering || mirror.inUse || detail || mirror.message != nil }
     var body:some View {
-        if hovering || mirror.inUse || detail || mirror.message != nil {
-            Button {
-                if mirror.inUse { mirror.stop() }
-                else { detail.toggle() }
-            } label: {
-                HStack(spacing:5) {
-                    Image(systemName:mirror.inUse ? "stop.fill":mirror.message == nil ? "rectangle.on.rectangle":"exclamationmark.triangle.fill")
-                        .foregroundStyle(mirror.inUse ? Color.rgb(0xff847c):.white)
-                    Text(mirror.phase == .active ? orbitText("Durdur","Stop") : mirror.inUse ? orbitText("İptal","Cancel") : orbitText("Yansıt","Mirror"))
-                }
-                .font(.system(size:11,weight:.semibold,design:.rounded))
-                .padding(.horizontal,10).frame(height:25)
-                .foregroundStyle(.white)
-                .background(.black.opacity(0.51),in:Capsule())
-                .overlay(Capsule().strokeBorder(.white.opacity(0.23),lineWidth:0.7))
-                .contentShape(Capsule())
+        // It grows out of its corner with the pointer and goes back there.
+        ZStack {
+            if shown { button.transition(.scale(scale:0.96,anchor:.topTrailing).combined(with:.opacity)) }
+        }.animation(CardLook.motion(.press,reduced:reduced),value:shown)
+    }
+    private var button:some View {
+        Button {
+            if mirror.inUse { mirror.stop() }
+            else { detail.toggle() }
+        } label: {
+            HStack(spacing:5) {
+                Image(systemName:mirror.inUse ? "stop.fill":mirror.message == nil ? "rectangle.on.rectangle":"exclamationmark.triangle.fill")
+                    .foregroundStyle(InkColor.hex(mirror.inUse ? CardLook.critical:CardLook.text))
+                Text(mirror.phase == .active ? orbitText("Durdur","Stop") : mirror.inUse ? orbitText("İptal","Cancel") : orbitText("Yansıt","Mirror"))
             }
-            .buttonStyle(.plain)
-            .help(mirror.inUse ? DeskCopy.stop : DeskCopy.choose)
-            .padding(.top,11).padding(.trailing,11)
-            .popover(isPresented:$detail) {
-                DeskMirrorSettings(mirror:mirror)
-                    .frame(width:255,alignment:.leading)
-                    .padding(17)
-            }
-            .onChange(of:mirror.inUse) { _,active in if active { detail = false } }
-            .onChange(of:detail) { _,isPresented in if !isPresented { mirror.dismissMessage() } }
+            .font(.system(size:11,weight:.medium))
+            .padding(.horizontal,10).frame(height:24)
+            .foregroundStyle(InkColor.hex(CardLook.text))
+            .background(InkColor.hex(over ? CardLook.active:CardLook.raised),in:RoundedRectangle(cornerRadius:7,style:.continuous))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(CardPress()).onHover { over = $0 }.animation(CardLook.motion(.press,reduced:reduced),value:over)
+        .help(mirror.inUse ? DeskCopy.stop : DeskCopy.choose)
+        .padding(.top,13).padding(.trailing,13)
+        .popover(isPresented:$detail) {
+            DeskMirrorSettings(mirror:mirror)
+                .frame(width:255,alignment:.leading)
+                .padding(17)
+        }
+        .onChange(of:mirror.inUse) { _,active in if active { detail = false } }
+        .onChange(of:detail) { _,isPresented in if !isPresented { mirror.dismissMessage() } }
     }
 }
 
