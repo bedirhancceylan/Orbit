@@ -76,27 +76,6 @@ struct InkDrawing {
             }
         }
     }
-    /// Falling drops belong to the layers that move. Standing still they would look like values.
-    func rain(_ values:[Double?],selected:Int,calm:Int?=nil,highlight:Bool=true) {
-        guard !values.isEmpty else{return}
-        for part in [RainScale.Strength.light,.moderate] {
-            var guide=Path()
-            guide.move(to:CGPoint(x:RainScale.left+1,y:RainScale.border(part)))
-            guide.addLine(to:CGPoint(x:RainScale.left+RainScale.width-1,y:RainScale.border(part)))
-            ctx.stroke(guide,with:.color(.white.opacity(0.26)),style:StrokeStyle(lineWidth:1,lineCap:.round,dash:[1,4]))
-        }
-        for (i,value) in values.enumerated() {
-            if highlight && selected==i {fill(RainScale.place(i,of:values.count),7,.color(C.hex(0x12283f)))}
-            // The outline has the shape of a selection, since it is one to take.
-            if calm==i {
-                ctx.stroke(Path(roundedRect:RainScale.place(i,of:values.count).insetBy(dx:0.5,dy:0.5),cornerRadius:6.5),
-                           with:.color(C.blue.opacity(0.5)),lineWidth:1)
-            }
-            for j in 0..<RainScale.blocks(value) {
-                fill(RainScale.block(j,column:i,of:values.count),2.35,.color(i==selected ? C.hex(0xa1dbff):C.hex(0x3fa0fa)))
-            }
-        }
-    }
     func waveform(_ fraction:Double?) {
         for i in 0..<36 {
             let x=161+Double(i)*3.84, played=Double(i)/36 < (fraction ?? 0)

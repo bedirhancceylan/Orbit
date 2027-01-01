@@ -105,7 +105,7 @@ private struct ForecastHead:View {
 }
 
 /// When the values came and whose they are. Old ones say so in amber.
-private struct ForecastFoot:View {
+struct ForecastFoot:View {
     let age:WorkAge
     let sources:[PlaceSource.Page]
     var body:some View {

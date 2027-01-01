@@ -32,17 +32,19 @@ enum RainScale {
     }
 
     // Points of the wide card. The names stand right of the columns.
-    static let left=17.0, width=228.0, names=250.0
-    private static let ground=123.7, pitch=6.6, gap=1.9
+    static let left=20.0, width=224.0, names=250.0
+    private static let ground=112.0, pitch=5.0, gap=1.5
+    /// The line that the columns stand on.
+    static let base=ground+gap/2
     static func step(_ hours:Int)->Double {width/Double(max(1,hours))}
     static func center(_ index:Int,of hours:Int)->Double {left+step(hours)*(Double(index)+0.5)}
     static func block(_ index:Int,column:Int,of hours:Int)->CGRect {
-        let wide=min(17.4,step(hours)-4.7)
+        let wide=min(16,step(hours)-4.7)
         return CGRect(x:center(column,of:hours)-wide/2,y:ground-pitch*Double(index+1)+gap,width:wide,height:pitch-gap)
     }
-    /// The whole place of an hour, as high as the chart.
+    /// The whole place of an hour, as high as the chart with its name below.
     static func place(_ column:Int,of hours:Int)->CGRect {
-        CGRect(x:center(column,of:hours)-step(hours)/2+1,y:58,width:step(hours)-2,height:68)
+        CGRect(x:center(column,of:hours)-step(hours)/2+1,y:64,width:step(hours)-2,height:66)
     }
     /// The middle of a part, and the line above it.
     static func middle(_ part:Strength)->Double {ground-pitch*Double(perPart)*(Double(part.rawValue)+0.5)+gap/2}

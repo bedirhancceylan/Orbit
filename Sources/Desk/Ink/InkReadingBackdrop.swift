@@ -35,13 +35,13 @@ struct InkReadingBackdrop:View {
 
     @ViewBuilder private var content:some View {
         switch state {
-        case let .rain(_,values,selected,_) where live && values.indices.contains(selected):
-            let step=RainScale.step(values.count)
+        case let .rain(_,values,selected,_) where values.indices.contains(selected):
+            let place=RainScale.place(selected,of:values.count)
             RoundedRectangle(cornerRadius:7,style:.continuous)
-                .fill(InkColor.hex(0x12283f))
-                .frame(width:max(1,step-2),height:68)
-                .position(x:RainScale.center(selected,of:values.count),y:92)
-                .animation(.easeOut(duration:0.16),value:selected)
+                .fill(InkColor.hex(CardLook.active))
+                .frame(width:place.width,height:place.height).position(x:place.midX,y:place.midY)
+                // It slides to a clicked hour. A key moves it at once.
+                .animation(live && NSApp?.currentEvent?.type != .keyDown ? CardLook.motion(.change,reduced:false):nil,value:selected)
         case let .shuttle(route,_,progress,scheduled,_):
             Vehicle(progress:progress,time:time)
                 .animation(live && scheduled ? .easeInOut(duration:0.2):nil,value:progress)
