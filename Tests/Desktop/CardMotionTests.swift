@@ -19,9 +19,11 @@ final class CardMotionTests: XCTestCase {
         return CGRect(x: CGFloat(left) / 2, y: CGFloat(top) / 2, width: CGFloat(right - left + 1) / 2, height: CGFloat(bottom - top + 1) / 2)
     }
     @MainActor static func check(_ ink: CGRect, _ name: String, _ size: CGSize = WidgetSize.wide.size, file: StaticString = #filePath, line: UInt = #line) {
-        let inset = CardLook.inset
-        for (side, distance) in [("left", ink.minX), ("right", size.width - ink.maxX), ("top", ink.minY), ("bottom", size.height - ink.maxY)] {
-            XCTAssertEqual(distance, inset, accuracy: 2, name + " " + side, file: file, line: line)
+        // The distance counts from the capitals and the line they stand on. In Turkish the dot of an İ and the tail of a
+        // decimal comma stand out of both, so the English card proves the exact distance.
+        let inset = CardLook.inset, out: CGFloat = OrbitLanguage.english ? 2 : 4
+        for (side, distance, near) in [("left", ink.minX, 2), ("right", size.width - ink.maxX, 2), ("top", ink.minY, out), ("bottom", size.height - ink.maxY, out)] {
+            XCTAssertTrue(distance >= inset - near && distance <= inset + 2, "\(name) \(side): \(distance)", file: file, line: line)
         }
     }
 

@@ -125,10 +125,11 @@ private struct CountedPatch: View, Animatable {
         // An old peak far from the quiet end comes down by a third with the new scale.
         let quiet = (1...40).map { NetworkTrafficFrame.Reading(end: Double($0), span: 1, down: $0 < 9 ? 10 : 0.5, up: 0.4) }
         let sunk = NetworkTrafficFrame(samples: quiet, now: 40, status: .active, previousScale: .init([], fixed: 20), window: 60)
-        // Points in a second: a minute and half a minute across the card, a steep rise, and a new scale.
+        // Points in a second: a minute and half a minute across the card, a small rise, a steep fall, and a new scale.
         for (name, before, after, pace, bends) in [("peak", frame(39).extended, sunk, Float(30), true),
                                                    ("minute", frame(39).extended, frame(40).extended, 15, false), ("half", frame(39), frame(40), 30, false),
-                                                   ("rise", frame(39).extended, frame(40, rise: 1.4).extended, 30, false), ("scale", frame(39), frame(40, rise: 9), 30, true)] {
+                                                   ("rise", frame(39).extended, frame(40, rise: 1.4).extended, 15, false),
+                                                   ("fall", frame(39).extended, frame(40, rise: -6).extended, 30, false), ("scale", frame(39), frame(40, rise: 9), 30, true)] {
             let host = NetworkTraceHost(frame: CGRect(origin: .zero, size: size)), duration = try XCTUnwrap(after.revealDuration(live: true, reduced: false), name)
             XCTAssertEqual(NetworkTraceShape(after, plot: plot, mirrored: true).rescaled, bends, name)
             host.show(before, look(), nil)
