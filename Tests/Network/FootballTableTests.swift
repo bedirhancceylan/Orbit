@@ -52,10 +52,10 @@ final class FootballTableTests: XCTestCase {
     }
 
     func testAnotherPageComesFromTheSideOfItsWay() {
-        XCTAssertEqual([FootballTable.side(from: 0, to: 1, of: 3), FootballTable.side(from: 1, to: 2, of: 3), FootballTable.side(from: 2, to: 0, of: 3)], [1, 1, 1])
-        XCTAssertEqual([FootballTable.side(from: 2, to: 1, of: 3), FootballTable.side(from: 1, to: 0, of: 3), FootballTable.side(from: 0, to: 2, of: 3)], [-1, -1, -1])
+        XCTAssertEqual([PageWay.side(from: 0, to: 1, of: 3), PageWay.side(from: 1, to: 2, of: 3), PageWay.side(from: 2, to: 0, of: 3)], [1, 1, 1])
+        XCTAssertEqual([PageWay.side(from: 2, to: 1, of: 3), PageWay.side(from: 1, to: 0, of: 3), PageWay.side(from: 0, to: 2, of: 3)], [-1, -1, -1])
         // With two pages the arrow always goes on.
-        XCTAssertEqual([FootballTable.side(from: 0, to: 1, of: 2), FootballTable.side(from: 1, to: 0, of: 2)], [1, 1])
+        XCTAssertEqual([PageWay.side(from: 0, to: 1, of: 2), PageWay.side(from: 1, to: 0, of: 2)], [1, 1])
     }
 
     @MainActor func testTheCardKeepsItsDistanceToTheEdge() throws {

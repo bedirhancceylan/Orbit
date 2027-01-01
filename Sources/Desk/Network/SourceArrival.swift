@@ -21,3 +21,13 @@ extension View {
         modifier(SourceArrival(run: run, index: index, count: count))
     }
 }
+
+extension PageWay {
+    /// The side from which another page of a `WorkPager` comes: 1 is the right, -1 the left. After the last page the
+    /// first one follows.
+    static func side(from page: Int, to next: Int, of count: Int) -> CGFloat {
+        if page == count - 1, next == 0 { return 1 }
+        if count > 2, page == 0, next == count - 1 { return -1 }
+        return next < page ? -1 : 1
+    }
+}
