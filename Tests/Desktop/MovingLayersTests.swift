@@ -98,6 +98,41 @@ import XCTest
         }
     }
 
+    /// A reading that only moves on is one picture under a limited pace. A new scale bends the outline.
+    func testTheTraceTakesNoMoreFramesThanItNeeds() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        let colors = NetworkColors(light: false), size = CGSize(width: 284, height: NetworkTrafficStyle.ink.graphHeight), plot = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
+        func look() -> NetworkTraceLayers.Look { colors.trace(compact: false, apart: false) }
+        func frame(_ last: Int, rise: Double = 0) -> NetworkTrafficFrame {
+            .init(samples: (1...last).map { .init(end: Double($0), span: 1, down: 10 + ($0 == 40 ? rise : 0), up: 5) }, now: Double(last), status: .active)
+        }
+        // An old peak far from the quiet end comes down by a third with the new scale.
+        let quiet = (1...40).map { NetworkTrafficFrame.Reading(end: Double($0), span: 1, down: $0 < 9 ? 10 : 0.5, up: 0.4) }
+        let sunk = NetworkTrafficFrame(samples: quiet, now: 40, status: .active, previousScale: .init([], fixed: 20), window: 60)
+        // Points in a second: a minute and half a minute across the card, a steep rise, and a new scale.
+        for (name, before, after, pace, bends) in [("peak", frame(39).extended, sunk, Float(30), true),
+                                                   ("minute", frame(39).extended, frame(40).extended, 15, false), ("half", frame(39), frame(40), 30, false),
+                                                   ("rise", frame(39).extended, frame(40, rise: 1.4).extended, 30, false), ("scale", frame(39), frame(40, rise: 9), 30, true)] {
+            let host = NetworkTraceHost(frame: CGRect(origin: .zero, size: size)), duration = try XCTUnwrap(after.revealDuration(live: true, reduced: false), name)
+            XCTAssertEqual(NetworkTraceShape(after, plot: plot).rescaled, bends, name)
+            host.show(before, look(), nil)
+            host.show(after, look(), duration)
+            func all(_ layer: CALayer) -> [CALayer] { [layer] + (layer.sublayers ?? []).flatMap(all) + (layer.mask.map(all) ?? []) }
+            let layers = all(try XCTUnwrap(host.layer)), motions = layers.flatMap { layer in (layer.animationKeys() ?? []).compactMap(layer.animation) }
+            XCTAssertFalse(motions.isEmpty, name)
+            XCTAssertTrue(motions.allSatisfy { $0.preferredFrameRateRange.maximum == pace }, name)
+            XCTAssertEqual(layers.contains { $0.mask != nil }, bends, name)
+        }
+        // At its end the bent outline is the painted one.
+        let peak = traffic(peak: true), frame = NetworkTrafficFrame(samples: Array(peak.samples.prefix(9)), now: 9, status: .active)
+        XCTAssertTrue(NetworkTraceShape(frame, plot: plot).rescaled)
+        let result = distance(try picture(NetworkTraceLayers(frame: frame, look: look(), duration: 0.94), size),
+                              try picture(NetworkHistory(frame: frame, colors: colors, compact: false, cursor: .init(now: 9, previous: nil), motion: NetworkPlotMotion(frame)), size))
+        XCTAssertLessThan(result.worst, 0.25)
+        XCTAssertLessThan(result.mean, 0.008)
+    }
+
     /// In one colour only the form is left to tell the two ways apart. Two lines of one form
     /// would give the same picture with the ways exchanged.
     func testReceivedAndSentDifferWithoutColour() throws {
