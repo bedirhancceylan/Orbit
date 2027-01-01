@@ -319,6 +319,7 @@ struct NovaWidgetFace: View {
     let feed: WidgetFeed
     let now: Date
     let space: WidgetSpace
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         HStack(spacing: 20) {
@@ -346,11 +347,19 @@ struct NovaWidgetFace: View {
         } else {
             Text(verbatim: "Nova").widgetText(.label).frame(height: 16)
             WidgetFigure(OrbitFormat.current.minutes(feed.minutes)).invalidatableContent()
-            if feed.session == nil, let ready = feed.ready { TopicName(topic: ready, role: .note) }
-            else { Text(verbatim: feed.session == nil ? orbitText("Odaklan", "Focus time") : orbitText("Tamamlandı", "Finished")).widgetText(.note) }
+            if feed.session != nil { finished }
+            else if let ready = feed.ready { TopicName(topic: ready, role: .note) }
+            else { Text(verbatim: orbitText("Odaklan", "Focus time")).widgetText(.note) }
             Spacer(minLength: 4)
             MainButton(title: orbitText("Başlat", "Start"), symbol: "play.fill", order: .start(nil), intent: StartNovaIntent(nil))
         }
+    }
+    /// Comes once, in the picture that ends a session.
+    private var finished: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(WidgetTone.accent)
+            Text(verbatim: orbitText("Tamamlandı", "Finished")).widgetText(.note, .accent)
+        }.widgetAccentable().transition(reduced ? AnyTransition.opacity : AnyTransition.scale(scale: 0.96).combined(with: .opacity))
     }
     /// The time that is left. It looks pale from a click until Orbit has answered.
     private func clock(_ text: Text) -> some View {
