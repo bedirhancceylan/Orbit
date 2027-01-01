@@ -1121,7 +1121,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         restoreCounterExclusivity(hadParallelSessions:running.count>1)
         if !board.orphans.isEmpty { message=orbitText("Eksik kayda ait konum sayısı · ","Positions without a card · ") + String(board.orphans.count) }
         applyProfile()
-        MainActor.assumeIsolated { social.updateCounters(timed.values,at:Date(),restoring:true,stored:archive.counterDay) }
+        MainActor.assumeIsolated { social.updateCounters(timed.values,at:focus.now(),restoring:true,stored:archive.counterDay) }
         firstRun=items.isEmpty && writable
         hasStarted=true
     }
@@ -1563,13 +1563,15 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         pending=work
         DispatchQueue.main.asyncAfter(deadline:.now()+0.16,execute:work)
     }
-    func snapshot() -> LayoutFile.Archive {
+    func snapshot(at date:Date?=nil) -> LayoutFile.Archive {
         capture()
         var saved=board
         if let start=editStart,arranging {saved.current=start}
         let rows=items.map(\.record)
         saved.normalize(rows)
-        return .init(items:rows,preferences:preferences,board:saved,focus:focus.archive,counterDay:MainActor.assumeIsolated {social.counterDay})
+        // Closing the previous counter day updates the ledger in focus.archive.
+        let counterDay=MainActor.assumeIsolated {social.counterSnapshot(at:date ?? focus.now())}
+        return .init(items:rows,preferences:preferences,board:saved,focus:focus.archive,counterDay:counterDay)
     }
     // Keep edits in the live model while a write is pending. Only one
     // complete archive can be queued from here. When it finishes, serialize
