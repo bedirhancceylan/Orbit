@@ -100,7 +100,7 @@ extension ClockTile {
     @ViewBuilder func skyCard(_ now:Date)->some View {
         if let city=ClockPlace.resolve(tile.options) {
             switch tile.kind {
-            case .sun:sun(now,city:city)
+            case .sun:Arriving(ready:true) {run in sun(now,city:city,run:run)}
             case .moon:moon(now,city:city)
             case .map:map(now,city:city)
             default:EmptyView()
@@ -142,7 +142,7 @@ extension ClockTile {
         }
     }
 
-    private func sun(_ now:Date,city:ClockPlace)->some View {
+    private func sun(_ now:Date,city:ClockPlace,run:Double)->some View {
         let noon=city.calendar.date(bySettingHour:12,minute:0,second:0,of:now) ?? now
         let solarDate=noon.addingTimeInterval(city.lon*240)
         func event(_ value:Date)->String {
@@ -158,7 +158,7 @@ extension ClockTile {
             HStack {
                 placeMenu(city)
                 Spacer(minLength:8)
-                Text(time(now,zone:city.zone)).clockType(15,C.gray).fixedSize().help(orbitText("Şehirdeki saat","Time in the city"))
+                Text(time(now,zone:city.zone)).cardText(.label,C.gray).fixedSize().help(orbitText("Şehirdeki saat","Time in the city"))
             }.frame(height:32)
             if let interval {
                 let shown=ClockSolarDisplay(interval)
@@ -166,35 +166,36 @@ extension ClockTile {
                                       tomorrow:ClockSun(solarDate.addingTimeInterval(86400)).interval(city.lat,city.lon))
                 // The arc, the two times under it and the sentence above it speak of the same daylight.
                 let span=next?.light ?? interval,up=next?.light != nil
-                Text(next?.words(from:now) ?? orbitText("Güneş battı","The Sun has set")).clockType(26,C.white,.bold,minimum:0.7).frame(height:34).padding(.top,6)
-                ClockArc(fraction:up ? now.timeIntervalSince(span.start)/max(1,span.duration):0,solar:true,marked:up).frame(height:92)
+                Text(next?.words(from:now) ?? orbitText("Güneş battı","The Sun has set")).cardText(.figure,C.white,minimum:0.7).frame(height:34).padding(.top,6)
+                SunWay(fraction:up ? now.timeIntervalSince(span.start)/max(1,span.duration):0,up:up,run:run)
+                    .animation(CardLook.travel(reduced:!moving),value:[now,span.start]).frame(height:88).padding(.vertical,2)
                 HStack(spacing:6) {
                     Image(systemName:"sunrise.fill").foregroundStyle(C.gold)
                     Text(event(span.start))
                     Spacer()
                     Text(event(span.end))
-                    Image(systemName:"sunset.fill").foregroundStyle(C.ember)
-                }.clockType(15,C.white).frame(height:20).accessibilityElement(children:.ignore)
+                    Image(systemName:"sunset.fill").foregroundStyle(C.gold)
+                }.cardText(.title,C.white).frame(height:20).accessibilityElement(children:.ignore)
                     .accessibilityLabel(orbitText("Gün doğumu \(event(span.start)), gün batımı \(event(span.end))",
                                                   "Sunrise \(event(span.start)), sunset \(event(span.end))"))
                 VStack(spacing:0) {
                     skyRow(orbitText("Gündüz","Daylight"),C.duration(shown.minutes),previous.map {shown.change(from:ClockSolarDisplay($0))})
-                        .help(orbitText("Yanındaki fark düne göredir","The difference beside it is since yesterday"))
+                        .help(orbitText("Yanındaki fark düne göredir","The difference beside it is since yesterday")).skyPart(run,1,of:4)
                     if let day,let twilight {
-                        skyRow(orbitText("Sabah altın saati","Morning golden hour"),event(twilight.start)+" – "+event(day.start))
-                        skyRow(orbitText("Akşam altın saati","Evening golden hour"),event(day.end)+" – "+event(twilight.end))
+                        skyRow(orbitText("Sabah altın saati","Morning golden hour"),event(twilight.start)+" – "+event(day.start)).skyPart(run,2,of:4)
+                        skyRow(orbitText("Akşam altın saati","Evening golden hour"),event(day.end)+" – "+event(twilight.end)).skyPart(run,3,of:4)
                     }
                 }.padding(.top,10)
                 Spacer(minLength:0)
                 Text(ClockSolarDisplay.offsets(span.start,span.end,zone:city.zone) ?? orbitText("Yaklaşık yerel saatler","Approximate local times"))
-                    .clockType(11,C.gray,.medium)
+                    .cardText(.note,C.gray)
             } else {
                 Spacer()
                 let up=sky.staysUp(city.lat,city.lon)
                 VStack(spacing:14) {
                     Image(systemName:up ? "sun.max.fill":"moon.stars.fill")
-                        .font(.system(size:62)).foregroundStyle(up ? C.gold:C.violet)
-                    Text(orbitText("Bu tarihte Güneş ufku geçmiyor.","No sunrise or sunset on this date."))
+                        .font(.system(size:62)).foregroundStyle(up ? C.gold:C.gray)
+                    Text(orbitText("Bu tarihte Güneş ufku geçmiyor","No sunrise or sunset on this date"))
                         .font(.system(size:15,weight:.medium)).foregroundStyle(C.gray).multilineTextAlignment(.center)
                 }.frame(maxWidth:.infinity)
                 Spacer()
@@ -205,10 +206,10 @@ extension ClockTile {
     /// One question and its answer. Every row of the sky cards stands on the same two edges.
     private func skyRow(_ title:String,_ value:String,_ extra:String?=nil)->some View {
         HStack(alignment:.firstTextBaseline,spacing:8) {
-            Text(title).clockType(13,C.gray,.medium)
+            Text(title).cardText(.label,C.gray)
             Spacer(minLength:4)
-            Text(value).clockType(14,C.white)
-            if let extra {Text(extra).clockType(13,C.gray,.medium)}
+            Text(value).cardText(.label,C.white)
+            if let extra {Text(extra).cardText(.label,C.gray)}
         }.frame(height:22).accessibilityElement(children:.combine)
     }
 
@@ -282,6 +283,67 @@ extension ClockTile {
             Spacer(minLength:0)
             Text(orbitText("Bu Mac ","This Mac ")+time(now,zone:local)+" · UTC "+time(now,zone:.gmt)).clockType(11,C.gray,.medium)
         }
+    }
+}
+
+/// One part of a card that comes in with the others as a wave. It rises by a few points while it appears.
+struct SkyPart:ViewModifier,Animatable {
+    var run:Double
+    let index:Int,count:Int
+    var animatableData:Double {get{run} set{run=newValue}}
+    func body(content:Content)->some View {
+        let share=CardArrival.share(run,index,of:count)
+        return content.opacity(share).offset(y:6*(1-share))
+    }
+}
+extension View {
+    func skyPart(_ run:Double,_ index:Int,of count:Int)->some View {modifier(SkyPart(run:run,index:index,count:count))}
+}
+
+/// The way of the Sun over one day. It climbs to the present moment once, and a line says "now" as in every chart.
+struct SunWay:View,Animatable {
+    var fraction:Double
+    /// The Sun stands on its way only while it is up.
+    let up:Bool
+    var run=1.0
+    var animatableData:AnimatablePair<Double,Double> {
+        get {.init(fraction,run)}
+        set {
+            fraction=newValue.first
+            run=newValue.second
+        }
+    }
+    /// From the sunrise at the left end of the horizon to the sunset at the right one.
+    nonisolated static func point(_ place:Double,in size:CGSize)->CGPoint {
+        let side=8.0,tall=Double(size.height)-side-1,wide=Double(size.width)-2*side
+        return CGPoint(x:side+wide*place,y:side+tall*(1-sin(place * .pi)))
+    }
+    nonisolated static func path(to end:Double,in size:CGSize)->Path {
+        var path=Path()
+        path.move(to:point(0,in:size))
+        for step in 1...90 {path.addLine(to:point(end*Double(step)/90,in:size))}
+        return path
+    }
+    var body:some View {
+        Canvas {ctx,size in
+            let now=min(1,max(0,fraction*CardArrival.share(run)))
+            let line=StrokeStyle(lineWidth:3,lineCap:.round)
+            var ground=Path()
+            ground.move(to:CGPoint(x:0,y:size.height-0.5))
+            ground.addLine(to:CGPoint(x:size.width,y:size.height-0.5))
+            ctx.stroke(ground,with:.color(ClockInk.track),lineWidth:1)
+            ctx.stroke(Self.path(to:1,in:size),with:.color(ClockInk.track),style:line)
+            guard up else {return}
+            let sun=Self.point(now,in:size)
+            var mark=Path()
+            mark.move(to:sun)
+            mark.addLine(to:CGPoint(x:sun.x,y:size.height))
+            ctx.stroke(mark,with:.color(ClockInk.white.opacity(0.35)),lineWidth:1)
+            if now>0 {ctx.stroke(Self.path(to:now,in:size),with:.color(ClockInk.gold),style:line)}
+            let disc=Path(ellipseIn:CGRect(x:sun.x-7,y:sun.y-7,width:14,height:14))
+            ctx.stroke(disc,with:.color(ClockInk.black),lineWidth:4)
+            ctx.fill(disc,with:.color(ClockInk.gold))
+        }.accessibilityHidden(true)
     }
 }
 
