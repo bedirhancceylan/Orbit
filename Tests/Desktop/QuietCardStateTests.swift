@@ -21,7 +21,7 @@ extension CardStateTests {
         try sheet("weather-hourly", .square) { _ in
             let model = ForecastExamples.weather, fresh = WorkAge(date: .now), old = WorkAge(date: .now - 9000, limit: 1800, failed: true)
             func face(_ place: String, _ model: WeatherReading, _ age: WorkAge, _ page: ForecastPage = .hours, _ hour: Int = 0) -> AnyView {
-                AnyView(ForecastFrame(place: place, age: age, credit: PlaceSource.credit(.weather, short: false)) {
+                AnyView(ForecastSheet(place: place, age: age, sources: PlaceSource.links(.weather)) {
                     ForecastWeather(model: model, live: true, stale: age.failed, page: .constant(page), selection: hour)
                 })
             }

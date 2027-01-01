@@ -25,13 +25,3 @@ struct PagePassage: Transition {
         return change
     }
 }
-
-/// A press answers at once.
-struct PagePress: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduced
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.scaleEffect(configuration.isPressed && !reduced ? 0.97 : 1).opacity(configuration.isPressed ? 0.8 : 1)
-            .animation(CardLook.motion(.press, reduced: reduced), value: configuration.isPressed)
-    }
-}

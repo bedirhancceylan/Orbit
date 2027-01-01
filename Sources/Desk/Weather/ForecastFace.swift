@@ -45,24 +45,31 @@ struct ForecastFace: View {
                                 .overlay(alignment:.topTrailing){refresh(place)}
                         }
                     } else {
-                        VStack(spacing:10) {
+                        VStack(spacing:12) {
                             if feed.error.isEmpty {ProgressView().controlSize(.small)}
-                            else {Image(systemName:"exclamationmark.icloud").font(.title)}
-                            Text(place.displayName).font(.system(size:18,weight:.semibold,design:.rounded)).lineLimit(1)
-                            Text(feed.error.isEmpty ? orbitText("Yükleniyor…","Loading…") : feed.error)
-                                .font(.callout).lineLimit(3).multilineTextAlignment(.center)
+                            else {
+                                Image(systemName:"exclamationmark.icloud").font(.system(size:28)).foregroundStyle(InkColor.hex(CardLook.caution)).accessibilityHidden(true)
+                            }
+                            VStack(spacing:4) {
+                                Text(place.displayName).cardText(.title)
+                                // An error may need more than one line.
+                                Text(feed.error.isEmpty ? orbitText("Yükleniyor…","Loading…") : feed.error)
+                                    .font(CardLook.Role.label.font).foregroundStyle(InkColor.hex(CardLook.quiet)).lineLimit(3).multilineTextAlignment(.center)
+                            }
                             if !feed.loading && !feed.error.isEmpty {
-                                Button(orbitText("Tekrar dene","Retry")){feed.load(id,place.coordinates)}
-                                    .buttonStyle(.borderedProminent)
+                                ForecastAction(title:orbitText("Tekrar dene","Retry")){feed.load(id,place.coordinates)}
                             }
                             if !feed.loading {
-                                Button(orbitText("Konumu düzenle","Edit location")){choosing=true}.buttonStyle(.borderless)
+                                Button {choosing=true} label:{
+                                    Text(orbitText("Konumu düzenle","Edit location")).cardText(.label).padding(.horizontal,8).frame(height:28).contentShape(Rectangle())
+                                }.buttonStyle(CardPress())
                             }
-                        }.padding(16)
+                        }.padding(CardLook.inset)
                     }
                 } else {ForecastConnectFace(tile:tile,id:id)}
             }.frame(width:id.size.width,height:id.size.height)
-            .popover(isPresented:$choosing) {
+            // It opens from the name of the place.
+            .popover(isPresented:$choosing,attachmentAnchor:.point(UnitPoint(x:0.15,y:0.1)),arrowEdge:.bottom) {
                 ForecastSettings(tile:tile,id:id).frame(width:276).padding(16)
             }
             .background(MeterVisibility(visible:$visible))
@@ -87,9 +94,12 @@ struct ForecastFace: View {
     @ViewBuilder private func display(_ result:ForecastResult,place:ForecastPlace?) -> some View {
         switch result {
         case .weather(let model):
-            frame(place,credit:PlaceSource.credit(.weather,short:false)) {
-                ForecastWeather(model:model,live:place != nil,stale:place != nil && !feed.error.isEmpty,page:$tile.forecastPage).id(place?.coordinates)
-            }
+            ForecastSheet(place:place?.displayName ?? model.place,age:age,sources:place == nil ? []:PlaceSource.links(.weather),
+                          busy:place != nil && feed.loading,open:{choosing=true},
+                          refresh:{if let place {feed.load(id,place.coordinates)}}) {
+                ForecastWeather(model:model,live:place != nil,stale:place != nil && !feed.error.isEmpty,seen:place == nil || visible,
+                                page:$tile.forecastPage).id(place?.coordinates)
+            }.allowsHitTesting(place != nil)
         case .air(let data):
             frame(place,credit:PlaceSource.credit(.air,short:age.caution(.now))) {
                 ForecastAtmosphere(model:data,live:place != nil,page:$tile.airPage).id(place?.coordinates)
@@ -134,40 +144,43 @@ private struct ForecastConnectFace:View {
     @ObservedObject var tile:Tile
     let id:PanelID
     @State private var place: ForecastPlace?
-    private var icon:String {
-        switch id {
-        case .radar:return "dot.radiowaves.left.and.right"
-        case .air:return "aqi.medium"
-        default:return "cloud.sun.fill"
-        }
-    }
     private var name:String { id.name }
     var body:some View {
-        ZStack {
-            RadialGradient(colors:[Color.rgb(id == .air ? 0x39d8a4:0x62c6ff).opacity(0.32),.clear],center:.topLeading,startRadius:0,endRadius:id.size.width*0.8)
-            VStack(spacing:id == .weather ? 14 : 9) {
-                Image(systemName:icon).font(.system(size:id == .weather ? 37 : 27,weight:.medium))
-                    .symbolRenderingMode(.palette).foregroundStyle(.white,Color.rgb(0xfee277))
-                Text(name).font(.system(size:19,weight:.semibold,design:.rounded))
+        VStack(spacing:12) {
+            if id == .weather {
+                SkyPicture(scene:SkyScene(1,night:false),still:true)
+            } else {
+                Image(systemName:id == .radar ? "dot.radiowaves.left.and.right":"aqi.medium").font(.system(size:27,weight:.medium))
+                    .foregroundStyle(InkColor.hex(CardLook.quiet)).accessibilityHidden(true)
+            }
+            VStack(spacing:12) {
+                Text(name).cardText(.title)
                 PlaceChooser(current: place, capsule: true) { place = $0.place }
                     .frame(width: 182)
                 if let place {
                     let service = ForecastSource.name(id)
                     let interval = OrbitFormat.current.minutes(ForecastSource.minutes(id))
                     Text(orbitText("Koordinatlar paylaşılır","Shares coordinates")+" · "+interval+"\n"+service)
-                        .font(.system(size:11,weight:.medium)).foregroundStyle(.white.opacity(0.85))
-                        .multilineTextAlignment(.center).lineLimit(3).lineSpacing(1)
-                    Button {
+                        .font(CardLook.Role.note.font).foregroundStyle(InkColor.hex(CardLook.faint)).multilineTextAlignment(.center).lineLimit(3)
+                    ForecastAction(title:orbitText("Bağlan","Connect")) {
                         tile.connectForecast(name:place.name,latitude:place.latitude,longitude:place.longitude)
-                    } label:{
-                        Label(orbitText("Bağlan","Connect"),systemImage:"arrow.clockwise")
-                            .font(.system(size:13,weight:.semibold))
-                            .foregroundStyle(.white).frame(width:146,height:32)
-                            .background(Color.rgb(0x396bf2),in:Capsule())
-                    }.buttonStyle(.plain)
+                    }
                 }
-            }.padding(14)
-        }
+            }
+        }.padding(CardLook.inset)
+    }
+}
+
+/// The one main action of a card that has nothing to show yet.
+private struct ForecastAction:View {
+    let title:String
+    let action:()->Void
+    var body:some View {
+        Button(action:action) {
+            Text(title).font(.system(size:14,weight:.semibold)).foregroundStyle(InkColor.hex(CardLook.onAccent)).lineLimit(1)
+                .padding(.horizontal,16).frame(minWidth:146,minHeight:36)
+                .background(InkColor.hex(CardLook.accent),in:RoundedRectangle(cornerRadius:12,style:.continuous))
+        }.buttonStyle(CardPress())
     }
 }
 
