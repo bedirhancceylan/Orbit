@@ -41,7 +41,7 @@ struct NetworkToolFace: View {
                         RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2)
                             .padding(.horizontal, -6).opacity(reading ? 1 : 0).allowsHitTesting(false)
                     }
-                    .help(orbitText("Ayrıntılar", "Details"))
+                    .help([orbitText("Ayrıntılar", "Details"), shown.kneeNote].compactMap(\.self).joined(separator: "\n"))
                     .accessibilityLabel(spoken(pair))
                     .accessibilityHint(orbitText("Son 30 veya 60 saniyenin ayrıntılarını göster", "Show details for the last 30 or 60 seconds"))
                     .popover(isPresented: $showing) { NetworkTrafficDetail(frame: shown, bits: false, minute: $minute) }
