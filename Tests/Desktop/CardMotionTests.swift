@@ -93,6 +93,23 @@ final class CardMotionTests: XCTestCase {
         for english in [false, true] {
             OrbitLanguage.english = english
             for source in ["battery", "cpu", "gpu"] { Self.check(try Self.ink(tool(.temperature, SystemPreview.sample, heat: source)), "temperature \(source) \(english)") }
+            var hot = SystemPreview.sample
+            hot.heat?.cpu = .init(value: 103.4, warmest: 108, count: 12)
+            Self.check(try Self.ink(tool(.temperature, hot, heat: "cpu")), "three digits \(english)")
+        }
+    }
+
+    // MARK: Network
+
+    @MainActor func testTheNetworkKeepsItsDistanceToTheEdge() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            for style in [NetworkTrafficStyle.ink, .bytes] {
+                let face = NetworkTrafficFace(frame: .example, style: style).background(InkColor.hex(CardLook.ground)).environment(\.colorScheme, .dark)
+                Self.check(try Self.ink(face), "network \(style) \(english)")
+            }
         }
     }
 

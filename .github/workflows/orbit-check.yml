@@ -1,0 +1,111 @@
+# Tries a change on GitHub's own Macs and Windows before it reaches main.
+# Read-only. It never signs, publishes or changes a release. Marks in the
+# commit title ask for more: [intel] adds an Intel Mac, [intel only] and [27]
+# replace the Mac, [sheets], [guide], [ruler], [words] and [package] add steps, [windows] and
+# [windows only] try Windows.
+name: Orbit check
+on:
+  push:
+    branches: ['check/**']
+permissions:
+  contents: read
+concurrency:
+  group: orbit-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    if: github.repository == 'bedirhancceylan/Orbit' && !contains(github.event.head_commit.message, '[windows only]')
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: ${{ fromJSON(contains(github.event.head_commit.message, '[27]') && contains(github.event.head_commit.message, '[intel]') && '["xcode-27","macos-26-intel"]'
+          || contains(github.event.head_commit.message, '[27]') && '["xcode-27"]'
+          || contains(github.event.head_commit.message, '[intel only]') && '["macos-26-intel"]'
+          || contains(github.event.head_commit.message, '[intel]') && '["macos-26","macos-26-intel"]' || '["macos-26"]') }}
+    runs-on: ${{ matrix.mac }}
+    # A trial may find a fault. Its job says so, and no failed run is reported. The release workflow stays strict.
+    continue-on-error: true
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the tests
+        run: swift build --build-tests --build-system native -j 3
+      - name: Run every test
+        timeout-minutes: 14
+        # A test that never returns leaves its call stack in the log.
+        run: bash .github/cards.sh 600 .
+      - name: Draw the states of single cards
+        if: always()
+        timeout-minutes: 14
+        env:
+          ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
+        run: bash .github/cards.sh 780 "Card(State|Guide)Tests"
+      - name: Draw the sheets
+        if: always() && contains(github.event.head_commit.message, '[sheets]')
+        timeout-minutes: 14
+        env:
+          ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
+        run: bash .github/cards.sh 480 CardSheetTests/testExportCatalogueAndDesktopPairs
+      - name: Draw every card for the guides
+        if: always() && contains(github.event.head_commit.message, '[guide]')
+        timeout-minutes: 14
+        env:
+          ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
+        run: bash .github/cards.sh 780 CardGalleryPictureTests
+      - name: Measure every card as a real window
+        if: always() && contains(github.event.head_commit.message, '[ruler]')
+        timeout-minutes: 16
+        env:
+          ORBIT_RULER: ${{ runner.temp }}/sheets/ruler
+        run: |
+          bash .github/cards.sh 840 CardRulerTests
+      - name: Read the Turkish words on every card
+        if: always() && contains(github.event.head_commit.message, '[words]')
+        timeout-minutes: 12
+        env:
+          ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
+          ORBIT_CARD_PART: tr
+        run: bash .github/cards.sh 330 CardLanguageTests
+      - name: Read the English words on every card
+        if: always() && contains(github.event.head_commit.message, '[words]')
+        timeout-minutes: 12
+        env:
+          ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
+          ORBIT_CARD_PART: en
+        run: bash .github/cards.sh 330 CardLanguageTests
+      - name: Build and check the package the way a release does
+        if: contains(github.event.head_commit.message, '[package]')
+        timeout-minutes: 60
+        env:
+          ORBIT_BUILD_NUMBER: 999
+        run: |
+          bash Scripts/QA/Channel.sh
+          bash Scripts/QA/PublicUpdate.sh
+          bash Scripts/build.sh --stage
+          bash Scripts/verify.sh --stage
+          for plist in Contents PlugIns/OrbitWidgets.appex/Contents; do
+            test "$(plutil -extract CFBundleShortVersionString raw ".build/Staged/Orbit.app/Contents/${plist#Contents}/Info.plist")" = "$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist | sed 's/[0-9]*$/999/')"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: orbit-check-${{ matrix.mac }}
+          path: ${{ runner.temp }}/sheets
+          if-no-files-found: warn
+          retention-days: 1
+  windows:
+    if: github.repository == 'bedirhancceylan/Orbit' && contains(github.event.head_commit.message, '[windows')
+    runs-on: windows-latest
+    continue-on-error: true
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and smoke-test the bundled Windows app
+        shell: pwsh
+        env:
+          ORBIT_BUILD_NUMBER: 999
+        run: ./Windows/build.ps1 -Jdk $env:JAVA_HOME_21_X64

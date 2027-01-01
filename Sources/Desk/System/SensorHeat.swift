@@ -298,21 +298,21 @@ struct SensorTemperature: View {
     private func reading(_ sources: [HeatSource], _ source: HeatSource, run: Double) -> some View {
         let values = data.observations.points.compactMap { $0.values[key(source)] }, value = value(source), several = sources.count > 1
         return VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(label(source)).cardText(.label, p.sub)
-                    if let value {
-                        CardNumber(run: run, value: value, unit: "°C", color: tint(value, source) ?? p.text, quiet: p.sub) { OrbitFormat.current.number($0, digits: 1) }
-                            .animation(CardLook.motion(.change, reduced: reduced), value: tint(value, source) == nil)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(title(source)).accessibilityValue(SystemText.one(value) + " °C")
-                    } else {
-                        // A graphics unit that switched itself off has no temperature. Orbit keeps asking.
-                        Text(orbitText("Ölçüm bekleniyor", "Waiting for a reading")).cardText(.title, p.text)
-                            .frame(height: 44).accessibilityLabel(title(source) + ", " + orbitText("ölçüm bekleniyor", "waiting for a reading"))
-                    }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(label(source)).cardText(.label, p.sub)
+                if let value {
+                    CardNumber(run: run, value: value, unit: "°C", color: tint(value, source) ?? p.text, quiet: p.sub) { OrbitFormat.current.number($0, digits: 1) }
+                        .animation(CardLook.motion(.change, reduced: reduced), value: tint(value, source) == nil)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(title(source)).accessibilityValue(SystemText.one(value) + " °C")
+                } else {
+                    // A graphics unit that switched itself off has no temperature. Orbit keeps asking.
+                    Text(orbitText("Ölçüm bekleniyor", "Waiting for a reading")).cardText(.title, p.text)
+                        .frame(height: 44).accessibilityLabel(title(source) + ", " + orbitText("ölçüm bekleniyor", "waiting for a reading"))
                 }
-                Spacer(minLength: 0)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            // Beside the number and not in one row with it. A number of three digits is wider than the room next to the switch.
+            .overlay(alignment: .topTrailing) {
                 VStack(alignment: .trailing, spacing: 6) {
                     if several { segments(sources, source) }
                     system

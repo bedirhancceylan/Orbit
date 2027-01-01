@@ -107,8 +107,8 @@ struct BatteryFace: View {
         }
         // Once, at the moment in which it becomes full. A card that comes to the desktop full shows nothing special.
         .onChange(of: Self.full(source.level)) { _, full in
-            guard full, live, !reduced else { check = 0; return }
-            sweep = 0
+            guard full, live else { (sweep, check) = (0, 0); return }
+            guard !reduced else { check = 1; return }
             withAnimation(.timingCurve(0.77, 0, 0.175, 1, duration: 0.7)) { sweep = 1 }
             withAnimation(CardLook.motion(.arrive, reduced: false)?.delay(0.45)) { check = 1 }
         }
