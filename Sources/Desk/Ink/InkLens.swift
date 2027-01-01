@@ -290,7 +290,8 @@ struct InkLens:View {
         if words>0 && !busy && !target {
             CardNumber(run:marked,value:Double(words),unit:orbitText("kelime",words==1 ? "word":"words"),
                        role:words<1000 ? .hero:.figure) {OrbitFormat.current.number($0.rounded(),grouping:true)}
-                .frame(height:44).transition(.opacity)
+                .frame(height:44).accessibilityElement(children:.ignore)
+                .accessibilityLabel(orbitText("\(words) kelime",words==1 ? "1 word":"\(words) words")).transition(.opacity)
         } else {
             let failed=failure != nil && !busy && !target
             VStack(alignment:.leading,spacing:4) {
@@ -306,7 +307,7 @@ struct InkLens:View {
             HStack(spacing:0) {
                 RollingDigits(text:String(page),height:16,down:way.side<0,still:reduce)
                 Text(verbatim:" / \(count)")
-            }.cardText(.label)
+            }.cardText(.label).accessibilityElement(children:.ignore).accessibilityLabel("\(page) / \(count)")
             icon("chevron.right",orbitText("Sonraki sayfa","Next page"),rest:page>=count) {turn(1)}
         }.frame(height:24)
     }
