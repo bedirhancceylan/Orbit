@@ -80,7 +80,7 @@ private struct ReadingChange<Value: Equatable>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .contentTransition(reduced || !numbers ? .identity : .number)
-            .animation(reduced ? nil : .easeOut(duration: 0.18), value: value)
+            .animation(reduced ? nil : .brief(0.18), value: value)
     }
 }
 
@@ -170,7 +170,7 @@ struct SystemDial: View {
                     .rotationEffect(.degrees(-90))
             }
         }
-        .animation(reduced ? nil : .easeOut(duration: 0.18), value: value)
+        .animation(reduced ? nil : .brief(0.18), value: value)
         .accessibilityHidden(true)
     }
 }
@@ -259,7 +259,7 @@ struct SystemHistory: View {
         let edge = timeline.edge(for: key)
         SystemTrace(timeline: timeline, key: key, tint: tint, scale: scale, centered: centered,
                     edge: edge, time: edge.now)
-            .animation(reduced || edge.previous == nil ? nil : .easeOut(duration: 0.18), value: edge.now)
+            .animation(reduced || edge.previous == nil ? nil : .brief(0.18), value: edge.now)
     }
 }
 
