@@ -452,33 +452,46 @@ struct SensorBackup: View {
             : orbitText("Yedek tarihi alınamadı", "Backup date unavailable")
     }
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var p: SystemPalette { .init(scheme) }
+    private var percent: Double? { backup.running == true ? backup.percent.flatMap { (0...1).contains($0) ? $0 : nil } : nil }
+
     var body: some View {
-        let p = SystemPalette(scheme)
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Time Machine").font(.system(size: 16, weight: .bold))
-            HStack(spacing: 19) {
-                Image(systemName: "clock.arrow.circlepath").font(.system(size: 50, weight: .medium))
-                    .foregroundStyle(InkColor.hex(0x91F5D2)).frame(width: 83, height: 83)
-                    .background(InkColor.hex(0x103142), in: Circle())
-                    .overlay(Circle().strokeBorder(LinearGradient(colors: [InkColor.hex(0x8DECCF), InkColor.hex(0x147271)],
-                                                                  startPoint: .top, endPoint: .bottom), lineWidth: 3))
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(orbitText("Son yedek", "Last backup")).font(.system(size: 12)).foregroundStyle(p.sub)
-                    Text(backup.last.map(SystemText.stamp) ?? "—").font(.system(size: 18, weight: .bold)).monospacedDigit()
-                    if backup.running == true {
-                        let percent = backup.percent.flatMap { (0...1).contains($0) ? $0 : nil }
-                        HStack {
-                            Text(orbitText("Yedekleniyor", "Backing up"))
-                            Spacer()
-                            if let percent { Text(SystemText.percent(percent)) }
-                        }.font(.system(size: 14, weight: .medium)).foregroundStyle(p.mint)
-                        if let percent { SystemBar(value: percent, color: p.mint) }
-                    } else if backup.last == nil {
-                        Text(Self.missing(backup)).font(.system(size: 13)).foregroundStyle(p.sub)
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }.padding(5).frame(maxHeight: .infinity)
-        }.padding(3).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.76)
+        Arriving(ready: true) { run in
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Time Machine").cardText(.label, p.sub)
+                Spacer(minLength: 0)
+                HStack(spacing: 16) {
+                    clock
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(orbitText("Son yedek", "Last backup")).cardText(.note, p.faint)
+                        Text(backup.last.map(SystemText.stamp) ?? "—").cardText(.title, p.text)
+                            .contentTransition(.opacity).animation(CardLook.motion(.change, reduced: reduced), value: backup.last)
+                        if backup.last == nil, backup.running != true { Text(Self.missing(backup)).cardText(.label, p.sub) }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Spacer(minLength: 0)
+                if backup.running == true { progress(run).transition(.opacity) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        // The card already leaves 16 points around its content.
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, 1).padding(.bottom, CardLook.inset - WidgetSize.inset)
+            .animation(CardLook.motion(.change, reduced: reduced), value: backup.running)
+    }
+
+    private var clock: some View {
+        Image(systemName: "clock.arrow.circlepath").font(.system(size: 24, weight: .medium)).foregroundStyle(backup.running == true ? p.mint : p.sub)
+            .frame(width: 52, height: 52).background(p.plate, in: Circle()).accessibilityHidden(true)
+    }
+    /// Only while macOS really writes a backup.
+    private func progress(_ run: Double) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Text(orbitText("Yedekleniyor", "Backing up")).cardText(.label, p.text)
+                Spacer(minLength: 0)
+                if let percent { RollingDigits(text: SystemText.percent(percent), height: 16, down: false, still: reduced).cardText(.label, p.text) }
+            }
+            if let percent { SystemBar(value: percent, color: p.mint, height: 6, run: run) }
+        }
     }
 }
 
