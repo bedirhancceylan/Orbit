@@ -6,6 +6,8 @@ struct CatalogPreview:View {
     @ObservedObject var desk:Desktop
     @ObservedObject var tile:Tile
     let available:CGSize
+    /// The card is on the desktop now and this view is about to go.
+    var added:()->Void={}
     @State private var sampleTime = Date.now
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -71,7 +73,10 @@ struct CatalogPreview:View {
                 Text(caption).font(ShellStyle.body).multilineTextAlignment(.center)
                     .foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true).frame(maxWidth:330)
             }
-            Button {desk.pin(tile)} label:{
+            Button {
+                desk.pin(tile)
+                if desk.editing==nil {added()}
+            } label:{
                 Label(orbitText("Masaüstüne ekle","Add to desktop"),systemImage:"plus")
                     .frame(maxWidth:.infinity,minHeight:38)
             }

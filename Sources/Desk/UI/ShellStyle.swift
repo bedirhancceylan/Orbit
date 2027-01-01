@@ -115,6 +115,6 @@ struct ShellWave:ViewModifier,Animatable {
     }
     func body(content:Content)->some View {
         let share=CardArrival.share(run,index,of:count)
-        content.opacity(share).offset(y:8*(1-share))
+        return content.opacity(share).offset(y:8*(1-share))
     }
 }
