@@ -173,7 +173,7 @@ private struct StageTrackTitle: View {
     var body: some View {
         Text(name).font(.system(size:16,weight:.semibold)).lineLimit(1)
             // The long name shows while the title has the focus, so it has to lose it again.
-            .focusable().focused($focused).takesKeys().help(name).accessibilityLabel(name)
+            .focusable().focused($focused).takesKeys($focused).help(name).accessibilityLabel(name)
             .overlay(alignment:.bottomLeading) {
                 if focused {
                     Text(name).font(.system(size:13,weight:.medium)).lineLimit(nil)

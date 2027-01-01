@@ -524,7 +524,7 @@ struct InkGapFace:View {
             if ready,!typing,!naming,offers.isEmpty,!inspecting,start != nil,plan.capacity>=GapPlan.shortest {
                 Color.clear.frame(width:32,height:32)
                     // The ribbon draws its own circular focus indicator at the end marker.
-                    .contentShape(Rectangle()).focusable().focusEffectDisabled().focused($handleFocus).takesKeys(visible)
+                    .contentShape(Rectangle()).focusable().focusEffectDisabled().focused($handleFocus)
                     .accessibilityLabel(orbitText("Süre","Duration")).accessibilityValue(OrbitFormat.current.minutes(chosen))
                     .accessibilityAdjustableAction { direction in
                         choose(chosen+(direction == .increment ? 1:-1))

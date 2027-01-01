@@ -209,43 +209,45 @@ struct StudyWeekChart: View {
             HStack(spacing: 0) {
                 ForEach(page.days.indices, id: \.self) { index in
                     let reading = DayReading(index: index, page: page, selectedIndex: selected)
-                    Button { choose(index) } label: {
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(.white.opacity(hovered == index && selected != index ? 0.06 : 0))
-                            .padding(.horizontal, 1)
-                            .contentShape(Rectangle())
-                            .animation(reduced ? nil : .easeOut(duration: 0.12), value: hovered)
-                    }
-                    .buttonStyle(.plain)
-                    .focusable(true, interactions: .edit)
-                    .focusEffectDisabled()
-                    .focused($focused, equals: index)
-                    .onContinuousHover { phase in
-                        switch phase {
-                        case .active(let point):
-                            hovered = index
-                            height = Self.ground - point.y
-                        case .ended:
-                            if hovered == index { hovered = nil }
+                    // No button: while keyboard navigation is on, a day that was one got no focus from a click, and the
+                    // arrows had nowhere to start.
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(.white.opacity(hovered == index && selected != index ? 0.06 : 0))
+                        .padding(.horizontal, 1)
+                        .contentShape(Rectangle())
+                        .animation(reduced ? nil : .easeOut(duration: 0.12), value: hovered)
+                        .onTapGesture { choose(index) }
+                        .focusable(true, interactions: .edit)
+                        .focusEffectDisabled()
+                        .focused($focused, equals: index)
+                        .onContinuousHover { phase in
+                            switch phase {
+                            case .active(let point):
+                                hovered = index
+                                height = Self.ground - point.y
+                            case .ended:
+                                if hovered == index { hovered = nil }
+                            }
                         }
-                    }
-                    .accessibilityLabel(Text(verbatim: reading.date))
-                    .accessibilityValue(Text(verbatim: reading.value))
-                    .accessibilityAddTraits(reading.selected ? .isSelected : [])
-                    .accessibilityIdentifier(reading.identifier)
-                    .onKeyPress(keys: [.leftArrow, .rightArrow, .home, .end]) { event in
-                        switch event.key {
-                        case .home: choose(0, keys: true)
-                        case .end: choose(6, keys: true)
-                        case .leftArrow:
-                            guard index > 0 else { return .ignored }
-                            choose(index - 1, keys: true)
-                        default:
-                            guard index < 6 else { return .ignored }
-                            choose(index + 1, keys: true)
+                        .accessibilityElement()
+                        .accessibilityLabel(Text(verbatim: reading.date))
+                        .accessibilityValue(Text(verbatim: reading.value))
+                        .accessibilityAddTraits(reading.selected ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityAction { choose(index) }
+                        .accessibilityIdentifier(reading.identifier)
+                        .onKeyPress(keys: [.leftArrow, .rightArrow, .home, .end]) { event in
+                            switch event.key {
+                            case .home: choose(0, keys: true)
+                            case .end: choose(6, keys: true)
+                            case .leftArrow:
+                                guard index > 0 else { return .ignored }
+                                choose(index - 1, keys: true)
+                            default:
+                                guard index < 6 else { return .ignored }
+                                choose(index + 1, keys: true)
+                            }
+                            return .handled
                         }
-                        return .handled
-                    }
                 }
             }
             .padding(.trailing, Self.gutter)
