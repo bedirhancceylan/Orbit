@@ -16,75 +16,138 @@ struct ClockMonth {
     }
 }
 
-extension ClockTile {
-    func month(_ now:Date)->some View {
-        let cal=civilCalendar
-        let month=ClockMonth(date:now,offset:monthDelta,calendar:cal)
-        let date=instant ?? selectedDay
-        let key=ClockMath.dayKey(date,calendar:cal)
-        let weekdays=OrbitLanguage.english ? ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]:["Paz","Pzt","Sal","Çar","Per","Cum","Cmt"]
-        let names=(0..<7).map{weekdays[(cal.firstWeekday-1+$0)%7]}
-        return VStack(spacing:6) {
-            HStack(spacing:4) {
-                Text(OrbitFormat.current.date(month.start,template:"MMMM y"))
-                    .clockType(21,C.white,.semibold,minimum:0.68)
-                Spacer(minLength:3)
-                button("chevron.left",orbitText("Önceki ay","Previous month"),size:29){monthDelta-=1}
-                Button(orbitText("Bugün","Today")) {monthDelta=0;selectedDay=now}
-                    .clockType(13,C.mint).frame(width:50,height:29)
-                button("chevron.right",orbitText("Sonraki ay","Next month"),size:29){monthDelta+=1}
-            }.frame(height:33)
-            Grid(horizontalSpacing:1,verticalSpacing:1) {
-                GridRow {
-                    ForEach(names,id:\.self) {name in
-                        Text(name).clockType(12,C.gray).frame(maxWidth:.infinity).frame(height:18)
-                    }
-                }
-                ForEach(0..<6,id:\.self) {row in
-                    GridRow {
-                        ForEach(0..<7,id:\.self) {column in
-                            if let day=month.days[row*7+column] {
-                                dayButton(day,cal:cal,selected:date,now:now,weekend:cal.isDateInWeekend(day))
-                            } else {Color.clear.frame(maxWidth:.infinity).frame(height:29)}
-                        }
-                    }
-                }
+/// A month, the day that was chosen in it and the note of that day.
+struct ClockMonthFace:View {
+    typealias C=ClockInk
+    @ObservedObject var tile:Tile
+    let now:Date
+    /// Only an example stands still at one moment.
+    let instant:Date?
+    let calendar:Calendar
+    /// Somebody can see the card. Its weeks arrive then, once.
+    let ready:Bool
+    let moving:Bool
+    @Binding var offset:Int
+    @Binding var selected:Date
+    /// Where the next month comes from.
+    @State private var way=PageWay()
+    @Namespace private var plates
+    private static let row:CGFloat=31
+    private var date:Date {instant ?? selected}
+
+    var body:some View {
+        let month=ClockMonth(date:now,offset:offset,calendar:calendar)
+        Arriving(ready:ready) {run in
+            VStack(spacing:0) {
+                header(month.start).frame(height:16)
+                weekdays.frame(height:16).padding(.top,12)
+                ZStack {
+                    page(month,run).id(month.start).transition(PagePassage(way:way))
+                }.frame(height:6*Self.row).padding(.top,4)
+                Spacer(minLength:0)
+                footer.frame(height:32)
+            }.padding(.top,-3).frame(height:280).padding(.horizontal,4)
+        }
+    }
+
+    private func header(_ month:Date)->some View {
+        HStack(spacing:0) {
+            // The name goes the same way as the days below it.
+            ZStack(alignment:.leading) {
+                Text(OrbitFormat.current.date(month,template:"MMMM y")).cardText(.title,C.white)
+                    .accessibilityAddTraits(.isHeader).id(month).transition(PagePassage(way:way))
             }
-            HStack(spacing:8) {
-                Text(OrbitFormat.current.date(date,template:"d MMM")).clockType(14,C.mint)
-                dayNote(key).padding(.horizontal,10).frame(height:32)
-                    .background(C.plate,in:RoundedRectangle(cornerRadius:10))
-                    .clockInput(instant==nil)
-                ClockAgenda(date:date,preview:tile.isPreview)
-            }.frame(height:34)
+            Spacer(minLength:8)
+            arrow(-1)
+            Button {turn(to:0,choosing:now)} label:{
+                Text(orbitText("Bugün","Today")).cardText(.label,C.mint).padding(.horizontal,6).frame(height:28).contentShape(Rectangle())
+            }.buttonStyle(CardPress())
+            arrow(1).padding(.trailing,-8)
+        }
+    }
+    private func arrow(_ step:Int)->some View {
+        let title=step<0 ? orbitText("Önceki ay","Previous month"):orbitText("Sonraki ay","Next month")
+        return Button {turn(to:offset+step)} label:{
+            Image(systemName:step<0 ? "chevron.left":"chevron.right").font(.system(size:13,weight:.medium)).foregroundStyle(C.gray)
+                .frame(width:28,height:28).contentShape(Rectangle())
+        }.buttonStyle(CardPress()).accessibilityLabel(title).help(title)
+    }
+    /// The next month comes from the side of its arrow. A key shows it at once.
+    private func turn(to next:Int,choosing day:Date?=nil) {
+        way.side=next<offset ? -1:1
+        withTransaction(PagePassage.change(still:!moving,after:NSApp?.currentEvent?.type)) {
+            offset=next
+            if let day {selected=day}
+        }
+    }
+
+    private var weekdays:some View {
+        let all=OrbitLanguage.english ? ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]:["Paz","Pzt","Sal","Çar","Per","Cum","Cmt"]
+        let names=(0..<7).map{all[(calendar.firstWeekday-1+$0)%7]}
+        return HStack(spacing:0) {
+            ForEach(names,id:\.self) {name in Text(name).cardText(.note,C.gray).frame(maxWidth:.infinity)}
+        }
+    }
+    private func page(_ month:ClockMonth,_ run:Double)->some View {
+        VStack(spacing:0) {
+            ForEach(0..<6,id:\.self) {row in
+                HStack(spacing:0) {
+                    ForEach(0..<7,id:\.self) {column in
+                        if let day=month.days[row*7+column] {dayButton(day,in:month.start)} else {Color.clear.frame(maxWidth:.infinity)}
+                    }
+                }.frame(height:Self.row).opacity(run).offset(y:6*(1-run))
+                    .animation(CardLook.motion(.arrive,reduced:!moving)?.delay(CardLook.wave(row,of:6)),value:run)
+            }
+        }
+    }
+    private func dayButton(_ day:Date,in month:Date)->some View {
+        let active=calendar.isDate(day,inSameDayAs:date),today=calendar.isDate(day,inSameDayAs:now),weekend=calendar.isDateInWeekend(day)
+        let note = !(tile.options[ClockMath.dayKey(day,calendar:calendar)] ?? "").isEmpty
+        let ink=active ? C.black:today ? C.mint:weekend ? C.gray:C.white
+        return Button {
+            withTransaction(PagePassage.change(still:!moving,after:NSApp?.currentEvent?.type)) {selected=day}
+        } label:{
+            Text("\(calendar.component(.day,from:day))").clockType(15,ink,.medium).frame(width:28,height:28)
+                .background {
+                    // It slides to the day that is chosen next. Each month has its own.
+                    if active {Circle().fill(C.mint).matchedGeometryEffect(id:month,in:plates)}
+                }
+                .overlay {if today,!active {Circle().strokeBorder(C.mint.opacity(0.6),lineWidth:1)}}
+                .overlay(alignment:.bottom) {
+                    if note {Circle().fill(active ? C.black:C.mint).frame(width:3,height:3).padding(.bottom,2)}
+                }
+                .frame(maxWidth:.infinity,maxHeight:.infinity).contentShape(Rectangle())
+        }.buttonStyle(CardPress())
+            .accessibilityLabel(OrbitFormat.current.date(day,template:"d MMMM y")+(note ? orbitText(" · not var"," · has note"):""))
+            .accessibilityAddTraits(active ? .isSelected:[])
+    }
+
+    private var footer:some View {
+        HStack(spacing:8) {
+            Text(OrbitFormat.current.date(date,template:"d MMM")).cardText(.label,C.mint)
+            note(ClockMath.dayKey(date,calendar:calendar)).padding(.horizontal,10).frame(height:32)
+                .background(C.plate,in:RoundedRectangle(cornerRadius:10,style:.continuous))
+                .clockInput(instant==nil)
+            ClockAgenda(date:date,preview:tile.isPreview).padding(.trailing,-4)
         }
     }
     /// The prompt of a field is brighter in a picture than in a window. As text an example looks the same in both.
-    @ViewBuilder private func dayNote(_ key:String)->some View {
+    @ViewBuilder private func note(_ key:String)->some View {
         let prompt=orbitText("Gün notu","Day note"),note=tile.options[key] ?? ""
         if tile.isPreview {
-            Text(verbatim:note.isEmpty ? prompt:note).clockType(14,note.isEmpty ? C.white.opacity(0.55):C.white,.regular)
+            Text(verbatim:note.isEmpty ? prompt:note).clockType(13,note.isEmpty ? C.white.opacity(0.55):C.white,.regular)
                 .frame(maxWidth:.infinity,alignment:.leading)
         } else {
-            TextField(prompt,text:value(key,"")).textFieldStyle(.plain).clockType(14,C.white,.regular)
+            TextField(prompt,text:Binding(get:{tile.options[key] ?? ""},set:{tile.options[key]=$0}))
+                .textFieldStyle(.plain).clockType(13,C.white,.regular)
         }
     }
-    private func dayButton(_ date:Date,cal:Calendar,selected:Date,now:Date,weekend:Bool)->some View {
-        let active=cal.isDate(date,inSameDayAs:selected),today=cal.isDate(date,inSameDayAs:now)
-        let note = !(tile.options[ClockMath.dayKey(date,calendar:cal)] ?? "").isEmpty
-        return Button {selectedDay=date} label:{
-            Text("\(cal.component(.day,from:date))")
-                .clockType(15,active ? C.black:weekend ? C.gray:C.white,active || today ? .bold:.medium)
-                .frame(width:28,height:28)
-                .background(active ? C.mint:Color.clear,in:Circle())
-                .overlay(Circle().strokeBorder(today ? C.mint:.clear,lineWidth:1.35))
-                .overlay(alignment:.bottom) {
-                    if note {Circle().fill(active ? C.black:C.ice).frame(width:3,height:3).padding(.bottom,2)}
-                }
-                .frame(maxWidth:.infinity).frame(height:29).contentShape(Rectangle())
-        }.accessibilityLabel(OrbitFormat.current.date(date,template:"d MMMM y") +
-                    (note ? orbitText(" · not var"," · has note"):""))
-        .accessibilityAddTraits(active ? .isSelected:[])
+}
+
+extension ClockTile {
+    func month(_ now:Date)->some View {
+        ClockMonthFace(tile:tile,now:now,instant:instant,calendar:civilCalendar,ready:visible,moving:moving,
+                       offset:$monthDelta,selected:$selectedDay)
     }
 
     func world(_ now:Date)->some View {
