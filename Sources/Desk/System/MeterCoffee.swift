@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import IOKit.pwr_mgt
 
@@ -207,12 +208,15 @@ final class MeterWake: ObservableObject {
 struct SleepControlColors {
     let dark: Bool
     init(_ scheme: ColorScheme) { dark = scheme == .dark }
-    var ink: Color { .rgb(dark ? 0xf7f9fc : 0x151920) }
-    var detail: Color { .rgb(dark ? 0xbbc2cf : 0x505969) }
-    var accent: Color { .rgb(dark ? 0x91f5d2 : 0x096b58) }
-    var selected: Color { dark ? .rgb(0x0d211c) : .white }
-    var plate: Color { .rgb(dark ? 0x21252c : 0xe3e7ed) }
-    var error: Color { .rgb(dark ? 0xffac9a : 0xa52524) }
+    var ink: Color { .rgb(dark ? CardLook.text : 0x151920) }
+    var detail: Color { .rgb(dark ? CardLook.quiet : 0x505969) }
+    var accent: Color { .rgb(dark ? CardLook.accent : 0x096b58) }
+    var selected: Color { dark ? .rgb(CardLook.onAccent) : .white }
+    var plate: Color { .rgb(dark ? CardLook.raised : 0xe3e7ed) }
+    /// A plate under the pointer.
+    var raised: Color { .rgb(dark ? CardLook.active : 0xd6dce5) }
+    var track: Color { .rgb(dark ? CardLook.track : 0xe3e7ed) }
+    var error: Color { .rgb(dark ? CardLook.critical : 0xa52524) }
 }
 
 struct SleepControlAction: View {
@@ -228,29 +232,75 @@ struct SleepControlAction: View {
     @State private var ring = false
 
     var body: some View {
-        let colors = SleepControlColors(scheme)
+        let colors = SleepControlColors(scheme), shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         let title = active ? orbitText("Durdur","Stop") :
                      retry ? orbitText("Tekrar dene","Retry") : orbitText("Başlat","Start")
-        let label = HStack(spacing: 7) {
-            Image(systemName:active ? "stop.fill" : "play.fill")
-                .font(.system(size:10,weight:.bold)).accessibilityHidden(true)
-                .foregroundStyle(active ? colors.accent : colors.selected)
-            Text(title).font(.system(size:13,weight:.semibold)).lineLimit(1)
-                .foregroundStyle(active ? colors.ink : colors.selected)
-        }
-        .frame(maxWidth:.infinity).frame(height:32)
-        .background(active ? colors.plate : colors.accent,in:Capsule())
-        .overlay(Capsule().strokeBorder(ring ? colors.ink : .clear,lineWidth:2))
-        .contentShape(Capsule())
-        .brightness(hover ? (colors.dark ? 0.07 : -0.05) : 0)
-        .animation(reduced ? nil : .easeOut(duration:0.13),value:hover)
+        let label = Text(title).cardText(.label, active ? colors.ink : colors.selected)
+            .frame(maxWidth: .infinity).frame(height: 36)
+            .background(active ? (hover ? colors.raised : colors.plate) : colors.accent, in: shape)
+            .overlay(shape.strokeBorder(ring ? colors.ink : .clear, lineWidth: 2))
+            .contentShape(shape)
+            .brightness(hover && !active ? (colors.dark ? 0.05 : -0.05) : 0)
+            .animation(CardLook.motion(.press, reduced: reduced), value: hover)
+            .animation(CardLook.motion(.change, reduced: reduced), value: active)
         if enabled {
             Button(action: action) { label }
-                .buttonStyle(ClockPressure()).focused($focused).focusEffectDisabled().onHover { hover = $0 }
-                .keyboardMark($ring,focused:focused)
+                .buttonStyle(CardPress()).focused($focused).focusEffectDisabled().onHover { hover = $0 }
+                .keyboardMark($ring, focused: focused)
                 .accessibilityLabel(title).help(title)
         } else {
             label
+        }
+    }
+}
+
+/// Three wisps over the cup. They rise only while this Mac is really kept awake, and Core Animation moves them alone.
+struct CupSteam: NSViewRepresentable {
+    /// Seconds from the coffee to the end of its way.
+    static let period = 4.2
+    func makeNSView(context: Context) -> CupSteamStage { CupSteamStage(frame: .zero) }
+    func updateNSView(_ view: CupSteamStage, context: Context) {}
+}
+
+@MainActor final class CupSteamStage: LayerStage {
+    private var room = CGSize.zero
+    override func layout() {
+        super.layout()
+        if room != bounds.size { rebuild() }
+    }
+    override func compose() {
+        guard let stage = layer, bounds.width > 0, bounds.height > 0 else { return }
+        room = bounds.size
+        stage.sublayers = nil
+        let size = CGSize(width: room.width * 0.14, height: room.height * 0.72), wisp = Self.picture(size, fineness, Self.bend(size))
+        for place in 0..<3 {
+            let layer = CALayer(), began = -CupSteam.period * Double(place) / 3
+            let x = room.width * [0.24, 0.45, 0.63][place], low = room.height - size.height * 0.45, rise = room.height * 0.26
+            layer.contents = wisp
+            layer.bounds = CGRect(origin: .zero, size: size)
+            layer.position = CGPoint(x: x, y: low)
+            EndlessMotion.play(layer, "position.y", every: CupSteam.period, began: began, frames: Cadence.sky, steps: 1) { low - rise * CGFloat($0) }
+            EndlessMotion.play(layer, "position.x", every: CupSteam.period, began: began, frames: Cadence.sky, steps: 12) { x + 1.4 * CGFloat(sin(2 * Double.pi * $0)) }
+            EndlessMotion.play(layer, "opacity", every: CupSteam.period, began: began, frames: Cadence.sky, steps: 12) { Float(0.9 * sin(Double.pi * $0)) }
+            stage.addSublayer(layer)
+        }
+    }
+    /// One bend that is clear at both ends.
+    private static func bend(_ size: CGSize) -> (CGContext) -> Void {
+        { context in
+            let middle = size.width / 2, path = CGMutablePath()
+            path.move(to: CGPoint(x: middle, y: size.height))
+            path.addCurve(to: CGPoint(x: middle, y: 0), control1: CGPoint(x: size.width * 1.1, y: size.height * 0.66),
+                          control2: CGPoint(x: -size.width * 0.1, y: size.height * 0.34))
+            context.addPath(path)
+            context.setLineWidth(size.width * 0.24)
+            context.setLineCap(.round)
+            context.replacePathWithStrokedPath()
+            context.clip()
+            let white = [0, 0.75, 0.6, 0].map { CGColor(srgbRed: 1, green: 0.96, blue: 0.9, alpha: $0) }
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let fade = CGGradient(colorsSpace: space, colors: white as CFArray, locations: [0, 0.35, 0.65, 1]) else { return }
+            context.drawLinearGradient(fade, start: CGPoint(x: 0, y: size.height), end: .zero, options: [])
         }
     }
 }
@@ -260,17 +310,25 @@ struct MeterCoffee: View {
     var live: Bool
     @ObservedObject private var wake: MeterWake
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var client = UUID()
     @State private var visible = false
     @State private var duration = false
-    @State private var offer = false
+    @State private var over = false
     @State private var confirm = false
     @State private var entry = ""
     @State private var proposedMinutes = 30
     private var minutes: Int { MeterWake.minutes(tile.options["coffeeMinutes"]) ?? 30 }
     private var active: Bool { wake.end != nil }
     private var colors: SleepControlColors { SleepControlColors(scheme) }
-    static let cup = NSImage(data:Data(#"""
+    /// The steam belongs to the cup only while the Mac is kept awake.
+    static let steaming = picture(steam: true)
+    static let cup = picture(steam: false)
+    private static func picture(steam: Bool) -> NSImage? {
+        let lines = drawing.split(separator: "\n").filter { steam || !$0.contains("stroke=\"url(#spark)\"") }
+        return NSImage(data: Data(lines.joined(separator: "\n").utf8))
+    }
+    private static let drawing = #"""
 <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 144 144" fill="none" role="img" aria-label="Latte">
  <defs>
   <linearGradient id="china" x1="21" y1="75" x2="106" y2="64" gradientUnits="userSpaceOnUse">
@@ -320,7 +378,7 @@ struct MeterCoffee: View {
  <path d="M65 66C55 62 36 60 38 54c1-2 11-5 15-4-17 4-6 8 9 11-10-4-15-9-4-10 5-.7 7 2 7 2s4-4 12-2c7 2 1 6-9 10 13-3 22-7 10-11 24 4 10 10-13 16Z" fill="#FFF2C6"/>
  <path d="M39 41c9-11-12-13 1-28M64 45C81 26 43 25 71 3M87 38c12-13-7-13 3-24" stroke="url(#spark)" stroke-width="4" stroke-linecap="round"/>
 </svg>
-"""#.utf8))
+"""#
 
     init(tile:Tile,live:Bool) {
         self.tile = tile
@@ -329,14 +387,19 @@ struct MeterCoffee: View {
     }
 
     var body: some View {
-        Group {
-            if offer, let end=wake.end, wake.extraMinutes > 0 {
-                extensionMenu(end,amount:wake.extraMinutes)
-            } else {
-                standard
-            }
+        Arriving(ready: true) { run in
+            HStack(spacing: 16) {
+                cup
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(wake.end.map { until($0) } ?? PanelID.caffeine.name).cardText(.label, colors.detail)
+                        .contentTransition(.opacity).animation(CardLook.motion(.change, reduced: reduced), value: active)
+                    timing(run).padding(.top, 6).popover(isPresented: $duration) { editor }
+                    Spacer(minLength: 0)
+                    actions
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.cardInset()
         }
-        .frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
+        .inCardPoints(.wide)
         .allowsHitTesting(!tile.isPreview)
         .alert(orbitText("Mac uyanık tutulsun mu?","Keep your Mac awake?"),isPresented:$confirm) {
             Button(orbitText("Başlat","Start")) {
@@ -367,123 +430,97 @@ struct MeterCoffee: View {
             wake.setVisible(client,visible)
         }
         .onChange(of:visible) { _, value in wake.setVisible(client,value) }
-        .onChange(of:wake.end) { _, _ in duration=false; confirm=false; offer=false }
+        .onChange(of:wake.end) { _, _ in duration=false; confirm=false }
         .onDisappear { wake.detach(client) }
     }
 
-    private var standard: some View {
-        HStack(spacing:6) {
-            ZStack {
-                if active {
-                    GaugeRing(value:wake.fraction,color:colors.accent,width:2.5,track:colors.ink.opacity(0.10))
-                        .frame(width:91,height:91)
-                        .readingChange(wake.fraction)
-                }
-                if let image=Self.cup {
-                    Image(nsImage:image).resizable().frame(width:72,height:72)
-                } else {
-                    Image(systemName:"cup.and.saucer.fill").font(.system(size:38)).foregroundStyle(colors.accent)
-                }
-            }.frame(width:94,height:94).accessibilityHidden(true)
-            VStack(alignment:.leading,spacing:4) {
-                timing.popover(isPresented:$duration) { editor }
-                SleepControlAction(active: active) {
-                    guard !tile.isPreview else { return }
-                    if active { wake.stop() }
-                    else if live { proposedMinutes = minutes; confirm = true }
-                    else { wake.begin(minutes: minutes, live: false) }
-                }.padding(.top,3)
-            }.frame(width:129)
-        }
-        .padding(.leading,8).padding(.trailing,15)
+    /// The ring shows what is left of the time and moves in steps that can be seen, not every second.
+    nonisolated static func ring(_ fraction: Double) -> Double { (min(1, max(0, fraction)) * 120).rounded(.up) / 120 }
+
+    private var cup: some View {
+        let left = Self.ring(wake.fraction), rises = active && visible && !reduced && !tile.isPreview
+        return ZStack {
+            GaugeRing(value: left, color: colors.accent, width: 3, track: colors.track)
+                .animation(CardLook.travel(reduced: reduced), value: left)
+            // With less motion the steam is painted, so the state is still to be seen.
+            if let image = active && reduced ? Self.steaming : Self.cup {
+                Image(nsImage: image).resizable().frame(width: 84, height: 84)
+                    .overlay(alignment: .top) {
+                        if rises { CupSteam().frame(width: 84, height: 30).transition(.opacity) }
+                    }.animation(CardLook.motion(.change, reduced: reduced), value: rises)
+            } else {
+                Image(systemName: "cup.and.saucer.fill").font(.system(size: 44)).foregroundStyle(colors.detail)
+            }
+        }.frame(width: 120, height: 120).animation(CardLook.motion(.change, reduced: reduced), value: active).accessibilityHidden(true)
     }
 
-    private func minuteText(_ count: Int) -> String { OrbitFormat.current.minutes(count) }
-    private var chevron: some View {
-        Image(systemName:"chevron.down").font(.system(size:10,weight:.bold))
-            .foregroundStyle(colors.detail).accessibilityHidden(true)
+    /// Minutes are enough until the last one. Then the seconds count.
+    nonisolated static func parts(_ seconds: TimeInterval) -> (hours: Int, minutes: Int, seconds: Int?) {
+        let whole = Int(min(720 * 60, max(0, seconds)).rounded(.up))
+        if whole < 60 { return (0, 0, whole) }
+        let minutes = Int((Double(whole) / 60).rounded(.up))
+        return (minutes / 60, minutes % 60, nil)
     }
-    @ViewBuilder private var timing: some View {
-        if let end=wake.end {
-            if wake.extraMinutes > 0 {
-                Button { offer=true } label: {
-                    HStack(spacing:5) {
-                        remaining
-                        chevron
-                    }.frame(height:25).contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                .accessibilityLabel(orbitText("\(wake.remaining) kaldı","\(wake.remaining) left"))
-                .accessibilityHint(extendText(wake.extraMinutes))
-                .help(extendText(wake.extraMinutes))
-            } else {
-                remaining.frame(height:25)
+
+    private func clock(_ seconds: TimeInterval, _ run: Double) -> some View {
+        let time = Self.parts(seconds), english = OrbitFormat.current.english, role: CardLook.Role = time.hours > 9 && time.minutes > 0 ? .figure : .hero
+        func number(_ value: Int, _ unit: String) -> CardNumber {
+            CardNumber(run: run, value: Double(value), unit: unit, role: role, color: colors.ink, quiet: colors.detail) { OrbitFormat.current.number($0) }
+        }
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if let seconds = time.seconds { number(seconds, english ? "s" : "sn") }
+            else {
+                if time.hours > 0 { number(time.hours, english ? "h" : "sa") }
+                if time.hours == 0 || time.minutes > 0 { number(time.minutes, english ? "min" : "dk") }
             }
-            Text(until(end)).font(.system(size:14,weight:.medium)).foregroundStyle(colors.detail)
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.85).frame(height:24)
+        }.frame(height: 44, alignment: .leading)
+    }
+
+    @ViewBuilder private func timing(_ run: Double) -> some View {
+        if let end = wake.end {
+            clock(end.timeIntervalSince(wake.instant), run)
+                .accessibilityElement(children: .ignore).accessibilityLabel(orbitText("\(wake.remaining) kaldı", "\(wake.remaining) left"))
         } else {
-            Text(PanelID.caffeine.name).font(.system(size:16,weight:.semibold))
-                .foregroundStyle(colors.ink).lineLimit(1).minimumScaleFactor(0.85).frame(height:21)
             Button {
                 guard !tile.isPreview else { return }
                 entry = String(minutes)
                 duration = true
             } label: {
-                HStack(spacing:6) {
-                    Text(minuteText(minutes)).font(.system(size:14,weight:.semibold)).monospacedDigit()
-                        .readingChange(minutes, numbers: true)
-                        .foregroundStyle(colors.ink)
-                    chevron
-                }.padding(.horizontal,9).frame(height:24)
-                    .background(colors.plate,in:RoundedRectangle(cornerRadius:9,style:.continuous))
-                    .contentShape(Rectangle())
+                HStack(spacing: 8) {
+                    clock(TimeInterval(minutes * 60), run)
+                    Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(over ? colors.ink : colors.detail).accessibilityHidden(true)
+                }.contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(orbitText("Oturum süresi","Session duration"))
-            .accessibilityValue(minuteText(minutes))
-            .help(orbitText("Oturum süresi","Session duration"))
+            .buttonStyle(CardPress()).onHover { over = $0 }.animation(CardLook.motion(.press, reduced: reduced), value: over)
+            .accessibilityLabel(orbitText("Oturum süresi", "Session duration")).accessibilityValue(OrbitFormat.current.minutes(minutes))
+            .help(orbitText("Oturum süresi", "Session duration"))
         }
     }
 
-    private func extendText(_ value:Int) -> String { orbitText("\(value) dk uzat","Add \(value) min") }
+    private var actions: some View {
+        HStack(spacing: 8) {
+            if let end = wake.end, wake.extraMinutes > 0 {
+                let amount = wake.extraMinutes, words = orbitText("\(amount) dk uzat", "Add \(amount) min")
+                Button {
+                    guard wake.end == end else { return }
+                    wake.extend(by: amount)
+                } label: {
+                    Text("+" + OrbitFormat.current.minutes(amount)).cardText(.label, colors.ink).frame(maxWidth: .infinity).frame(height: 36)
+                        .background(colors.plate, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
+                }.buttonStyle(CardPress()).accessibilityLabel(words).help(words).transition(.scale(scale: 0.96).combined(with: .opacity))
+            }
+            SleepControlAction(active: active) {
+                guard !tile.isPreview else { return }
+                if active { wake.stop() }
+                else if live { proposedMinutes = minutes; confirm = true }
+                else { wake.begin(minutes: minutes, live: false) }
+            }
+        }.animation(CardLook.motion(.change, reduced: reduced), value: active)
+    }
 
     private func until(_ end: Date) -> String {
         let stamp = OrbitFormat.current.time(end)
-        return orbitText("Bitiş \(stamp)","Ends \(stamp)")
-    }
-
-    private var remaining: some View {
-        HStack(alignment:.firstTextBaseline,spacing:5) {
-            Text(wake.remaining).font(.system(size:wake.remaining.count > 5 ? 17 : 21,weight:.semibold))
-                .monospacedDigit().tracking(-0.35).layoutPriority(1)
-            Text(orbitText("kaldı","left")).font(.system(size:13,weight:.medium))
-        }.lineLimit(1).minimumScaleFactor(0.80).foregroundStyle(colors.ink)
-    }
-
-    private func extensionMenu(_ end:Date,amount:Int) -> some View {
-        VStack(alignment:.leading,spacing:7) {
-            Text(PanelID.caffeine.name).font(.system(size:16,weight:.semibold)).foregroundStyle(colors.ink)
-            Button { offer=false } label: {
-                HStack(spacing:5) {
-                    remaining
-                    Spacer(minLength:0)
-                    Text(until(end)).monospacedDigit().font(.system(size:13,weight:.medium))
-                        .lineLimit(1).minimumScaleFactor(0.83).foregroundStyle(colors.detail)
-                }.frame(height:25).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityHint(orbitText("Karta dön","Back to card"))
-            HStack(spacing:5) {
-                Button {
-                    offer=false
-                    guard wake.end == end else { return }
-                    wake.extend(by:amount)
-                } label: {
-                    Text(extendText(amount)).font(.system(size:13,weight:.semibold))
-                        .lineLimit(1).minimumScaleFactor(0.9).foregroundStyle(colors.selected)
-                        .frame(maxWidth:.infinity).frame(height:32)
-                        .background(colors.accent,in:Capsule()).contentShape(Capsule())
-                }.buttonStyle(.plain)
-                SleepControlAction(active:true) { wake.stop() }.frame(width:100)
-            }
-        }.frame(width:222)
+        return orbitText("Bitiş \(stamp)", "Ends \(stamp)")
     }
 
     private var editor: some View {
@@ -496,7 +533,7 @@ struct MeterCoffee: View {
                 Text(orbitText("dakika","minutes"))
             }
             if !valid {
-                Text(orbitText("1–720 dakika gir.","Enter 1–720 minutes.")).foregroundStyle(colors.error)
+                Text(orbitText("1–720 dakika gir","Enter 1–720 minutes")).foregroundStyle(colors.error)
             }
             HStack {
                 ForEach([15,30,60,120],id:\.self) { m in Button("\(m)") { entry=String(m) } }
