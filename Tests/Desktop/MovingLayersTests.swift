@@ -62,25 +62,27 @@ import XCTest
         }
     }
 
-    /// Traffic that crosses, with a mark at both ends.
-    private func traffic(swapped: Bool = false) -> NetworkTrafficFrame {
+    /// Traffic that crosses, with a mark at both ends. A brief peak compresses the scale.
+    private func traffic(swapped: Bool = false, peak: Bool = false) -> NetworkTrafficFrame {
         let list = (1...30).map { second -> NetworkTrafficFrame.Reading in
             let t = Double(second), a = 10 + 6 * sin(t / 3), b = 11 + 6 * cos(t / 2.3)
-            return .init(end: t, span: 1, down: swapped ? b : a, up: swapped ? a : b)
+            return .init(end: t, span: 1, down: peak && second == 9 ? 900 : swapped ? b : a, up: swapped ? a : b)
         }
         return .init(samples: list, now: 30, status: .active)
     }
 
     func testTheNetworkLayersLookLikeThePaintedLines() throws {
-        let frame = traffic(), colors = NetworkColors(light: false)
-        for (compact, height) in [(false, NetworkTrafficStyle.ink.graphHeight), (true, NetworkToolFace.graph)] {
-            let size = CGSize(width: 284, height: height)
+        let colors = NetworkColors(light: false)
+        for (compact, height, peak) in [(false, NetworkTrafficStyle.ink.graphHeight, false), (false, NetworkTrafficStyle.ink.graphHeight, true),
+                                        (true, NetworkToolFace.graph, false)] {
+            let frame = traffic(peak: peak), size = CGSize(width: 284, height: height)
+            XCTAssertEqual(frame.scale.knee != nil, peak)
             let moving = try picture(NetworkTraceLayers(frame: frame, look: colors.trace(compact: compact, apart: false), duration: nil), size)
             let painted = try picture(NetworkHistory(frame: frame, colors: colors, compact: compact, cursor: .init(now: 30, previous: nil),
                                                      motion: NetworkPlotMotion(frame)), size)
             let result = distance(moving, painted)
-            XCTAssertLessThan(result.worst, 0.25, "compact \(compact)")
-            XCTAssertLessThan(result.mean, 0.008, "compact \(compact)")
+            XCTAssertLessThan(result.worst, 0.25, "compact \(compact) peak \(peak)")
+            XCTAssertLessThan(result.mean, 0.008, "compact \(compact) peak \(peak)")
         }
     }
 
@@ -88,7 +90,7 @@ import XCTest
     /// would give the same picture with the ways exchanged.
     func testReceivedAndSentDifferWithoutColour() throws {
         for (compact, height) in [(false, NetworkTrafficStyle.ink.graphHeight), (true, NetworkToolFace.graph)] {
-            let look = NetworkTraceLayers.Look(down: .white, up: .white, idle: .gray, grid: .darkGray, core: .black, compact: compact, apart: false)
+            let look = NetworkTraceLayers.Look(down: .white, up: .white, idle: .gray, grid: .darkGray, core: .black, ink: .white, compact: compact, apart: false)
             func grey(_ frame: NetworkTrafficFrame) throws -> NSBitmapImageRep {
                 try picture(NetworkTraceLayers(frame: frame, look: look, duration: nil), .init(width: 284, height: height))
             }

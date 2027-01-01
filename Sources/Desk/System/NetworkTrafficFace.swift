@@ -21,7 +21,8 @@ struct NetworkColors {
     var background: Color { InkColor.hex(light ? 0xF5F6F8 : 0x090B10) }
     func trace(compact: Bool, apart: Bool) -> NetworkTraceLayers.Look {
         .init(down: NSColor(down), up: NSColor(up), idle: NSColor(secondary).withAlphaComponent(0.7),
-              grid: NSColor(text).withAlphaComponent(0.14), core: NSColor(background), compact: compact, apart: apart)
+              grid: NSColor(text).withAlphaComponent(0.14), core: NSColor(background),
+              ink: NSColor(text), compact: compact, apart: apart)
     }
 }
 
@@ -44,6 +45,28 @@ enum NetworkForm {
         }
         context.fill(disc(radius), with: .color(color))
         if !incoming { context.fill(disc(radius - rim), with: .color(core)) }
+    }
+
+    /// Peaks above the knee of the scale are compressed. A thin line at that height and the
+    /// break of an axis beside it say so, in the same place for as long as it is true.
+    static func knee(_ scale: NetworkTrafficFrame.Scale, plot: CGRect) -> (line: Path, cut: Path)? {
+        guard let knee = scale.knee else { return nil }
+        let y = (plot.maxY - plot.height * scale.fraction(knee)).rounded(.down) + 0.5
+        var line = Path(), cut = Path()
+        line.move(to: .init(x: plot.minX + 11, y: y))
+        line.addLine(to: .init(x: plot.maxX, y: y))
+        for x in [plot.minX, plot.minX + 4] {
+            cut.move(to: .init(x: x, y: y + 3))
+            cut.addLine(to: .init(x: x + 3.5, y: y - 3))
+        }
+        return (line, cut)
+    }
+}
+
+extension NetworkTrafficFrame {
+    /// Says in words what the line across the plot means.
+    var kneeNote: String? {
+        scale.knee == nil ? nil : orbitText("Kesikli gri çizginin üstündeki tepeler sıkıştırıldı.", "Peaks above the dashed grey line are compressed.")
     }
 }
 
@@ -95,6 +118,7 @@ struct NetworkTrafficFace: View {
         if interactive && frame.hasHistory {
             Button { showing.toggle() } label: { content(pair).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
+                .help(shown.kneeNote ?? "")
                 .accessibilityLabel(label(pair))
                 .accessibilityHint(orbitText("Son 30 veya 60 saniyenin ayrıntılarını göster", "Show details for the last 30 or 60 seconds"))
                 .popover(isPresented: $showing) {
@@ -350,6 +374,10 @@ struct NetworkHistory: View, Animatable {
                     context.stroke(line, with: .color(colors.text.opacity(0.14)),
                                    style: .init(lineWidth: 1, dash: [1, 4]))
                 }
+            }
+            if let knee = NetworkForm.knee(frame.scale, plot: plot) {
+                context.stroke(knee.line, with: .color(colors.text.opacity(0.3)), style: .init(lineWidth: 1, dash: [3, 3]))
+                context.stroke(knee.cut, with: .color(colors.text.opacity(0.75)), style: .init(lineWidth: NetworkForm.rim, lineCap: .round))
             }
             for (run, idle) in runs {
                 for incoming in [true, false] where incoming || !idle {
