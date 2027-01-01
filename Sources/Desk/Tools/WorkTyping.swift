@@ -15,7 +15,10 @@ struct WorkTypingField: View {
     var body: some View {
         HStack(spacing: 6) {
             TextField(prompt, text: $text).textFieldStyle(.plain).font(.system(size: 14, weight: .medium)).foregroundStyle(WorkInk.white)
-                .disableAutocorrection(true).focused($focused).keyboardMark($ring, focused: focused).onAppear { focused = true }
+                .disableAutocorrection(true).focused($focused).keyboardMark($ring, focused: focused).onAppear {
+                    DeskPanel.askForKeys()
+                    focused = true
+                }.takesCursor()
                 .onSubmit(submit).onExitCommand(perform: cancel).accessibilityLabel(prompt)
             if let clear {
                 Button(action: clear.action) { Image(systemName: "xmark.circle.fill").font(.system(size: 14)).foregroundStyle(WorkInk.gray).frame(width: 24, height: 24) }

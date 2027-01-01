@@ -21,7 +21,7 @@ struct WidgetSurface<Content: View>: View {
             }
             ZStack {
                 if mode == .dusk {
-                    Color.rgb(0x090B10)
+                    Color.rgb(CardLook.ground)
                 } else if mode == .liquid {
                     DesktopTint()
                     rim.strokeBorder(.white.opacity(bright ? 0.20 : 0.16),lineWidth:1/max(1,density))

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct GapPalette {
     let dark:Bool
-    var card:Color { .rgb(dark ? 0x08090b:0xfcfdfd) }
+    var card:Color { .rgb(dark ? CardLook.ground:0xfcfdfd) }
     var text:Color { .rgb(dark ? 0xf7f9fc:0x151920) }
     var sub:Color { .rgb(dark ? 0xb4bcca:0x4d5869) }
     var ink:Color { .rgb(dark ? 0x60f0d1:0x096b58) }
@@ -755,7 +755,7 @@ struct InkGapFace:View {
                     take(marked)
                     return .handled
                 }
-                .onAppear {pickFocus=true}.allowsHitTesting(false).accessibilityHidden(true)
+                .onAppear {DeskPanel.askForKeys();pickFocus=true}.allowsHitTesting(false).accessibilityHidden(true)
         }
     }
     private func apply(_ text:String) {
@@ -804,7 +804,7 @@ struct InkGapFace:View {
             StudyDot(slot:slot(StudyTopic.named(topicInput)),size:9)
             TextField("",text:$topicInput,prompt:Text("CS 301").foregroundStyle(colors.ruler))
                 .focused($topicFocus).widgetInput().textFieldStyle(.plain).font(.system(size:15,weight:.medium))
-                .onAppear {topicFocus=true}
+                .onAppear {DeskPanel.askForKeys();topicFocus=true}.takesCursor()
                 .onSubmit {apply(topicInput)}
                 .onExitCommand {naming=false}
                 .onChange(of:topicInput) {_,text in if text.count>72 {topicInput=String(text.prefix(72))}}
@@ -819,7 +819,7 @@ struct InkGapFace:View {
             if typing {
                 TextField("",text:$input)
                     .focused($numberFocus).widgetInput().textFieldStyle(.plain).multilineTextAlignment(.center)
-                    .onAppear {numberFocus=true}
+                    .onAppear {DeskPanel.askForKeys();numberFocus=true}.takesCursor()
                     .onSubmit {if let typed {choose(typed)}}
                     .onExitCommand {typing=false}
                     .onChange(of:numberFocus) {_,focus in if !focus {typing=false}}

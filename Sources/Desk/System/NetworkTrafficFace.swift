@@ -18,7 +18,7 @@ struct NetworkColors {
     var up: Color { InkColor.hex(light ? 0x6B42B9 : 0xC0A8FF) }
     var text: Color { InkColor.hex(light ? 0x151920 : 0xF7F9FC) }
     var secondary: Color { InkColor.hex(light ? 0x505969 : 0xBBC2CF) }
-    var background: Color { InkColor.hex(light ? 0xF5F6F8 : 0x090B10) }
+    var background: Color { InkColor.hex(light ? 0xF5F6F8 : CardLook.ground) }
     func trace(compact: Bool, apart: Bool) -> NetworkTraceLayers.Look {
         .init(down: NSColor(down), up: NSColor(up), idle: NSColor(secondary).withAlphaComponent(0.7),
               grid: NSColor(text).withAlphaComponent(0.14), core: NSColor(background),

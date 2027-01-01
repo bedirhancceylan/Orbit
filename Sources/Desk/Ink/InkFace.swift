@@ -217,7 +217,7 @@ private struct InkMeter:View {
                 SensorInk(battery:design == .battery,data:data,live:visible)
             } else {
                 ZStack {
-                    InkColor.hex(0x090B10)
+                    InkColor.hex(CardLook.ground)
                     Text(SystemText.wait).font(.system(size:17,weight:.medium)).foregroundStyle(InkColor.white)
                 }
             }

@@ -233,7 +233,7 @@ extension Desktop {
         alert.messageText = "Orbit"
         alert.informativeText = body
         alert.addButton(withTitle:orbitText("Tamam","OK"))
-        alert.runModal()
+        alert.runInFront()
     }
 
     @MainActor private func showCheckResult(_ result: ReleaseMenuState) {

@@ -199,7 +199,7 @@ struct InkShelf:View {
             panel.allowsMultipleSelection=true
             panel.canChooseDirectories=false
             panel.canCreateDirectories=false
-            if panel.runModal() == .OK {accept(panel.urls)}
+            if panel.runInFront() == .OK {accept(panel.urls)}
             return
         }
         guard list.urls.indices.contains(index) else{return}
@@ -241,7 +241,7 @@ struct InkShelf:View {
         case .quickLook:
             // A disk that took long answers for a file that is no longer the one in front.
             let list=items
-            if list.urls[list.index(selected)]==url {preview=url}
+            if list.urls[list.index(selected)]==url {DeskPanel.askForKeys();preview=url}
         case .reveal:NSWorkspace.shared.activateFileViewerSelecting([url])
         default:open(url)
         }

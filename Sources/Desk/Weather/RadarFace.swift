@@ -159,7 +159,7 @@ struct RadarFace: View {
             }
         }.frame(width: Self.field.width, height: 18)
         if preview { bars } else {
-            bars.focusable(true, interactions: .edit).focusEffectDisabled().focused($focused)
+            bars.focusable(true, interactions: .edit).focusEffectDisabled().focused($focused).takesKeys($focused)
                 .onChange(of: focused) { _, now in ring = now && NSApp?.currentEvent?.type == .keyDown }
                 .onKeyPress(keys: [.leftArrow, .rightArrow, .home, .end]) { press in
                     switch press.key {

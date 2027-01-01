@@ -219,7 +219,7 @@ final class CampusSession: ObservableObject {
             panel.message = orbitText("Yeni indirdiğin takvim dosyasını seç. Orbit kopyasını bu dosyadan günceller.",
                                       "Choose the calendar file you downloaded again. Orbit updates its copy from it.")
         }
-        guard panel.runModal() == .OK, let url = panel.url,url.isFileURL else { return }
+        guard panel.runInFront() == .OK, let url = panel.url,url.isFileURL else { return }
         read(url,for:tile,replacing:replacing)
     }
     @MainActor func read(_ url:URL,for tile:Tile,replacing:String?=nil) {

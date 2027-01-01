@@ -44,6 +44,8 @@ final class OrbitKeys {
 }
 final class OrbitHubPanel:NSPanel {
     weak var owner:Desktop?
+    /// The card that somebody was typing on.
+    weak var card:DeskPanel?
     override var canBecomeKey:Bool {true}
     override var canBecomeMain:Bool {false}
     override func cancelOperation(_ sender:Any?){owner?.closeHub(restore:true)}
@@ -100,6 +102,7 @@ extension Desktop: UNUserNotificationCenterDelegate {
         let host=NSHostingView(rootView:OrbitHub(desk:self))
         host.sizingOptions=[]
         panel.contentView=host
+        panel.card=NSApp.keyWindow as? DeskPanel
         hub=panel;panel.makeKeyAndOrderFront(nil)
     }
     func closeHub(restore:Bool=false){
@@ -107,8 +110,12 @@ extension Desktop: UNUserNotificationCenterDelegate {
         let owned=panel.isKeyWindow
         hub=nil
         panel.orderOut(nil);panel.contentView=nil;panel.close()
-        if restore,owned,NSApp.isActive,let prior,prior.processIdentifier != ProcessInfo.processInfo.processIdentifier {
-            prior.activate(options:[])
+        // An app that is in front already cannot be activated. It gets its keys back without that.
+        if restore,owned {
+            if let card=panel.card,card.isVisible {card.makeKey()}
+            else if !DeskPanel.returnKeys(),NSApp.isActive,let prior,prior.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+                prior.activate(options:[])
+            }
         }
         prior=nil
     }
@@ -163,7 +170,7 @@ extension Desktop: UNUserNotificationCenterDelegate {
 
         Enter minutes, m:ss or h:mm:ss. In Study Focus, enter a topic and start the timer. Open History to see each day by topic and session. Sleep pauses focus.
         """)
-        NSApp.activate(ignoringOtherApps:true);alert.runModal()
+        alert.runInFront()
     }
 }
 private struct LimitAccountSettings:View {

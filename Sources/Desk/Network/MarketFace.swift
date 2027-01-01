@@ -115,7 +115,7 @@ struct MarketFace: View {
                 case .ended: chosen = nil
                 }
             }
-            .focusable(!tile.isPreview).focusEffectDisabled().focused($focused).keyboardMark($ring, focused: focused)
+            .focusable(!tile.isPreview).focusEffectDisabled().focused($focused).keyboardMark($ring, focused: focused).takesKeys($focused, !tile.isPreview)
             .onKeyPress(keys: [.leftArrow, .rightArrow, .escape]) { press in
                 guard press.key != .escape else {
                     guard chosen != nil else { return .ignored }

@@ -138,6 +138,7 @@ struct InkSurface: View {
         return false
     }
     @FocusState private var focusControl:Bool
+    @FocusState private var rainFocus:Bool
     @State private var dialStart:Double?
     private func clock(_ left:Double)->String {
         let s=max(0,Int(ceil(left)))
@@ -352,14 +353,14 @@ struct InkSurface: View {
             }
             Color.clear.frame(width:RainScale.width,height:82).contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance:0).onChanged{action(.hour(min(values.count-1,max(0,Int($0.location.x/step)))))})
-                .focusable().onKeyPress(keys:[.leftArrow,.rightArrow,.home,.end]) { key in
+                .focusable().focused($rainFocus).onKeyPress(keys:[.leftArrow,.rightArrow,.home,.end]) { key in
                     let next=key.key == .home ? 0:key.key == .end ? values.count-1:selected+(key.key == .leftArrow ? -1:1)
                     action(.hour(max(0,min(values.count-1,next))));return .handled
                 }.accessibilityElement().accessibilityLabel(orbitText("Saatlik yağış","Hourly precipitation"))
                 .accessibilityValue([time,amount,strength?.name].compactMap{$0}.joined(separator:" · "))
                 .accessibilityHint(line?.spoken ?? summary)
                 .accessibilityAdjustableAction{action(.hour(max(0,min(values.count-1,selected+($0 == .increment ? 1:-1)))))}
-                .widgetInput().position(x:RainScale.left+RainScale.width/2,y:99)
+                .widgetInput().takesKeys($rainFocus).position(x:RainScale.left+RainScale.width/2,y:99)
         }
     }
     @ViewBuilder private func music(_ title:String,_ artist:String,_ playing:Bool,_ position:Double?,_ canSeek:Bool)->some View {

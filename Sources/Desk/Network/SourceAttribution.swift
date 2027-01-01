@@ -174,7 +174,6 @@ final class SourceCreditControl:NSButton {
     var preferredWidth:CGFloat {ceil(attributedTitle.size().width)+10}
     override var acceptsFirstResponder:Bool {isEnabled && !isHidden}
     override var canBecomeKeyView:Bool {acceptsFirstResponder && !isHiddenOrHasHiddenAncestor}
-    override var needsPanelToBecomeKey:Bool {true}
     override func acceptsFirstMouse(for event:NSEvent?)->Bool {true}
 
     init(destination:SourceDestination?) {
@@ -213,7 +212,8 @@ final class SourceCreditControl:NSButton {
 
     private func activate() {
         guard isEnabled,!isHiddenOrHasHiddenAncestor else{return}
-        window?.makeFirstResponder(self)
+        // A link on a card that was only clicked is not marked.
+        if (window as? DeskPanel)?.isKeyWindow != false {window?.makeFirstResponder(self)}
         actionHandler?()
     }
     override func accessibilityPerformPress()->Bool {
@@ -230,7 +230,7 @@ final class SourceCreditControl:NSButton {
             case 36,76,49:
                 if !event.isARepeat {activate()}
                 return
-            case 53:press=nil;return
+            case 53 where press != nil:press=nil;return
             default:break
             }
         }

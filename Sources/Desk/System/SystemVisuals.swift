@@ -4,16 +4,17 @@ struct SystemPalette {
     let light: Bool
     init(_ scheme: ColorScheme) { light = scheme == .light }
     private func color(_ dark: Int, _ lightMode: Int) -> Color { InkColor.hex(light ? lightMode : dark) }
-    var text: Color { color(0xF7F9FC, 0x151920) }
-    var sub: Color { color(0xBBC2CF, 0x505969) }
-    var plate: Color { color(0x20252F, 0xE4E9F1) }
-    var line: Color { color(0x333A47, 0xCDD5DF) }
-    var mint: Color { color(0x91F5D2, 0x096B58) }
-    var aqua: Color { color(0x65E7E1, 0x006D72) }
-    var lilac: Color { color(0xC0A8FF, 0x6B42B9) }
-    var warm: Color { color(0xFFBC75, 0x974800) }
-    var onMint: Color { color(0x0D211C, 0xFFFFFF) }
-    var background: Color { color(0x090B10, 0xF8F9FC) }
+    var text: Color { color(CardLook.text, 0x151920) }
+    var sub: Color { color(CardLook.quiet, 0x505969) }
+    var plate: Color { color(CardLook.track, 0xE4E9F1) }
+    var line: Color { color(CardLook.active, 0xCDD5DF) }
+    var mint: Color { color(CardLook.accent, 0x096B58) }
+    var aqua: Color { mint }
+    /// A measure that is neither good nor bad.
+    var lilac: Color { color(0xC9CCD2, 0x505969) }
+    var warm: Color { color(CardLook.caution, 0x974800) }
+    var onMint: Color { color(CardLook.onAccent, 0xFFFFFF) }
+    var background: Color { color(CardLook.ground, 0xF8F9FC) }
     func resource(_ key: String) -> Color {
         switch key {
         case "RAM": return lilac

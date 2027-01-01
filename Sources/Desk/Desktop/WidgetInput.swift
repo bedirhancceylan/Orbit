@@ -25,9 +25,40 @@ private struct InputMarker:NSViewRepresentable {
     func makeNSView(context:Context)->WidgetInputArea {WidgetInputArea()}
     func updateNSView(_ view:WidgetInputArea,context:Context){view.scrollOnly=scrollOnly}
 }
+/// A place that goes on with keys after a click: a chart with arrows, a handle, text that can be copied. The card asks
+/// for the keys there. A text field needs no marker, AppKit brings them to it.
+final class WidgetKeyArea:NSView {
+    override func hitTest(_ point:NSPoint)->NSView? {nil}
+    override func viewDidMoveToWindow(){
+        super.viewDidMoveToWindow()
+        (window as? DeskPanel)?.keyAreas.add(self)
+    }
+    override func viewWillMove(toWindow newWindow:NSWindow?) {
+        (window as? DeskPanel)?.keyAreas.remove(self)
+        super.viewWillMove(toWindow:newWindow)
+    }
+    func contains(_ point:CGPoint)->Bool {
+        guard !isHiddenOrHasHiddenAncestor,!bounds.isEmpty else{return false}
+        return bounds.intersection(visibleRect).contains(convert(point,from:nil))
+    }
+}
+private struct KeyMarker:NSViewRepresentable {
+    func makeNSView(context:Context)->WidgetKeyArea {WidgetKeyArea()}
+    func updateNSView(_ view:WidgetKeyArea,context:Context){}
+}
 extension View {
     func widgetInput(scrollOnly:Bool=false)->some View {
         background(InputMarker(scrollOnly:scrollOnly).allowsHitTesting(false).accessibilityHidden(true))
+    }
+    func takesKeys(_ live:Bool=true)->some View {
+        background {if live {KeyMarker().allowsHitTesting(false).accessibilityHidden(true)}}
+    }
+    /// The arrows go on from a click, with and without keyboard navigation. The card has just got the keys with the same
+    /// click and marks nothing then, so the chart takes the focus after that.
+    func takesKeys(_ focus:FocusState<Bool>.Binding,_ live:Bool=true)->some View {
+        takesKeys(live).simultaneousGesture(TapGesture().onEnded {
+            DispatchQueue.main.async {focus.wrappedValue=true}
+        },including:live ? .all:.subviews)
     }
 }
 

@@ -137,7 +137,7 @@ struct AirTrack:View {
                 let hour=min(model.hours.count-1,max(0,Int(tap.location.x/Self.step)))
                 selected=selected == hour ? nil:hour
             })
-            .focusable(true,interactions:.edit).focusEffectDisabled().focused($focused)
+            .focusable(true,interactions:.edit).focusEffectDisabled().focused($focused).takesKeys($focused)
             .keyboardMark($ring,focused:focused)
             .onKeyPress(keys:[.leftArrow,.rightArrow,.home,.end]) {press in
                 switch press.key {
