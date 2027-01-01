@@ -65,7 +65,7 @@ struct StudyLegend: View {
             Snug(limit: 104) { Text(verbatim: name).lineLimit(1).truncationMode(.tail) }
             Text(StudyTime.short(share.seconds)).monospacedDigit().foregroundStyle(.white.opacity(0.7)).fixedSize()
         }
-        .padding(.horizontal, 9).frame(height: 28)
+        .padding(.horizontal, 9).frame(height: 26)
         .background(.white.opacity(on ? 0.2 : 0.08), in: Capsule(style: .circular))
         .overlay { Capsule(style: .circular).strokeBorder(.white.opacity(on ? 0.55 : 0), lineWidth: 1) }
         .contentShape(Capsule())

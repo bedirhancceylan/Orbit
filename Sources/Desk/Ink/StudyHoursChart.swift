@@ -14,8 +14,10 @@ struct StudyHoursChart: View {
     @State private var hovered: Int?
     @State private var grown = false
 
-    private static let top: CGFloat = 22, plot: CGFloat = 74
-    private var step: CGFloat { StudyWeekChart.size.width / CGFloat(max(1, hours.count)) }
+    /// The same ground and the same height as the bars of the week, so a change of the view moves only the bars.
+    private static let plot = StudyWeekChart.tallest, top = StudyWeekChart.ground - plot
+    private static let width = StudyWeekChart.size.width - StudyWeekChart.gutter
+    private var step: CGFloat { Self.width / CGFloat(max(1, hours.count)) }
 
     static func range(_ hour: StudyHour, calendar: Calendar) -> String {
         let format = OrbitFormat.current
@@ -37,13 +39,11 @@ struct StudyHoursChart: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            VStack(spacing: Self.plot / 2 - 1) {
-                ForEach(0..<3, id: \.self) { line in
-                    Rectangle().fill(.white.opacity(line == 2 ? 0.21 : 0.08)).frame(height: 1)
-                }
-            }.offset(y: Self.top)
-            Text(StudyWeekGuides.text(3600)).font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.72)).fixedSize().offset(y: Self.top - 15).accessibilityHidden(true)
+            Rectangle().fill(.white.opacity(0.09)).frame(width: Self.width, height: 1).offset(y: Self.top)
+            Rectangle().fill(.white.opacity(0.18)).frame(width: Self.width, height: 1).offset(y: Self.top + Self.plot)
+            Text(StudyWeekGuides.text(3600)).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                .frame(width: StudyWeekChart.gutter - 4, alignment: .trailing)
+                .position(x: StudyWeekChart.size.width - (StudyWeekChart.gutter - 4) / 2, y: Self.top).accessibilityHidden(true)
             if let current = hours.firstIndex(where: { $0.start <= now && now < $0.end }) {
                 let share = now.timeIntervalSince(hours[current].start) / 3600
                 Rectangle().fill(LinearGradient(colors: [.clear, Color.rgb(0x77EAD2)], startPoint: .top, endPoint: .bottom))
@@ -58,7 +58,7 @@ struct StudyHoursChart: View {
                 if let mark = Self.mark(hours[index], calendar: calendar) {
                     Text(mark).font(.system(size: 11, weight: .medium)).monospacedDigit()
                         .foregroundStyle(.white.opacity(0.72)).fixedSize()
-                        .offset(x: step * CGFloat(index), y: Self.top + Self.plot + 5).accessibilityHidden(true)
+                        .offset(x: step * CGFloat(index), y: Self.top + Self.plot + 6).accessibilityHidden(true)
                 }
             }
             if let hovered, hours.indices.contains(hovered) {
@@ -102,8 +102,7 @@ struct StudyHoursChart: View {
         let motion: Animation? = reduced || still ? nil : .timingCurve(0.22, 0.78, 0.22, 1, duration: 0.34).delay(delay)
         return ZStack(alignment: .bottom) {
             Color.clear
-            RoundedRectangle(cornerRadius: 3, style: .continuous).fill(.white.opacity(hour.future ? 0.025 : 0.06))
-                .frame(height: Self.plot)
+            if total <= 0, !hour.future { Capsule().fill(.white.opacity(0.22)).frame(height: 2).padding(.bottom, 2) }
             // The parts of an hour stand in the order in which they happened, with
             // the other counters above them, like on the bars of the week.
             StudyStack(parts: StudyPart.of(hour.pieces, palette: palette, chosen: chosen), focus: single ? 1 : 0,
@@ -113,7 +112,7 @@ struct StudyHoursChart: View {
                 .animation(motion, value: height(total))
                 .animation(reduced || still ? nil : .easeOut(duration: 0.18), value: single)
         }
-        .padding(.horizontal, 1.25)
+        .padding(.horizontal, 1)
         .frame(width: step, height: Self.top + Self.plot)
         .brightness(hovered == index ? 0.16 : 0)
         .contentShape(Rectangle())
@@ -181,30 +180,30 @@ struct StudyGoalRing: View {
     var body: some View {
         ZStack {
             if let progress {
-                Circle().stroke(.white.opacity(0.12), lineWidth: 5).padding(2.5)
-                Circle().trim(from: 0, to: progress.share)
-                    .stroke(AngularGradient(colors: [Color.rgb(0x43B5FF), Self.mint, Self.mint], center: .center),
-                            style: .init(lineWidth: 5, lineCap: .round))
-                    .rotationEffect(.degrees(-90)).padding(2.5)
+                Circle().inset(by: 2.75).stroke(.white.opacity(0.13), lineWidth: 5.5)
+                Circle().inset(by: 2.75).trim(from: 0, to: progress.share)
+                    .stroke(Self.mint, style: .init(lineWidth: 5.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .opacity(progress.share > 0 ? 1 : 0)
                     .animation(reduced || still ? nil : .timingCurve(0.22, 0.78, 0.22, 1, duration: 0.45), value: progress.share)
                 if progress.reached {
-                    Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Self.mint)
+                    Image(systemName: "checkmark").font(.system(size: 18, weight: .bold)).foregroundStyle(Self.mint)
                         .transition(.scale(scale: 0.4).combined(with: .opacity))
                 } else {
                     Text(OrbitFormat.current.percent((progress.share * 100).rounded(.down)))
-                        .font(.system(size: 11.5, weight: .bold, design: .rounded)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.7).frame(width: 29)
+                        .font(.system(size: 13.5, weight: .bold, design: .rounded)).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.7).frame(width: 36)
                         .contentTransition(reduced || still ? .identity : .number)
                 }
             } else {
-                Circle().strokeBorder(Self.mint.opacity(0.7), style: .init(lineWidth: 1.5, dash: [3, 3]))
-                Image(systemName: "target").font(.system(size: 17, weight: .medium)).foregroundStyle(Self.mint)
+                Circle().fill(.white.opacity(0.08))
+                Image(systemName: "target").font(.system(size: 21, weight: .medium)).foregroundStyle(Self.mint)
             }
         }
-        .frame(width: 40, height: 40)
+        .frame(width: 52, height: 52)
         // The sparks fly past the ring and must not take part in its size.
         .overlay { StudyBurst(phase: burst) }
-        .scaleEffect(1 + 0.12 * sin(min(1, burst) * .pi))
+        .scaleEffect(1 + 0.1 * sin(min(1, burst) * .pi))
         .onChange(of: Moment(identity: identity, reached: progress?.reached == true)) { old, new in
             guard !reduced, !still, Self.celebrates(old.reached, new.reached, same: old.identity == new.identity) else { return }
             burst = 0
@@ -225,13 +224,13 @@ private struct StudyBurst: View, Animatable {
             let middle = CGPoint(x: size.width / 2, y: size.height / 2)
             for i in 0..<14 {
                 let angle = Double(i) / 14 * 2 * .pi, far = i.isMultiple(of: 2)
-                let radius = 19 + (far ? 19 : 12) * phase, dot = (far ? 3.2 : 2.2) * (1 - phase * 0.6)
+                let radius = 25 + (far ? 19 : 12) * phase, dot = (far ? 3.2 : 2.2) * (1 - phase * 0.6)
                 let point = CGPoint(x: middle.x + radius * cos(angle), y: middle.y + radius * sin(angle))
                 context.opacity = 1 - phase
                 context.fill(Path(ellipseIn: CGRect(x: point.x - dot / 2, y: point.y - dot / 2, width: dot, height: dot)),
                              with: .color(far ? Color.rgb(0x77EAD2) : Color.rgb(0x98E2FF)))
             }
-        }.frame(width: 90, height: 90).allowsHitTesting(false).accessibilityHidden(true)
+        }.frame(width: 102, height: 102).allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
