@@ -24,9 +24,10 @@ final class CounterLookTests: XCTestCase {
     /// Before the start, while it runs, and with more laps than the list can show.
     @MainActor func testTheStopwatchKeepsItsDistanceToTheEdge() throws {
         let running = String(Self.now.timeIntervalSince1970), size = WidgetSize.square.size
+        let states: [(String, [String: String])] = [("ready", [:]), ("running", ["elapsed": "83.46", "anchor": running]),
+                                                    ("laps", ["elapsed": "200.51", "anchor": running, "laps": "34.24,78.95,117.85,150.87,192.07"])]
         try inBothLanguages { language in
-            for (name, options) in [("ready", [:]), ("running", ["elapsed": "83.46", "anchor": running]),
-                                    ("laps", ["elapsed": "200.51", "anchor": running, "laps": "34.24,78.95,117.85,150.87,192.07"])] {
+            for (name, options) in states {
                 CardMotionTests.check(try CardMotionTests.ink(clock(.stopwatch, options), size), "stopwatch \(name) \(language)", size)
             }
         }
@@ -108,8 +109,9 @@ final class CounterLookTests: XCTestCase {
     @MainActor func testTheCountdownKeepsItsDistanceToTheEdge() throws {
         let stamp = Self.now.timeIntervalSince1970
         func options(_ left: Double) -> [String: String] { ["target": String(stamp + left), "since": String(stamp - 86400), "title": "Kanıt"] }
+        let states: [(String, Double)] = [("days", 312_000), ("seconds", 9), ("years", 400_000_000), ("end", 0)]
         try inBothLanguages { language in
-            for (name, left) in [("days", 312_000.0), ("seconds", 9), ("years", 400_000_000), ("end", 0)] {
+            for (name, left) in states {
                 let ink = try CardMotionTests.ink(clock(.countdown, options(left)))
                 for (side, distance) in [("left", ink.minX), ("right", WidgetSize.width - ink.maxX), ("top", ink.minY)] {
                     XCTAssertEqual(distance, CardLook.inset, accuracy: 2, "countdown \(name) \(side) \(language)")

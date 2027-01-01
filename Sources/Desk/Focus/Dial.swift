@@ -321,7 +321,7 @@ struct DialTrace: View, Animatable {
                     CGPoint(x: center.x + cos(angle) * length, y: center.y + sin(angle) * length)
                 }
                 var tick = Path()
-                tick.move(to: point(radius - DialRing.length(i) * share))
+                tick.move(to: point(radius - DialRing.length(i) * CGFloat(share)))
                 tick.addLine(to: point(radius))
                 context.stroke(tick, with: .color(tint.opacity(DialRing.light(i, at: fraction))),
                                style: .init(lineWidth: DialRing.width(i), lineCap: .round))
