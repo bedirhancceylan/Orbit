@@ -222,7 +222,7 @@ struct InkShelf:View {
                 open(url)
                 return
             }
-            FileReach.shared.press(url.path,on:tile.id) {answer in
+            FileReach.shared.press(url.path,on:tile.id,shown:{[weak tile] in tile?.isOnDesk == true}) {answer in
                 guard writable,items.urls.contains(url) else{return}
                 switch answer {
                 case .yes:use(url,action)

@@ -143,7 +143,7 @@ struct PersonalCountdownFace: View {
                         .stroke(colors[i], style: StrokeStyle(lineWidth: 4.4, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .frame(width: edge, height: edge)
-                        .animation(reduced || counts[i+1] == (i == 0 ? 23 : 59) ? nil : .easeOut(duration: 0.19),
+                        .animation(reduced || counts[i+1] == (i == 0 ? 23 : 59) ? nil : .brief(0.19),
                                    value: counts[i+1])
                 }
                 if finished {

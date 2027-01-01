@@ -118,7 +118,7 @@ struct PersonalFiles: View {
 
     private func open(_ path: String) {
         guard !tile.isPreview, tile.personalPaths.contains(path) else { return }
-        FileReach.shared.press(path, on: tile.id) { answer in
+        FileReach.shared.press(path, on: tile.id, shown: { [weak tile] in tile?.isOnDesk == true }) { answer in
             guard tile.personalPaths.contains(path) else { return }
             silent = answer == .silent
             missing = answer != .yes || !NSWorkspace.shared.open(URL(fileURLWithPath: path))

@@ -1,7 +1,23 @@
 import AppKit
+import Engine
 import SwiftUI
 import XCTest
 @testable import Desk
+
+/// Counts how often SwiftUI asks for its picture.
+private struct CountedPatch: View, Animatable {
+    final class Paints { var count = 0 }
+    var amount: Double
+    let paints: Paints
+    var animatableData: Double {
+        get { amount }
+        set { amount = newValue }
+    }
+    var body: some View {
+        paints.count += 1
+        return Color.white.opacity(amount)
+    }
+}
 
 /// Layers that play by themselves show the same picture as the painted cards.
 @MainActor final class MovingLayersTests: XCTestCase {
@@ -95,6 +111,41 @@ import XCTest
             XCTAssertLessThan(result.worst, 0.25, "compact \(compact) peak \(peak)")
             XCTAssertLessThan(result.mean, 0.008, "compact \(compact) peak \(peak)")
         }
+    }
+
+    /// A reading that only moves on is one picture under a limited pace. A new scale bends the outline.
+    func testTheTraceTakesNoMoreFramesThanItNeeds() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        let colors = NetworkColors(light: false), size = CGSize(width: 284, height: NetworkTrafficStyle.ink.graphHeight), plot = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
+        func look() -> NetworkTraceLayers.Look { colors.trace(compact: false, apart: false) }
+        func frame(_ last: Int, rise: Double = 0) -> NetworkTrafficFrame {
+            .init(samples: (1...last).map { .init(end: Double($0), span: 1, down: 10 + ($0 == 40 ? rise : 0), up: 5) }, now: Double(last), status: .active)
+        }
+        // An old peak far from the quiet end comes down by a third with the new scale.
+        let quiet = (1...40).map { NetworkTrafficFrame.Reading(end: Double($0), span: 1, down: $0 < 9 ? 10 : 0.5, up: 0.4) }
+        let sunk = NetworkTrafficFrame(samples: quiet, now: 40, status: .active, previousScale: .init([], fixed: 20), window: 60)
+        // Points in a second: a minute and half a minute across the card, a steep rise, and a new scale.
+        for (name, before, after, pace, bends) in [("peak", frame(39).extended, sunk, Float(30), true),
+                                                   ("minute", frame(39).extended, frame(40).extended, 15, false), ("half", frame(39), frame(40), 30, false),
+                                                   ("rise", frame(39).extended, frame(40, rise: 1.4).extended, 30, false), ("scale", frame(39), frame(40, rise: 9), 30, true)] {
+            let host = NetworkTraceHost(frame: CGRect(origin: .zero, size: size)), duration = try XCTUnwrap(after.revealDuration(live: true, reduced: false), name)
+            XCTAssertEqual(NetworkTraceShape(after, plot: plot).rescaled, bends, name)
+            host.show(before, look(), nil)
+            host.show(after, look(), duration)
+            func all(_ layer: CALayer) -> [CALayer] { [layer] + (layer.sublayers ?? []).flatMap(all) + (layer.mask.map(all) ?? []) }
+            let layers = all(try XCTUnwrap(host.layer)), motions = layers.flatMap { layer in (layer.animationKeys() ?? []).compactMap(layer.animation) }
+            XCTAssertFalse(motions.isEmpty, name)
+            XCTAssertTrue(motions.allSatisfy { $0.preferredFrameRateRange.maximum == pace }, name)
+            XCTAssertEqual(layers.contains { $0.mask != nil }, bends, name)
+        }
+        // At its end the bent outline is the painted one.
+        let peak = traffic(peak: true), frame = NetworkTrafficFrame(samples: Array(peak.samples.prefix(9)), now: 9, status: .active)
+        XCTAssertTrue(NetworkTraceShape(frame, plot: plot).rescaled)
+        let result = distance(try picture(NetworkTraceLayers(frame: frame, look: look(), duration: 0.94), size),
+                              try picture(NetworkHistory(frame: frame, colors: colors, compact: false, cursor: .init(now: 9, previous: nil), motion: NetworkPlotMotion(frame)), size))
+        XCTAssertLessThan(result.worst, 0.25)
+        XCTAssertLessThan(result.mean, 0.008)
     }
 
     /// In one colour only the form is left to tell the two ways apart. Two lines of one form
@@ -196,6 +247,102 @@ import XCTest
             XCTAssertLessThan(result.worst, 0.45)
             XCTAssertLessThan(result.mean, 0.006)
         }
+    }
+
+    /// With a second only the long thin hand and the head of the line move, and nothing lies under a mask.
+    func testASecondOfTheClockCardMovesTwoLayers() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        let stage = PersonalHandStage(frame: CGRect(x: 0, y: 0, width: 96, height: 96))
+        func show(_ minute: Int, _ second: Int, _ stamp: Double) throws -> [CAAnimation] {
+            var parts = DateComponents()
+            (parts.hour, parts.minute, parts.second) = (3, minute, second)
+            stage.show(PersonalHands(parts: parts, second: stamp)) { _ in CGColor(gray: 1, alpha: 1) }
+            let layers = try XCTUnwrap(stage.layer?.sublayers)
+            XCTAssertTrue(layers.allSatisfy { $0.mask == nil })
+            return layers.flatMap { layer in (layer.animationKeys() ?? []).compactMap(layer.animation) }
+        }
+        XCTAssertTrue(try show(27, 40, 100).isEmpty)
+        let motions = try show(27, 41, 101)
+        XCTAssertEqual(motions.count, 2)
+        XCTAssertTrue(motions.allSatisfy { $0.preferredFrameRateRange.maximum == 30 && $0.duration == PersonalHandStage.pace })
+        // A clock that was set does not run through the time between.
+        XCTAssertTrue(try show(30, 7, 250).isEmpty)
+        // The full minute closes the line before it begins again.
+        XCTAssertTrue(try show(30, 59, 302).isEmpty)
+        let closing = try show(31, 0, 303)
+        XCTAssertEqual(closing.count, 4)
+        let trail = try XCTUnwrap(stage.layer?.sublayers?.first)
+        XCTAssertNotNil(trail.contents)
+        XCTAssertEqual(trail.opacity, 0)
+        XCTAssertNotNil(trail.animation(forKey: "opacity"))
+        _ = try show(31, 1, 304)
+        XCTAssertNil(trail.contents)
+    }
+
+    /// Bars of the system cards that live in layers, against the painted ones.
+    func testTheBarsLookLikeThePaintedBars() throws {
+        let palette = SystemPalette(.dark), wide = CGSize(width: 200, height: 10), tall = CGSize(width: 148, height: 48)
+        for value in [nil, 0.0, 0.012, 0.4, 1] as [Double?] {
+            let bar = ReadingBars(shares: [value], colors: [palette.lilac], plate: palette.plate, duration: 0.16)
+            let result = distance(try picture(bar, wide), try picture(SystemBar(value: value, color: palette.lilac, height: 10), wide))
+            XCTAssertLessThan(result.worst, 0.5, "\(String(describing: value))")
+            XCTAssertLessThan(result.mean, 0.008, "\(String(describing: value))")
+        }
+        for cores in [[0.2, 0.9, 0.55], (0..<12).map { Double($0) / 11 }] {
+            let bars = ReadingBars(shares: cores, colors: [palette.aqua, palette.lilac], plate: palette.plate, upright: true, duration: 0.20)
+            let layers = try picture(bars, tall), result = distance(layers, try picture(SensorCores(cores: cores), tall))
+            // A painted bar may stand on the next whole pixel.
+            XCTAssertLessThan(result.worst, 0.6, "\(cores.count)")
+            XCTAssertLessThan(result.mean, 0.02, "\(cores.count)")
+            let other = distance(layers, try picture(SensorCores(cores: cores.map { $0 > 0.5 ? $0 - 0.2 : $0 + 0.2 }), tall))
+            XCTAssertGreaterThan(other.mean, 2 * result.mean, "\(cores.count)")
+        }
+    }
+
+    func testABarMovesOnlyWhereItCanBeSeen() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        let stage = ReadingBarStage(frame: CGRect(x: 0, y: 0, width: 100, height: 48)), white = Color.white.resolve(in: EnvironmentValues())
+        func show(_ shares: [Double?]) throws -> [[String]] {
+            stage.show(.init(shares: shares, colors: [white], plate: white, upright: true), over: 0.2)
+            return try XCTUnwrap(stage.layer?.sublayers).map { $0.sublayers?.first?.animationKeys() ?? [] }
+        }
+        XCTAssertEqual(try show([0.5, 0.5, 0.5, nil]), [[], [], [], []])
+        // One hundredth is less than half a point here, and a first reading has no way behind it.
+        XCTAssertEqual(try show([0.5, 0.51, 0.8, 0.4]), [[], [], ["bounds.size.height"], []])
+        let fill = try XCTUnwrap(stage.layer?.sublayers?[2].sublayers?.first), motion = try XCTUnwrap(fill.animation(forKey: "bounds.size.height"))
+        XCTAssertEqual(fill.bounds.height, 38.4, accuracy: 1e-6)
+        XCTAssertEqual(motion.duration, 0.2)
+        XCTAssertEqual(motion.preferredFrameRateRange.maximum, 30)
+    }
+
+    /// SwiftUI asks a short change for its value with every frame of the display. Where the value
+    /// stayed the same, nothing may be painted. The line in the log says how often it was.
+    func testAStepThatStaysIsNotPaintedAgain() throws {
+        guard ProcessInfo.processInfo.environment["CI"] != nil else { throw XCTSkip("Shows a small window, so it runs on a disposable Mac.") }
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        func paints(_ change: Animation) -> Int {
+            let paints = CountedPatch.Paints()
+            func view(_ amount: Double) -> some View {
+                CountedPatch(amount: amount, paints: paints).frame(width: 40, height: 40).animation(change, value: amount)
+            }
+            let host = NSHostingView(rootView: view(0)), window = NSWindow(contentRect: CGRect(x: 60, y: 60, width: 40, height: 40), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            window.orderFrontRegardless()
+            defer { window.contentView = nil; window.close() }
+            RunLoop.main.run(until: .now + 0.2)
+            let before = paints.count
+            host.rootView = view(1)
+            RunLoop.main.run(until: .now + 1.3)
+            return paints.count - before
+        }
+        let even = paints(.easeOut(duration: 1)), brief = paints(.brief(1))
+        print("ORBIT PAINTS in a change of one second: \(even) with easeOut, \(brief) with the frames of a scene")
+        guard even > 45 else { throw XCTSkip("This display plays \(even) frames a second, too few to tell the two apart.") }
+        XCTAssertLessThanOrEqual(brief, 34)
     }
 
     func testTheHandsOfTheDialPointLikeThePaintedHands() throws {
@@ -305,9 +452,11 @@ import XCTest
         let stages: [(String, NSView)] = [("hands", hands), ("light", light), ("record", record), ("bars", bars), ("dial", dial), ("river", river)]
         second()
         let before = stages.map { motions($0.1) }
+        // The end of a hand moves by less than six points in a second.
+        func pace(_ name: String) -> Float { ["hands", "dial"].contains(name) ? 15 : 30 }
         for (stage, motions) in zip(stages, before) {
             XCTAssertFalse(motions.isEmpty, stage.0)
-            XCTAssertTrue(motions.allSatisfy { $0.preferredFrameRateRange.maximum == 30 }, stage.0)
+            XCTAssertTrue(motions.allSatisfy { $0.preferredFrameRateRange.maximum == pace(stage.0) }, stage.0)
         }
         Cadence.held = true
         NotificationCenter.default.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
@@ -315,8 +464,147 @@ import XCTest
         second()
         for (stage, old) in zip(stages, before) {
             let new = motions(stage.1)
-            XCTAssertTrue(new.allSatisfy { $0.preferredFrameRateRange.maximum == 15 }, stage.0)
+            XCTAssertTrue(new.allSatisfy { $0.preferredFrameRateRange.maximum == pace(stage.0) / 2 }, stage.0)
             XCTAssertEqual(new.map(\.beginTime), old.map(\.beginTime), stage.0)
+        }
+    }
+
+    private func dial(_ timer: Countdown, _ now: Date, reduced: Bool = false) -> DialStage.Look {
+        .init(timer: timer, now: now, tint: Color.mint.resolve(in: EnvironmentValues()), reduced: reduced)
+    }
+
+    func testTheRingOfTheCounterLooksLikeThePaintedRing() throws {
+        let size = CGSize(width: 66, height: 66), start = Date(timeIntervalSinceReferenceDate: 820_497_600)
+        // Put in its place with every second, and played by Core Animation.
+        for (seconds, passed) in [(1500, 437.0), (60, 12.3)] {
+            var timer = Countdown()
+            timer.configure(seconds: seconds)
+            func ring(_ timer: Countdown, _ now: Date) throws -> NSBitmapImageRep {
+                _ = hold(now.timeIntervalSinceReferenceDate)
+                return try picture(DialLayers(timer: timer, now: now, tint: .mint, reduced: false), size)
+            }
+            func compare(_ layers: NSBitmapImageRep, _ fraction: Double, _ name: String) throws {
+                let result = distance(layers, try picture(DialTrace(progress: fraction, tint: .mint), size))
+                XCTAssertLessThan(result.worst, 0.5, "\(seconds) \(name)")
+                XCTAssertLessThan(result.mean, 0.008, "\(seconds) \(name)")
+                // A ring that is two ticks further is far beyond that.
+                let other = distance(layers, try picture(DialTrace(progress: fraction > 0.5 ? fraction - 1.0 / 30 : fraction + 1.0 / 30, tint: .mint), size))
+                XCTAssertGreaterThan(other.worst, 0.5, "\(seconds) \(name)")
+                XCTAssertGreaterThan(other.mean, 2 * result.mean, "\(seconds) \(name)")
+            }
+            try compare(ring(timer, start), 1, "ready")
+            timer.toggle(at: start)
+            let now = start + passed, fraction = 1 - passed / Double(seconds)
+            try compare(ring(timer, now), fraction, "running")
+            timer.toggle(at: now)
+            try compare(ring(timer, now + 40), fraction, "paused")
+        }
+    }
+
+    /// What the ring of a running counter costs in a minute. Painted, it was drawn for every frame of the display.
+    func testARunningRingIsTouchedOnceASecond() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        let start = Date(timeIntervalSinceReferenceDate: 820_497_600)
+        for (seconds, most) in [(5400, 1.05), (1500, 1.05), (300, 2.6)] {
+            var timer = Countdown(), last: Date?, looks = 0, share = 1.0, leap = 0.0
+            timer.configure(seconds: seconds)
+            timer.toggle(at: start)
+            let clock = TimerRenderClock(), stage = DialStage(frame: CGRect(x: 0, y: 0, width: 66, height: 66))
+            // The desktop looks at its counters five times a second.
+            for tick in 0..<300 {
+                let now = start + 0.03 + Double(tick) / 5
+                EndlessMotion.held = .init(media: 5000 + Double(tick) / 5, date: now.timeIntervalSinceReferenceDate)
+                clock.sample(timer, at: now)
+                guard clock.date != last else { continue }
+                last = clock.date
+                looks += 1
+                stage.show(dial(timer, clock.date))
+                let next = timer.fraction(at: clock.date)
+                leap = max(leap, (share - next) * 2 * .pi * DialRing.way(66))
+                share = next
+            }
+            XCTAssertLessThanOrEqual(Double(looks) / 60, most, "\(seconds)")
+            XCTAssertGreaterThanOrEqual(looks, 59, "\(seconds): the digits change with every second")
+            XCTAssertEqual(stage.steps, looks, "\(seconds)")
+            XCTAssertEqual(stage.starts, 0, "\(seconds)")
+            XCTAssertLessThan(leap, 0.5, "\(seconds) would be seen to jump")
+            XCTAssertTrue((stage.layer?.sublayers ?? []).allSatisfy { $0.animationKeys() == nil }, "\(seconds)")
+        }
+    }
+
+    /// A short counter is played once, from its start to its end. Pause and reset stop it at once.
+    func testAShortRunIsPlayedOnce() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        let start = Date(timeIntervalSinceReferenceDate: 820_497_600), stage = DialStage(frame: CGRect(x: 0, y: 0, width: 66, height: 66))
+        var timer = Countdown()
+        func show(_ seconds: Double, reduced: Bool = false) {
+            EndlessMotion.held = .init(media: 5000 + seconds, date: start.timeIntervalSinceReferenceDate + seconds)
+            stage.show(dial(timer, start + seconds, reduced: reduced))
+        }
+        func playing() -> [CAAnimation] { (stage.layer?.sublayers ?? []).flatMap { layer in (layer.animationKeys() ?? []).compactMap(layer.animation) } }
+        timer.configure(seconds: 60)
+        show(0)
+        XCTAssertTrue(playing().isEmpty)
+        timer.toggle(at: start)
+        for second in 0..<30 { show(Double(second)) }
+        XCTAssertEqual(stage.starts, 1)
+        XCTAssertEqual(playing().count, DialRing.count + 1)
+        XCTAssertTrue(playing().allSatisfy { $0.preferredFrameRateRange.maximum == 15 && $0.beginTime == 5000 })
+        // It stays empty at its end until the card hears of it, and does not begin again.
+        XCTAssertTrue(playing().allSatisfy { $0.duration > 61 })
+        timer.toggle(at: start + 30)
+        show(30)
+        XCTAssertTrue(playing().isEmpty)
+        let tip = try XCTUnwrap(stage.layer?.sublayers?.last)
+        XCTAssertEqual(tip.transform.m11, -1, accuracy: 1e-6)
+        timer.toggle(at: start + 45)
+        show(45)
+        XCTAssertEqual(stage.starts, 2)
+        show(46, reduced: true)
+        XCTAssertTrue(playing().isEmpty)
+        timer.reset()
+        show(47)
+        XCTAssertTrue(tip.isHidden)
+        XCTAssertTrue(playing().isEmpty)
+    }
+
+    /// The old moment of the card with the new end of a counter would show more time than is left.
+    func testTheClockOfACardHearsOfAShortPause() {
+        let start = Date(timeIntervalSinceReferenceDate: 820_497_600), clock = TimerRenderClock()
+        var timer = Countdown()
+        timer.configure(seconds: 1500)
+        timer.toggle(at: start)
+        clock.sample(timer, at: start + 10.1)
+        timer.toggle(at: start + 10.3)
+        timer.toggle(at: start + 10.9)
+        clock.sample(timer, at: start + 10.9)
+        XCTAssertEqual(clock.date, start + 10.9)
+        XCTAssertEqual(timer.display(at: clock.date), "24:50")
+    }
+
+    /// The frames of a motion follow from its speed on the display, so a larger card can need more of them.
+    func testAStageKnowsHowLargeItsCardIsShown() throws {
+        struct Probe: NSViewRepresentable {
+            func makeNSView(context: Context) -> LayerStage { LayerStage(frame: .zero) }
+            func updateNSView(_ view: LayerStage, context: Context) {}
+        }
+        func stage(_ view: NSView) -> LayerStage? {
+            if let found = view as? LayerStage { return found }
+            for child in view.subviews { if let found = stage(child) { return found } }
+            return nil
+        }
+        for scale in [0.68, 1, 2] {
+            let host = NSHostingView(rootView: Probe().frame(width: 50, height: 50).scaleEffect(scale).frame(width: 200, height: 200))
+            host.frame = CGRect(x: 0, y: 0, width: 200, height: 200)
+            let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            defer { window.contentView = nil; window.close() }
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: .now + 0.05)
+            XCTAssertEqual(Double(try XCTUnwrap(stage(host)).zoom), scale, accuracy: 0.01)
         }
     }
 

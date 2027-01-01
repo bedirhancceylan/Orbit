@@ -11,6 +11,12 @@ enum Cadence {
     /// Clouds need fewer frames than legs.
     static let sky = 15.0
 
+    /// Frames for something that moves this many points of the display in a second. From one to
+    /// the next it moves half a point at most, one pixel of a Retina display, which is too little
+    /// to be seen as a step. There are only two paces and one is half of the other, so the frames
+    /// of several cards can fall together and the Mac draws the desktop once for all of them.
+    static func pace(_ speed: Double) -> Double { abs(speed) <= sky / 2 ? sky : scene }
+
     /// A test switches the mode of the Mac with this.
     static var held: Bool?
     static var saving: Bool { held ?? ProcessInfo.processInfo.isLowPowerModeEnabled }
