@@ -40,4 +40,23 @@ final class ClockLookTests: XCTestCase {
         XCTAssertGreaterThan(ClockFigure.size(dial: true, seconds: true, twelveHour: false), ClockFigure.size(dial: true, seconds: true, twelveHour: true))
         XCTAssertGreaterThan(ClockFigure.size(dial: false, seconds: true, twelveHour: true), ClockFigure.size(dial: true, seconds: false, twelveHour: false))
     }
+
+    // MARK: Flip
+
+    func testOnlyTheNextNumberFalls() {
+        for (old, new) in [("08", "09"), ("59", "00"), ("23", "00"), ("12", "1"), ("9", "10")] { XCTAssertTrue(ClockFlap.follows(old, new), old + " " + new) }
+        // A clock that was set, another time zone, and the same number again.
+        for (old, new) in [("08", "11"), ("09", "08"), ("40", "00"), ("17", "17"), ("", "08")] { XCTAssertFalse(ClockFlap.follows(old, new), old + " " + new) }
+    }
+
+    func testTheShadowOfAFlapGoesDownWithIt() {
+        let falls = stride(from: 0.0, to: 1, by: 0.05).map { FlapTurn.shade($0) }
+        let upper = falls.map { $0.upper }, lower = falls.map { $0.lower }
+        XCTAssertEqual(upper, upper.sorted(by: >), "The new number comes out of the shadow")
+        XCTAssertEqual(lower, lower.sorted(), "The old one goes under it")
+        XCTAssertEqual(lower[0], 0)
+        // Nothing is left of it at rest.
+        XCTAssertEqual(FlapTurn.shade(1).upper, 0)
+        XCTAssertEqual(FlapTurn.shade(1).lower, 0)
+    }
 }

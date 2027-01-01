@@ -34,34 +34,32 @@ extension ClockTile {
                         Spacer(minLength:0)
                         // The symbol ends where the line below ends, not its larger press area.
                         forms.padding(.trailing,-8)
-                    }.frame(height:26)
+                    }.frame(height:16)
                     Spacer(minLength:0)
                     ClockFigure(text:time(now,seconds:seconds),size:size,moving:moving)
                     Text(dateLabel(now)).cardText(.label,C.gray).padding(.top,8)
                     Spacer(minLength:0)
                     ClockDayLine(fraction:passed,run:run).animation(CardLook.travel(reduced:!moving),value:passed)
-                }
+                }.padding(.top,-3)
             }.frame(height:128).padding(.horizontal,4)
         }
     }
     func flip(_ now:Date)->some View {
-        let text=time(now,seconds:seconds).split(whereSeparator:\.isWhitespace)
-        let numeric=text.first(where:{$0.contains(":")})
-        let groups=numeric?.split(separator:":").map(String.init) ?? []
-        let suffix=text.filter{$0 != numeric}.joined(separator:" ")
-        return VStack(spacing:5) {
-            HStack(spacing:7) {
-                Text(dateLabel(now)).clockType(15,C.white,.medium)
-                if !suffix.isEmpty {Text(suffix).clockType(14,C.ember)}
-                Spacer(minLength:0)
-                forms
-            }.padding(.horizontal,5).frame(height:30)
-            HStack(spacing:7) {
-                ForEach(groups.indices,id:\.self) {i in
-                    ClockFlap(number:groups[i],ink:i==2 ? Color.rgb(0xff8661):.white,compact:seconds,
-                              reduceMotion:reduceMotion || !visible)
-                }
-            }.frame(height:ClockFlap.height)
+        let reading=ClockDigits(time(now,seconds:seconds)),groups=reading.digits.split(separator:":").map(String.init)
+        return Arriving(ready:visible) {run in
+            VStack(spacing:12) {
+                HStack(spacing:8) {
+                    Text(dateLabel(now)).cardText(.label,C.gray)
+                    if let period=reading.before ?? reading.after {Text(period).cardText(.label,C.white)}
+                    Spacer(minLength:0)
+                    forms.padding(.trailing,-8)
+                }.frame(height:16)
+                HStack(spacing:8) {
+                    ForEach(groups.indices,id:\.self) {i in
+                        ClockFlap(number:groups[i],quiet:i==2,compact:groups.count>2,run:run,index:i,count:groups.count,moving:moving)
+                    }
+                }.frame(height:ClockFlap.height)
+            }.padding(.horizontal,4).padding(.top,-3)
         }
     }
     func words(_ now:Date)->some View {
@@ -273,59 +271,82 @@ struct DialArms:View,Animatable {
     }
 }
 
-private struct ClockFlap:View {
-    static let height:CGFloat=94
+/// A number on two halves. When it changes, the upper half falls and darkens what lies below it.
+struct ClockFlap:View {
+    static let height:CGFloat=103
     let number:String
-    let ink:Color
+    /// The seconds stand back behind the hour and the minute.
+    let quiet:Bool
     let compact:Bool
-    let reduceMotion:Bool
+    /// Where the arrival of the card stands. Every flap falls once then, one after the other.
+    let run:Double
+    let index:Int
+    let count:Int
+    let moving:Bool
     @State private var previous=""
-    @State private var progress:Double=1
-    private func face(_ text:String)->some View {
-        ZStack {
-            RoundedRectangle(cornerRadius:14,style:.continuous)
-                .fill(.linearGradient(colors:[Color.rgb(0x34363e),Color.rgb(0x191a20)],startPoint:.top,endPoint:.bottom))
-            Text(text).font(.system(size:compact ? 62:78,weight:.semibold))
-                .tracking(-2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(ink)
-        }
-    }
-    private func half(_ text:String,top:Bool)->some View {
-        face(text).mask {Rectangle().frame(height:Self.height/2).offset(y:(top ? -1:1)*Self.height/4)}
+    /// One more with every fall. A change in the middle of one goes on from there.
+    @State private var turns=0.0
+    /// The next number of an hour, a minute or a second. A clock that was set or moved shows its time at once.
+    nonisolated static func follows(_ old:String,_ new:String)->Bool {
+        guard let before=Int(old),let after=Int(new) else{return false}
+        return after==before+1 || after==0 && (before==23 || before==59) || before==12 && after==1
     }
     var body:some View {
+        FlapTurn(turns:turns,run:run,goal:turns,old:previous,new:number,ink:Color.rgb(quiet ? CardLook.quiet:CardLook.text),
+                 compact:compact,index:index,count:count)
+            .onChange(of:number) {old,new in
+                guard moving,Self.follows(old,new) else{return}
+                previous=old
+                // The seconds fall all the time, so they take the frames of a scene.
+                let pace=quiet ? Animation.brief(CardLook.Pace.arrive.rawValue):CardLook.motion(.arrive,reduced:false)
+                withAnimation(pace) {turns+=1}
+            }.accessibilityElement(children:.ignore).accessibilityLabel(number)
+    }
+}
+
+/// One moment of a fall. Nought is the old number, one the new.
+struct FlapTurn:View,Animatable {
+    var turns:Double
+    var run:Double
+    let goal:Double
+    let old:String
+    let new:String
+    let ink:Color
+    let compact:Bool
+    let index:Int
+    let count:Int
+    var animatableData:AnimatablePair<Double,Double> {
+        get {.init(turns,run)}
+        set {(turns,run)=(newValue.first,newValue.second)}
+    }
+    /// How dark the two halves that stand still are. The new number comes out of the shadow of the flap,
+    /// and the old one goes under it.
+    nonisolated static func shade(_ fall:Double)->(upper:Double,lower:Double) {
+        guard fall<1 else {return (0,0)}
+        return (0.45*max(0,1-2*fall),0.5*min(1,max(0,2*fall-0.5)))
+    }
+    var body:some View {
+        let fall=run<1 ? CardArrival.share(run,index,of:count):min(1,max(0,1-(goal-turns)))
+        let before=run<1 ? "":old,shade=Self.shade(fall)
         ZStack {
-            if reduceMotion {face(number)}
-            else {
-                half(number,top:true)
-                half(previous.isEmpty ? number:previous,top:false)
-                half(previous.isEmpty ? number:previous,top:true)
-                    .rotation3DEffect(.degrees(-90*progress),axis:(x:1,y:0,z:0))
-                    .animation(.easeIn(duration:0.13),value:progress)
-                half(number,top:false)
-                    .rotation3DEffect(.degrees(90*(1-progress)),axis:(x:1,y:0,z:0))
-                    .animation(.easeOut(duration:0.16).delay(0.13),value:progress)
+            half(new,top:true,shade.upper)
+            half(fall<1 ? before:new,top:false,shade.lower)
+            if fall<0.5 {
+                half(before,top:true,0.3*fall).rotation3DEffect(.degrees(-180*fall),axis:(x:1,y:0,z:0),perspective:0.5)
+            } else if fall<1 {
+                half(new,top:false,0.3*(1-fall)).rotation3DEffect(.degrees(180*(1-fall)),axis:(x:1,y:0,z:0),perspective:0.5)
             }
             Rectangle().fill(.black.opacity(0.86)).frame(height:1.5)
-            HStack {
-                ForEach(0..<2,id:\.self){i in
-                    if i==1 {Spacer()}
-                    Capsule().fill(Color.black).frame(width:5,height:11)
-                        .overlay(Capsule().fill(Color.gray).frame(width:2,height:6))
-                }
-            }.padding(.horizontal,3)
-        }.onChange(of:number) {old,_ in
-            guard !reduceMotion else{return}
-            let before=Int(old) ?? 0,after=Int(number) ?? 0
-            let ordinary=after==before+1 || (after==0 && (before==23 || before==59)) || (before==12 && after==1)
-            guard ordinary else {
-                previous=number
-                progress=1
-                return
-            }
-            var reset=Transaction(animation:nil)
-            reset.disablesAnimations=true
-            withTransaction(reset){previous=old;progress=0}
-            DispatchQueue.main.async {progress=1}
-        }.accessibilityElement(children:.ignore).accessibilityLabel(number)
+        }
+    }
+    /// Two plain tones, because the lower half looks away from the light.
+    private func half(_ text:String,top:Bool,_ shade:Double)->some View {
+        let plate=RoundedRectangle(cornerRadius:14,style:.continuous)
+        return ZStack {
+            plate.fill(Color.rgb(top ? 0x26282c:CardLook.track))
+            Text(text).font(.system(size:compact ? 62:84,weight:.medium))
+                .tracking(-2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(ink)
+            plate.fill(.black.opacity(shade))
+        }.mask {Rectangle().frame(height:ClockFlap.height/2).offset(y:(top ? -1:1)*ClockFlap.height/4)}
     }
 }
