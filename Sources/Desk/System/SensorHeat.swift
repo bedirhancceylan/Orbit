@@ -63,6 +63,12 @@ struct HeatTrace: View {
     var mark: Color
     /// Where the arrival of the card stands. The line draws itself from left to right.
     var run = 1.0
+    /// A load has a fixed band. Without one it follows the readings.
+    var band: HeatBand?
+    /// The value of a thin line behind the trace.
+    var zero: Double?
+    /// How long a new reading takes to come in.
+    var pace = 0.4
     @State private var former: HeatShape?
     /// Every other source is one turn further. `start` is where the newest one began.
     @State private var turn = 0.0
@@ -71,11 +77,11 @@ struct HeatTrace: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
         let edge = timeline.edge(for: key)
-        let band = HeatBand(timeline.points.compactMap { $0.values[key] })
+        let band = self.band ?? HeatBand(timeline.points.compactMap { $0.values[key] })
         HeatCurve(runs: timeline.runs(key).map { $0.map { .init(x: $0.time, y: $0.values[key] ?? 0) } },
-                  window: timeline.window, edge: edge, mark: mark, former: former, memory: memory, start: start, goal: turn,
+                  window: timeline.window, edge: edge, mark: mark, former: former, memory: memory, start: start, goal: turn, zero: zero,
                   time: edge.now, run: run, turn: turn, low: band.low, high: band.high)
-            .animation(reduced || edge.previous == nil ? nil : .brief(0.4), value: edge.now)
+            .animation(reduced || edge.previous == nil ? nil : .brief(pace), value: edge.now)
             .onChange(of: key) {
                 // The other source starts from the outline that is seen now, also in the middle of a change.
                 let still = reduced || NSApp?.currentEvent?.type == .keyDown
@@ -99,7 +105,7 @@ private struct HeatCurve: View, Animatable {
     let mark: Color
     let former: HeatShape?
     let memory: Memory
-    let start: Double, goal: Double
+    let start: Double, goal: Double, zero: Double?
     var time: TimeInterval
     var run: Double
     var turn: Double
@@ -121,6 +127,10 @@ private struct HeatCurve: View, Animatable {
             let area = CGRect(x: 0, y: 4, width: size.width - 4, height: size.height - 8)
             func place(_ x: Double, _ share: Double) -> CGPoint { .init(x: area.minX + area.width * x, y: area.maxY - area.height * share) }
             let shape = HeatShape(runs, now: now, window: window, band: band)
+            if let zero {
+                let y = place(0, band.share(zero)).y.rounded(.down) + 0.5
+                context.stroke(Path { $0.move(to: .init(x: 0, y: y)); $0.addLine(to: .init(x: size.width, y: y)) }, with: .color(p.text.opacity(0.1)), lineWidth: 1)
+            }
             let morph = HeatShape.share(turn, from: start, to: goal)
             memory.turn = turn
             var lines: [[CGPoint]], end: CGPoint?

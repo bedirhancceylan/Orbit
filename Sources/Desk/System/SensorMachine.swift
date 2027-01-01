@@ -7,6 +7,7 @@ struct SensorSystem: View {
     @State var historical = false
     @State private var leading: String?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var p: SystemPalette { .init(scheme) }
     private var metrics: [MeterReadings.Metric] { data.system.filter { $0.name != "GPU" || $0.number != nil } }
     private var primary: MeterReadings.Metric? {
@@ -15,7 +16,7 @@ struct SensorSystem: View {
         let leader = Self.leader(metrics, after: leading)
         return metrics.first { $0.name == leader }
     }
-    /// The highest value stands in the large ring. Two that are nearly equal must
+    /// The highest value leads. Two that are nearly equal must
     /// not change places with every sample.
     static func leader(_ metrics: [MeterReadings.Metric], after current: String?) -> String? {
         guard let top = metrics.max(by: { ($0.number ?? -1) < ($1.number ?? -1) }), let best = top.number else { return nil }
@@ -24,61 +25,36 @@ struct SensorSystem: View {
     }
 
     var body: some View {
-        Group {
-            if let primary {
-                if compact && !historical { panel(primary) }
-                else {
-                    VStack(spacing: compact ? 3 : 7) {
-                        HStack {
-                            if compact && historical && primary.name == "Disk" {
-                                Text(orbitText("Disk\nkullanımı", "Disk\nusage"))
-                                    .font(.system(size: 12, weight: .bold)).lineLimit(2)
-                            } else {
-                                Text(historical ? title(primary.name) : orbitText("Kullanım", "Usage"))
-                                    .font(.system(size: compact ? 14 : 16, weight: .bold))
-                            }
-                            Spacer()
-                            SystemSegments(left: orbitText("Şimdi", "Now"), right: orbitText("Son dakika", "Last minute"),
-                                           second: $historical).frame(width: compact ? 156 : 181)
+        Arriving(ready: primary != nil) { run in
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(primary.map { compact || historical ? title($0.name) : orbitText("Kullanım", "Usage") } ?? orbitText("Kullanım", "Usage"))
+                        .cardText(.label, p.sub)
+                    if let primary {
+                        if compact || historical { lead(primary, run) }
+                    } else { Text(data.unavailable ? orbitText("Ölçüm alınamadı", "Readings unavailable") : SystemText.wait).cardText(.title, p.text) }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .topTrailing) {
+                        if primary != nil {
+                            CardSegments(options: [false, true], selection: historical,
+                                         title: { $0 ? orbitText("Son dakika", "Last minute") : orbitText("Şimdi", "Now") }) { show($0) }.padding(.top, 3)
                         }
-                        if historical {
-                            let count = data.observations.measured(primary.name)
-                            HStack(alignment: .lastTextBaseline) {
-                                Text(SystemText.percent(primary.number))
-                                    .font(.system(size: compact ? 21 : 32, weight: .bold)).monospacedDigit()
-                                Spacer()
-                                if let time = data.measuredAt {
-                                    Text(OrbitFormat.current.time(time, seconds: true))
-                                        .font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
-                                }
-                                Text(orbitText("· \(count) sn", "· \(count) s"))
-                                    .font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
-                            }
-                            SystemHistory(timeline: data.observations, key: primary.name, tint: p.resource(primary.name))
-                                .id(primary.name)
-                        } else {
-                            HStack(spacing: 8) {
-                                ForEach(metrics, id: \.name) { metric in
-                                    Button { select(metric) } label: {
-                                        VStack(spacing: 8) {
-                                            dial(metric, size: 59)
-                                            Text(metric.name == "Disk" ? orbitText("Disk", "Drive") : title(metric.name))
-                                                .font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
-                                        }.frame(maxWidth: .infinity).contentShape(Rectangle())
-                                    }
-                                }
-                            }.frame(maxHeight: .infinity)
-                        }
-                    }.padding(compact ? 10 : 2)
-                }
-            } else { Text(data.unavailable ? orbitText("Ölçüm alınamadı", "Readings unavailable") : SystemText.wait) }
-        }.buttonStyle(.plain).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                if let primary {
+                    if historical {
+                        SystemTrend(timeline: data.observations, key: primary.name, run: run).padding(.top, 8).transition(.opacity)
+                    } else {
+                        Spacer(minLength: 0)
+                        Group { if compact { others(primary, run) } else { rings(run) } }.transition(.opacity)
+                    }
+                } else { Spacer(minLength: 0) }
+            // The tool card already leaves 16 points around its content, the other one draws to its edge.
+            }.padding(.horizontal, CardLook.inset - (compact ? 0 : WidgetSize.inset)).padding(.top, CardLook.inset - 3 - (compact ? 0 : WidgetSize.inset))
+                .padding(.bottom, compact ? CardLook.inset - (historical ? 4 : 0) : 0)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).buttonStyle(CardPress()).foregroundStyle(p.text)
             .onChange(of: Self.leader(metrics, after: leading), initial: true) { _, name in leading = name }
             // Keep the chosen metric through fluctuating peaks. If its channel
             // disappears, return to the overview before displaying another trace.
-            .onChange(of: historical) { _, enabled in
-                if enabled { selected = primary?.name }
-            }
             .onChange(of: metrics.map(\.name)) { _, names in
                 if let selected, !names.contains(selected) {
                     self.selected = nil
@@ -95,50 +71,52 @@ struct SensorSystem: View {
         default: return key
         }
     }
+    private func short(_ key: String) -> String { key == "Disk" ? "Disk" : title(key) }
 
-    private func select(_ metric: MeterReadings.Metric) {
-        selected = metric.name
-        historical = true
+    /// The page changes under a pointer. A key shows the other one at once.
+    private func show(_ history: Bool, _ metric: String? = nil) {
+        withAnimation(NSApp?.currentEvent?.type == .keyDown ? nil : CardLook.motion(.change, reduced: reduced)) {
+            if let name = metric ?? (history ? primary?.name : nil) { selected = name }
+            historical = history
+        }
     }
 
-    private func dial(_ metric: MeterReadings.Metric, size: CGFloat) -> some View {
-        ZStack {
-            SystemDial(value: metric.number, color: p.resource(metric.name))
-            VStack(spacing: 1) {
-                Text(SystemText.percent(metric.number)).font(.system(size: compact ? (metric.name == "Disk" ? 18 : 22) : 15, weight: .bold))
-                if compact {
-                    if metric.name == "Disk" {
-                        Text(orbitText("Disk\nkullanımı", "Disk\nusage")).lineLimit(2).multilineTextAlignment(.center)
-                            .font(.system(size: 10, weight: .semibold)).foregroundStyle(p.sub)
-                    } else {
-                        Text(title(metric.name)).font(.system(size: 11, weight: .semibold)).foregroundStyle(p.sub)
-                    }
-                }
-            }.monospacedDigit().frame(width: size - 12)
-        }.frame(width: size, height: size)
+    private func lead(_ metric: MeterReadings.Metric, _ run: Double) -> some View {
+        Button { show(!historical, metric.name) } label: {
+            Group {
+                if let value = metric.number { ProcessorLoad(load: value, run: run) } else { Text("—").cardText(.hero, p.sub).frame(height: 44) }
+            }.contentShape(Rectangle())
+        }.accessibilityLabel(title(metric.name)).accessibilityValue(SystemText.percent(metric.number))
+            .accessibilityHint(historical ? orbitText("Şimdi", "Now") : orbitText("Son dakika", "Last minute"))
     }
 
-    private func panel(_ primary: MeterReadings.Metric) -> some View {
-        HStack(spacing: 17) {
-            Button { select(primary) } label: { dial(primary, size: 83) }
-            VStack(spacing: 7) {
-                let remaining = ["CPU", "RAM", "Disk", "GPU"].compactMap { key in
-                    metrics.first { $0.name == key && key != primary.name }
-                }
-                ForEach(remaining, id: \.name) { item in
-                    Button { select(item) } label: {
-                        VStack(spacing: 4) {
-                            HStack(spacing: 1) {
-                                Text(title(item.name)).foregroundStyle(p.sub).minimumScaleFactor(0.76)
-                                Spacer()
-                                Text(SystemText.percent(item.number)).monospacedDigit()
-                            }.font(.system(size: 12, weight: .semibold))
-                            SystemBar(value: item.number, color: p.resource(item.name), height: 5)
-                        }.contentShape(Rectangle())
-                    }
-                }
+    /// Everything but the leader, always in the same order.
+    private func others(_ primary: MeterReadings.Metric, _ run: Double) -> some View {
+        HStack(spacing: 16) {
+            ForEach(["CPU", "RAM", "Disk", "GPU"].compactMap { key in metrics.first { $0.name == key && key != primary.name } }, id: \.name) { item in
+                Button { show(true, item.name) } label: {
+                    SystemShare(name: short(item.name), value: item.number, run: run).contentShape(Rectangle())
+                }.accessibilityLabel(title(item.name)).accessibilityValue(SystemText.percent(item.number))
             }
-        }.padding(.horizontal, 16)
+        }
+    }
+
+    private func rings(_ run: Double) -> some View {
+        HStack(spacing: 0) {
+            ForEach(metrics.indices, id: \.self) { index in
+                let metric = metrics[index]
+                if index > 0 { Spacer(minLength: 0) }
+                Button { show(true, metric.name) } label: {
+                    VStack(spacing: 6) {
+                        ZStack {
+                            SystemDial(value: metric.number, color: p.load(metric.number), run: run, index: index, count: metrics.count)
+                            Text(SystemText.percent(metric.number)).cardText(.title, p.text).frame(width: 46)
+                        }.frame(width: 60, height: 60)
+                        Text(short(metric.name)).cardText(.note, p.sub).frame(height: 15)
+                    }.contentShape(Rectangle())
+                }.accessibilityLabel(title(metric.name)).accessibilityValue(SystemText.percent(metric.number))
+            }
+        }
     }
 }
 
