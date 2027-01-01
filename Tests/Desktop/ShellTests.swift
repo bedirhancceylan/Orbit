@@ -83,6 +83,16 @@ final class ShellTests:XCTestCase {
         }
     }
 
+    /// The settings once showed the Turkish names of the record to everybody.
+    @MainActor func testEveryAccentHasANameInBothLanguages() {
+        let saved=OrbitLanguage.english
+        defer {OrbitLanguage.english=saved}
+        OrbitLanguage.english=false
+        XCTAssertEqual(Accent.allCases.map(\.title),Accent.allCases.map(\.rawValue))
+        OrbitLanguage.english=true
+        XCTAssertTrue(Set(Accent.allCases.map(\.title)).isDisjoint(with:Accent.allCases.map(\.rawValue)))
+    }
+
     /// The order of the side list: the collection, favorites, the desktop, all categories and then each of them.
     func testAPageComesFromTheSideOfItsButton() {
         let list=[CatalogPage.place(.all,collection:true)]+[.favorites,.desktop,.all,.study,.campus,.visuals].map {CatalogPage.place($0,collection:false)}

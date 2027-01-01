@@ -139,7 +139,7 @@ struct Inspector:View {
                 let accent=orbitText("Vurgu","Accent")
                 ShellRow(title:accent) {
                     Picker(accent,selection:$tile.accent) {
-                        ForEach(Accent.allCases,id:\.self){Text($0.rawValue).tag($0)}
+                        ForEach(Accent.allCases,id:\.self){Text($0.title).tag($0)}
                     }.labelsHidden()
                 }
             }
@@ -168,7 +168,7 @@ struct Inspector:View {
         }.disabled(locked || stacked)
         if tile.panel == nil {
             Picker(orbitText("Vurgu","Accent"),selection:$tile.accent) {
-                ForEach(Accent.allCases,id:\.self){Text($0.rawValue).tag($0)}
+                ForEach(Accent.allCases,id:\.self){Text($0.title).tag($0)}
             }
         }
     }
@@ -213,5 +213,18 @@ struct Inspector:View {
         } else if tile.kind == .hourglass {TimerEditor(tile:tile)}
         else if tile.kind == .pomodoro {PhaseEditor(tile:tile)}
 
+    }
+}
+
+/// The raw value is what the record keeps. It is Turkish and never shown as it is.
+extension Accent {
+    var title:String {
+        switch self {
+        case .blue:return orbitText("Gökyüzü","Sky")
+        case .violet:return orbitText("Leylak","Lilac")
+        case .sea:return orbitText("Deniz","Sea")
+        case .rose:return orbitText("Mercan","Coral")
+        case .gold:return orbitText("Bal","Honey")
+        }
     }
 }
