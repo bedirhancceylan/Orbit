@@ -42,6 +42,23 @@ final class ToolWork {
         try{Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(value),null);return true;}
         catch(RuntimeException ex){c.error(Ui.t("Pano şu anda kullanılamıyor."));return false;}
     }
+    /** A check that draws itself from its short end, 0 to 1. It starts at a place on the middle line. */
+    static void tick(Graphics2D g,double x,double mid,double size,double share){
+        if(share<.02)return;
+        var path=new Path2D.Double();path.moveTo(x,mid);path.lineTo(x+size*.375,mid+size*.375);path.lineTo(x+size,mid-size*.375);
+        float whole=(float)(size*(Math.hypot(.375,.375)+Math.hypot(.625,.75)));
+        g.setStroke(share>=1?new BasicStroke(1.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND):
+            new BasicStroke(1.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND,1,new float[]{(float)share*whole,2*whole},0));
+        g.draw(path);
+    }
+    /** The same beside words. It comes with the motion of its owner. */
+    record Tick(JComponent owner) implements Icon {
+        public int getIconWidth(){return 11;}
+        public int getIconHeight(){return 11;}
+        public void paintIcon(Component c,Graphics original,int x,int y){
+            var g=(Graphics2D)original.create();Cards.quality(g);g.setColor(c.getForeground());tick(g,x+1,y+5.5,8,ResultMotion.of(owner).fraction());g.dispose();
+        }
+    }
     /** Says "Kopyalandı" only when the clipboard has taken the text. */
     private static JButton copyButton(Card c,String title,Supplier<String> value,Runnable after){
         var button=button(title,()->{});var back=new javax.swing.Timer(1400,e->{button.setText(Ui.t(title));button.setForeground(white);});back.setRepeats(false);
