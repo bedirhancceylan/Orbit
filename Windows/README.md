@@ -60,7 +60,7 @@ Eski bir düzende birden fazla sayaç çalışıyorsa açılışta süreleri kor
 
 Aynı ad her yerde aynı rengi alır. Büyük ve küçük harf fark etmez, baştaki, sondaki ve fazladan boşluklar silinir. Bunun dışındaki her fark yeni bir konudur. `CS 301` ile `cs 301` aynı, `CS301` ayrı konudur. Sekiz renk ve bunların sekiz çerçeveli hâli vardır. Hepsi doluysa yeni konu, 60 gündür çalışılmayan veya en uzun süredir bekleyen konunun rengini alır. Odak, Focus ve Nova gibi genel adlar konusuz sayılır.
 
-Klasik görünümde **Günlük**, Seçki görünümünde **Geçmiş** o günü konulara göre açar. Üstteki çubuk çalışma sıranı, satırlar her konunun toplamını gösterir. **‹**, **Bugün** ve **›** düğmeleriyle veya sol ve sağ ok tuşlarıyla gün değiştir, Esc ile kapat.
+Ders odağı kartındaki **…** düğmesi süre ve konu ayarını, sonraki aşamaya geçmeyi ve sıfırlamayı açar. Klavyede Menü tuşu veya Shift+F10 aynı menüyü getirir. Klasik görünümde **Günlük**, Seçki görünümünde **Geçmiş** o günü konulara göre açar. Üstteki çubuk çalışma sıranı, satırlar her konunun toplamını gösterir. **‹**, **Bugün** ve **›** düğmeleriyle veya sol ve sağ ok tuşlarıyla gün değiştir, Esc ile kapat.
 
 **Sıcaklık.** Ekran kartının sıcaklığını ve fan hızını sürücüden, bilgisayarın ısıl bölgesini Windows’tan okur. Windows normal kullanıcıya işlemci sıcaklığını vermediği için kart onu göstermez. Sıcaklık paylaşılmıyorsa işlemci yükü görünür. Kart ekrandayken arka planda gizli bir PowerShell süreci çalışır, kart kapanınca o da kapanır.
 
