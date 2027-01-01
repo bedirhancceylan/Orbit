@@ -32,7 +32,7 @@ final class TopicInk {
     /** The outline of a bar. One that stands on the ground is only round at its top. */
     private static Area outline(Rectangle2D bar,boolean across,double inset){
         double left=bar.getMinX()+inset,top=bar.getMinY()+inset,right=bar.getMaxX()-inset,bottom=bar.getMaxY()-(across?inset:0);
-        double r=Math.max(0,Math.min(5-inset,across?(bottom-top)/2:bottom-top));
+        double r=Math.max(0,Math.min(Math.min(5-inset,(right-left)/2),across?(bottom-top)/2:bottom-top));
         if(across)return new Area(new RoundRectangle2D.Double(left,top,right-left,bottom-top,2*r,2*r));
         var path=new Path2D.Double();
         path.moveTo(left,bottom);path.lineTo(left,top+r);path.quadTo(left,top,left+r,top);
@@ -45,18 +45,20 @@ final class TopicInk {
         return area;
     }
 
-    /** Draws a bar from the ground up, in the order in which its parts were studied. */
-    static void bar(Graphics2D g,List<StudyTopics.Piece> pieces,StudyTopics.Palette colors,
+    /** Draws a bar from the ground up, in the order in which its parts were studied. With the
+     * id of one topic every other part steps back. */
+    static void bar(Graphics2D g,List<StudyTopics.Piece> pieces,StudyTopics.Palette colors,String only,
                     double left,double top,double width,double height){
-        draw(g,pieces,colors,new Rectangle2D.Double(left,top,width,height),false);
+        draw(g,pieces,colors,only,new Rectangle2D.Double(left,top,width,height),false);
     }
     /** The same bar from left to right. */
     static void strip(Graphics2D g,List<StudyTopics.Piece> pieces,StudyTopics.Palette colors,
                       double left,double top,double width,double height){
-        draw(g,pieces,colors,new Rectangle2D.Double(left,top,width,height),true);
+        draw(g,pieces,colors,null,new Rectangle2D.Double(left,top,width,height),true);
     }
-    private static void draw(Graphics2D g,List<StudyTopics.Piece> pieces,StudyTopics.Palette colors,Rectangle2D bar,boolean across){
+    private static void draw(Graphics2D g,List<StudyTopics.Piece> pieces,StudyTopics.Palette colors,String only,Rectangle2D bar,boolean across){
         double all=across?bar.getWidth():bar.getHeight(),used=0;
+        var plain=g.getComposite();float light=plain instanceof AlphaComposite c?c.getAlpha():1;
         long whole=pieces.stream().mapToLong(StudyTopics.Piece::net).sum();
         for(int i=0;i<Math.max(1,pieces.size());i++){
             // A total without its intervals stays one blue bar.
@@ -69,6 +71,8 @@ final class TopicInk {
             var part=across?new Rectangle2D.Double(bar.getX()+from,bar.getY(),length-gap,bar.getHeight()):
                 new Rectangle2D.Double(bar.getX(),bar.getMaxY()-used,bar.getWidth(),length-gap);
             var area=cut(bar,across,part,0);
+            boolean aside=only!=null&&(whole==0||!StudyTopics.id(pieces.get(i).topic()).equals(only));
+            g.setComposite(aside?AlphaComposite.SrcOver.derive(light*.2f):plain);
             if(framed(slot)&&Math.min(part.getWidth(),part.getHeight())>5){
                 g.setColor(clear(color(slot),.3));g.fill(area);
                 area.subtract(cut(bar,across,part,2));
@@ -79,6 +83,7 @@ final class TopicInk {
                 g.setPaint(fill(slot,span.getMinY(),span.getMaxY()));g.fill(area);
             }
         }
+        g.setComposite(plain);
     }
 
     /** The mark beside a name. Names themselves stay in the colour of text. */

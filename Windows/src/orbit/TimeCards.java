@@ -43,7 +43,7 @@ public final class TimeCards {
     }
     static boolean focusing(){return live.stream().anyMatch(m->m.running()&&m.studying());}
     static Rhythm.Goal goal(){return goal;}
-    static Rhythm.Week week(){return Rhythm.week(history,live,ZoneId.systemDefault(),System.currentTimeMillis(),shielded);}
+    static Rhythm.Week week(LocalDate day){return Rhythm.week(history,live,ZoneId.systemDefault(),System.currentTimeMillis(),shielded,day,Ui.first());}
     static void privacy(boolean hidden){
         if(!SwingUtilities.isEventDispatchThread()){SwingUtilities.invokeLater(()->privacy(hidden));return;}
         if(shielded==hidden)return;

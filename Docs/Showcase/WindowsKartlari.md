@@ -22,11 +22,11 @@ Kısa bir iş için **Zamanlayıcı**’yı, bölümleri ayrı ölçmek için **
 
 ## Çalışma ritmi
 
-<img src="assets/windows-kartlari/calisma-ritmi.png" width="320" alt="Yedi günlük grafikte 29 Aralık için 35 dakika, cumartesi için sıfır ve çarşamba için çizgi görünüyor.">
+<img src="assets/windows-kartlari/calisma-ritmi.png" width="320" alt="27 Aralık Pazar için 1 saat 35 dakika ve tamamlanan hedef. Altında 21–27 Aralık haftasının çubukları, haftanın toplamı ve günün iki konusu var.">
 
-Son yedi yerel takvim gününden birini seç. Bugünün toplamına devam eden çalışmanın geçen kısmı da girer. Örneğin 25 ve 20 dakikalık iki çalışmanın 10 dakikası çakışırsa toplam **35 dakika** olur.
+Haftanın bir gününü seç. Büyük sayı o günün net süresini, halka hedefinin ne kadarının tamamlandığını gösterir. Oklarla önceki haftalara geç, **Saatler** ile o günün hangi saatlerinde çalıştığına bak. Bir konuya tıklarsan haftada yalnızca o konu parlak kalır. Bugünün toplamına devam eden çalışmanın geçen kısmı da girer. Örneğin 25 ve 20 dakikalık iki çalışmanın 10 dakikası çakışırsa toplam **35 dakika** olur.
 
-**0** o gün çalışma süresi olmadığını, **—** o güne ait kayıt bulunmadığını gösterir. Günlük hedef belirlemediysen grafik son yedi günün en uzun çalışma süresine göre ölçeklenir. Örneğin en uzun günün 35 dakikaysa en yüksek sütun 35 dakikayı gösterir. Bir dakikadan kısa bir çalışma **<1 dk** olarak görünür.
+**0 dk** o gün çalışmadığını, **—** o güne ait kayıt bulunmadığını gösterir. Grafiğin yüksekliği haftanın en uzun gününe ve hedefine göre belirlenir. Çizgilerin yanında değerleri, kesikli çizginin yanında **Hedef** yazar. Bir dakikadan kısa bir çalışma **<1 dk** olarak görünür.
 
 ## Görevden odak turu başlatma
 

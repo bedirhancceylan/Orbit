@@ -401,7 +401,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **Çalışma ritmi**
 
-<img src="assets/screens/kart-gorunumu-w48.webp" width="320" alt="Çalışma ritmi · Bugün 35 dakika. Hedef yokken üst sınır, görünen yedi günün en yüksek net süresidir.">
+<img src="assets/screens/kart-gorunumu-w48.webp" width="320" alt="Çalışma ritmi · 27 Aralık Pazar 1 saat 35 dakika, hedef tamam. Haftanın çubukları, toplamı ve günün iki konusu.">
 
 </details>
 
