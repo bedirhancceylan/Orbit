@@ -213,7 +213,7 @@ private struct SiteChart: View {
             case .ended: pointed = nil
             }
         }
-        .focusable().focusEffectDisabled().focused($focused)
+        .focusable().focusEffectDisabled().focused($focused).takesKeys()
         .onChange(of: focused) { _, now in
             // The first control of a window that becomes active is not a choice of the person.
             let event = NSApp?.currentEvent
