@@ -86,7 +86,7 @@ Commit öncesi yerel değişiklikleri gözden geçir. Bir sistem komutunu bir ke
 
 [<img src="assets/screens/kart-gorunumu-m051.webp" width="320" alt="Dosya rafında Taslak.pdf, Deney.csv ve Kıyı.jpg var. Altta yeni dosyalar için boş bir raf duruyor.">](DosyaRafi.md)
 
-Farklı klasörlerdeki dosyalara tek karttan ulaş. Bir dosyayı oradan aç veya başka bir uygulamaya sürükle.
+Farklı klasörlerdeki dosyalara tek karttan ulaş. Bir dosyayı oradan aç veya başka bir uygulamaya sürükle. Teslimden önce yanlış, eksik veya çok büyük dosyayı gör.
 
 ### [Dosya araçları](DosyaAraclari.md) · macOS
 

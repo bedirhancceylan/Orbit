@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import Desk
 
@@ -59,6 +60,15 @@ final class CardRulerTests: XCTestCase {
         desk.panels.values.forEach { $0.dispose() }
         desk.panels.removeAll()
     }
+    /// An application that runs reads its events all the time, a test never does. Until the first look at
+    /// them the window server reports no window as visible, and no card on the desktop takes a reading.
+    @MainActor private func takeEvents(for time: TimeInterval = 0) {
+        let end = Date.now + time
+        repeat {
+            let pause: Date = min(end, Date.now + 0.1)
+            if let event = NSApp.nextEvent(matching: .any, until: pause, inMode: .default, dequeue: true) { NSApp.sendEvent(event) }
+        } while Date.now < end
+    }
     private func words(_ size: CGSize) -> String { "\((size.width * 10).rounded() / 10)×\((size.height * 10).rounded() / 10)" }
 
     @MainActor func testEveryCardAsARealWindow() throws {
@@ -74,6 +84,7 @@ final class CardRulerTests: XCTestCase {
             while NSScreen.screens.count < 2, Date.now < end { RunLoop.main.run(until: .now + 0.1) }
         }
         defer { if helper.isRunning { helper.terminate() } }
+        takeEvents()
         let screens = NSScreen.screens
         var rows = ["screen\tpoints per pixel\tcard\twindow\tseen by macOS\tvisible\tcorner residue\troundness\tafter a new start\tfrom an old layout"]
         func note() { try? rows.joined(separator: "\n").write(to: folder.appendingPathComponent("ruler.tsv"), atomically: true, encoding: .utf8) }
@@ -152,22 +163,28 @@ final class CardRulerTests: XCTestCase {
         desk.restore()
         defer { close(desk) }
         let usage = try XCTUnwrap(desk.panels[above.id]), neighbour = try XCTUnwrap(desk.panels[under.id])
-        @MainActor func measured() -> Bool { usage.tile.meterSession.snapshot?.system.contains { $0.number != nil } == true }
-        let end = Date.now + 10
-        while !measured(), Date.now < end { RunLoop.main.run(until: .now + 0.1) }
-        XCTAssertTrue(measured(), "The card never got a reading")
         let frame = usage.frame, other = neighbour.frame, zoom = frame.width / 320
+        /// Presses the card, in points of its usual size from the top left corner.
+        @MainActor func press(_ x: CGFloat, _ y: CGFloat) throws {
+            let place = CGPoint(x: x * zoom, y: frame.height - y * zoom)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                usage.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                                 windowNumber: usage.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            }
+        }
+        @MainActor func measured() -> Bool { usage.tile.meterSession.snapshot?.system.contains { $0.number != nil } == true }
+        // On the tab that is chosen already. A card takes its first reading once its window has read an event.
+        try press(168, 31)
+        let end = Date.now + 10
+        while !measured(), Date.now < end { takeEvents(for: 0.1) }
+        XCTAssertTrue(measured(), "The card never got a reading")
         XCTAssertEqual(frame.minX, other.minX)
         XCTAssertEqual(frame.minY - other.maxY, 12, accuracy: 0.5)
         var rows = ["tab\twindow\tvisible\tcorner residue\troundness\tneighbour"]
         for (name, x) in [("now", CGFloat(168)), ("minute", CGFloat(256))] {
             // The middle of one half of the switch at the top of the card.
-            let place = CGPoint(x: x * zoom, y: frame.height - 31 * zoom)
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                usage.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                                 windowNumber: usage.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
-            }
-            RunLoop.main.run(until: .now + 0.5)
+            try press(x, 31)
+            takeEvents(for: 0.5)
             let file = folder.appendingPathComponent("usage-" + name + ".png")
             let picture = try shot(usage, radius: usage.tile.cardRadius * usage.tile.scale, to: file)
             // Beside the words of the right half: light when it is chosen.
@@ -183,6 +200,46 @@ final class CardRulerTests: XCTestCase {
                          words(neighbour.frame.size)].joined(separator: "\t"))
         }
         try rows.joined(separator: "\n").write(to: folder.appendingPathComponent("usage.tsv"), atomically: true, encoding: .utf8)
+    }
+
+    /// The fields of an example in the catalog against those of the card, both in real windows and on a light
+    /// and a dark Mac. A prompt of the system looks like this only here: a picture drawn beside the
+    /// screen leaves out that it is dimmed.
+    @MainActor func testFieldsOfAnExampleLookLikeTheOnesOnTheDesktop() throws {
+        guard let path = ProcessInfo.processInfo.environment["ORBIT_RULER"] else { throw XCTSkip("Set ORBIT_RULER to measure every card on a disposable Mac.") }
+        let folder = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        _ = NSApplication.shared.setActivationPolicy(.accessory)
+        let desk = Desktop(file: LayoutFile(url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        let room = try XCTUnwrap(NSScreen.screens.first).visibleFrame
+        defer { NSApp.appearance = nil }
+        /// The brightest point of an area of the card, which is 320 points wide and high.
+        @MainActor func brightest(_ view: AnyView, _ area: CGRect, _ name: String) throws -> Double {
+            let window = NSWindow(contentRect: CGRect(x: room.minX + 120, y: room.minY + 160, width: 320, height: 320), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.isOpaque = false
+            window.backgroundColor = .clear
+            window.hasShadow = false
+            window.contentView = NSHostingView(rootView: view)
+            defer { window.contentView = nil; window.close() }
+            window.orderFrontRegardless()
+            takeEvents(for: 0.4)
+            let file = folder.appendingPathComponent(name + ".png"), scale = try shot(window, radius: 36, to: file).scale
+            let bitmap = try XCTUnwrap(NSBitmapImageRep(data: Data(contentsOf: file)))
+            var top: CGFloat = 0
+            for y in Int(area.minY * scale)..<Int(area.maxY * scale) {
+                for x in Int(area.minX * scale)..<Int(area.maxX * scale) { top = max(top, bitmap.colorAt(x: x, y: y)?.brightnessComponent ?? 0) }
+            }
+            return Double(top) * 255
+        }
+        for (look, name) in [(NSAppearance.Name.aqua, "light"), (NSAppearance.Name.darkAqua, "dark")] {
+            NSApp.appearance = NSAppearance(named: look)
+            for (kind, area) in [(Kind.convert, CGRect(x: 28, y: 88, width: 18, height: 30)), (Kind.calendar, CGRect(x: 70, y: 270, width: 60, height: 24))] {
+                let example = try brightest(AnyView(CatalogArtwork(tile: CatalogEntry.tool(kind).draft(in: desk))), area, "field-\(kind.rawValue)-\(name)-catalog")
+                let card = try brightest(AnyView(DesktopFace(tile: Tile(Record(kind: kind)), desk: desk, chrome: PanelChrome())), area, "field-\(kind.rawValue)-\(name)-desktop")
+                XCTAssertEqual(example, card, accuracy: 12, "\(kind.rawValue) on a \(name) Mac")
+            }
+        }
     }
 
     /// A card on the second display when that display is unplugged and comes back.

@@ -52,6 +52,12 @@ struct WeatherReading {
         return ForecastLabels.clock(hour.name,format:format)
     }
 
+    /// A place in the hours of the rain.
+    var calmHour:Int? {
+        if let measured,!RainCalm.steady(measured.zone,from:measured.instant,hours:hourlyRain.count) {return nil}
+        return RainCalm.hour(hourlyRain.map(\.mm))
+    }
+
     func rain(at index:Int)->Double? {
         guard hours.indices.contains(index),hourlyRain.indices.contains(index) else{return nil}
         return hourlyRain[index].mm

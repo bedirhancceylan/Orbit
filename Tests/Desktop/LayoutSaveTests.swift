@@ -93,9 +93,10 @@ final class LayoutSaveTests:XCTestCase {
         XCTAssertNotNil(desk.failure,"The warning stays while nothing can be saved")
         tile.label="C"
         file.inject=nil
+        // A try that had already begun writes "B" first. The newest change follows it right after.
+        try await until {(try? LayoutFile(url:file.url).read().first?.label)=="C"}
         try await until {desk.saveIssue==nil && !desk.retryingSave}
         XCTAssertNil(desk.failure)
-        XCTAssertEqual(try LayoutFile(url:file.url).read().first?.label,"C")
     }
 
     /// Another program changed the file while this desk could not save. Its bytes stay.

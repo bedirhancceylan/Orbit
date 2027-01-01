@@ -112,6 +112,12 @@ final class CardSheetTests:XCTestCase {
         } else {try? data.write(to:url)}
     }
 
+    /// The largest differences so far. Every run prints them, also one that keeps no pictures.
+    @MainActor private static var kept=(pairs:0,region:0,changed:0.0,mean:0.0,faint:0.0)
+    @MainActor private static func report() {
+        print(String(format:"CARDS %d pairs, at most region %d changed %.5f mean %.5f faint %.2f",kept.pairs,kept.region,kept.changed,kept.mean,kept.faint))
+    }
+
     /// The image of the catalog and the view that the window on the desktop hosts, from two separate
     /// tiles at the same size. Nothing is added to the card, or the comparison would hide what it lacks.
     @MainActor private static func match(_ entry:CatalogEntry,in desk:Desktop,_ name:String,at instant:Instant=Instant()) throws->NSBitmapImageRep {
@@ -149,6 +155,11 @@ final class CardSheetTests:XCTestCase {
         }
         // The log shows how far below the limits each card stays and that a scene has colour.
         note("DRAWN \(name) \(difference.words)")
+        kept.pairs+=1
+        kept.region=max(kept.region,difference.region)
+        kept.changed=max(kept.changed,difference.changed)
+        kept.mean=max(kept.mean,difference.mean)
+        kept.faint=max(kept.faint,difference.faint)
         XCTAssertTrue(difference.same,"\(name) \(difference.words)")
         XCTAssertGreaterThan(difference.painted,0.004,name+" is blank")
         return art
@@ -182,6 +193,7 @@ final class CardSheetTests:XCTestCase {
                 }
             }
         }
+        Self.report()
         XCTAssertTrue(desk.items.isEmpty)
     }
 
@@ -207,10 +219,13 @@ final class CardSheetTests:XCTestCase {
                 XCTAssertGreaterThan(moved.max() ?? 0,0,"\(entry.dragKey) never moved, so the instants did not reach it")
             }
         }
+        Self.report()
         XCTAssertTrue(desk.items.isEmpty)
     }
 
-    /// The words in a field of an example against the field of a card that is really on the desktop.
+    /// The words in a field of an example against the field of the card for the desktop. A prompt of the system
+    /// is brighter in a picture drawn beside the screen than in a window, so CardRulerTests compares
+    /// that one in real windows and this test holds the example to the brightness found there.
     @MainActor func testFieldsOfAnExampleAreAsBrightAsOnTheDesktop() throws {
         let desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
         @MainActor func brightest<V:View>(_ view:V,_ area:CGRect) throws->Int {
@@ -223,14 +238,18 @@ final class CardSheetTests:XCTestCase {
             }
             return top
         }
-        for (kind,area) in [(Kind.convert,CGRect(x:28,y:88,width:18,height:30)),(Kind.calendar,CGRect(x:70,y:270,width:60,height:24))] {
-            let example=try brightest(CatalogArtwork(tile:CatalogEntry.tool(kind).draft(in:desk)),area)
-            let real=try brightest(DesktopFace(tile:Tile(Record(kind:kind)),desk:desk,chrome:PanelChrome()),area)
-            XCTAssertEqual(Double(example),Double(real),accuracy:12,kind.rawValue)
-        }
+        let number=CGRect(x:28,y:88,width:18,height:30)
+        let example=try brightest(CatalogArtwork(tile:CatalogEntry.tool(.convert).draft(in:desk)),number)
+        let real=try brightest(DesktopFace(tile:Tile(Record(kind:.convert)),desk:desk,chrome:PanelChrome()),number)
+        XCTAssertEqual(Double(example),Double(real),accuracy:12,"convert")
+        let prompt=try brightest(CatalogArtwork(tile:CatalogEntry.tool(.calendar).draft(in:desk)),CGRect(x:70,y:270,width:60,height:24))
+        XCTAssertEqual(Double(prompt),159,accuracy:12,"calendar")
         let typed=try brightest(CatalogArtwork(tile:CatalogEntry.tool(.calculator).draft(in:desk)),CGRect(x:185,y:56,width:83,height:20))
-        let gray=try XCTUnwrap(NSColor(WorkInk.gray).usingColorSpace(.deviceRGB))
-        XCTAssertEqual(Double(typed),Double(max(gray.redComponent,gray.greenComponent,gray.blueComponent))*255,accuracy:16,"calculator")
+        // The colour of the dark card. This process itself follows the appearance of the Mac.
+        var gray:NSColor?
+        NSAppearance(named:.darkAqua)?.performAsCurrentDrawingAppearance {gray=NSColor(WorkInk.gray).usingColorSpace(.deviceRGB)}
+        let ink=try XCTUnwrap(gray)
+        XCTAssertEqual(Double(typed),Double(max(ink.redComponent,ink.greenComponent,ink.blueComponent))*255,accuracy:16,"calculator")
     }
 
     /// These examples name a day or a time. Drawn for another month they must
