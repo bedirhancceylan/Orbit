@@ -15,6 +15,7 @@ struct CardSegments<Value: Hashable>: View {
     @Namespace private var plates
     @State private var over: Value?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.workStill) private var still
     private var reduced: Bool { reduceMotion || still }
@@ -31,7 +32,9 @@ struct CardSegments<Value: Hashable>: View {
                         .foregroundStyle(on || over == option ? text : quiet).padding(.horizontal, side == nil ? 8 : 3).frame(width: side, height: height)
                         .background {
                             if on {
-                                RoundedRectangle(cornerRadius: edge - 2, style: .continuous).fill(InkColor.hex(light ? 0xFFFFFF : CardLook.active))
+                                let plate = RoundedRectangle(cornerRadius: edge - 2, style: .continuous)
+                                plate.fill(InkColor.hex(light ? 0xFFFFFF : CardLook.active))
+                                    .overlay { if contrast == .increased { plate.strokeBorder(text, lineWidth: 1) } }
                                     .matchedGeometryEffect(id: "plate", in: plates)
                             }
                         }.contentShape(Rectangle())
