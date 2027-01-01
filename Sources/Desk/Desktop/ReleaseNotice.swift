@@ -58,6 +58,8 @@ private final class ReleaseNoticePanel: NSPanel {
     func leave() {
         guard !isKeyWindow, isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { end(); return }
         ignoresMouseEvents = true
+        // The shadow belongs to the window and would stay where the card was.
+        hasShadow = false
         model.entered = false
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(CardLook.Pace.change.rawValue))
