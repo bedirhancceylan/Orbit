@@ -249,7 +249,7 @@ struct FootballFace<Panel: View>: View {
                 Text(orbitText("Tüm maçlar", "All matches")).cardText(.label, WorkInk.gray).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 WorkPager(page: Binding(get: { shown }, set: { next in
-                    way.side = FootballTable.side(from: shown, to: next, of: pages)
+                    way.side = PageWay.side(from: shown, to: next, of: pages)
                     page = next
                 }), count: pages)
             }.frame(height: 20).padding(.top, 4).padding(.bottom, 2)
