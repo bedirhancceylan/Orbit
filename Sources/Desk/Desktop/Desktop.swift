@@ -96,6 +96,8 @@ final class DeskPanel: NSPanel {
     static var navigation:@MainActor ()->Bool = {NSApp.isFullKeyboardAccessEnabled}
     /// Somebody has clicked this card or brought the keys to it since it came on the screen.
     private var visited=false
+    /// Taken only so that Esc can cancel a drag.
+    private var borrowed=false
 
     init(_ tile: Tile, desk: Desktop, show: Bool = true, avoiding:[CGRect]?=nil) {
         self.tile = tile
@@ -302,6 +304,8 @@ final class DeskPanel: NSPanel {
         groupMove=nil;press=nil;moving=false
         group?.finish(commit:commit)
         desk?.resumeReflow()
+        if DeskKeys.giveBack(borrowed:borrowed,key:isKeyWindow,active:NSApp.isActive) {KeyReturn.run()}
+        borrowed=false
     }
 
     func cancelDrag() {
@@ -410,7 +414,7 @@ final class DeskPanel: NSPanel {
             moving=true
             desk?.iconProtection.refresh()
             groupMove=GroupMove(source:self,grab:grab)
-            if !isKeyWindow {makeKey()}
+            if !isKeyWindow {borrowed=true;makeKey()}
             moveFrame()
             if !up {
                 let link=displayLink(target:self,selector:#selector(moveFrame))
