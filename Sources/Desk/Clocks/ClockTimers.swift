@@ -243,49 +243,50 @@ extension ClockTile {
         let current=cycle(now)
         let hint=ClockPhaseHint(current,focus:tile.phaseSeconds("focus",25),
                                 rest:tile.phaseSeconds("rest",5),long:tile.phaseSeconds("long",15))
-        let accent=current.focus ? C.ember:C.mint
-        let label=current.focus ? orbitText("Odak","Focus")
-            :current.round+1<current.rounds ? orbitText("Mola","Break"):orbitText("Uzun mola","Long break")
-        return HStack(spacing:15) {
-            ZStack {
-                PhaseRing(fraction:current.remaining/current.length,accent:accent)
-                    .animation(moving ? .easeOut(duration:0.18):nil,value:current.focus)
-                VStack(spacing:2) {
-                    Text(ClockMath.mmss(current.remaining))
-                        .clockType(33,C.white,.semibold,minimum:0.55).frame(width:102)
-                    Text(orbitText("Tur","Round")+" \(hint.round) / \(current.rounds)")
-                        .clockType(13,C.gray,.medium)
-                }
-            }.frame(width:128,height:128)
-            VStack(alignment:.leading,spacing:9) {
-                HStack(spacing:4) {
-                    Text(label).clockType(21,accent)
+        return Arriving(ready:true) {arrival in
+            HStack(spacing:16) {
+                PhaseDial(run:arrival,cycle:current,round:hint.round,running:run.running,moving:moving).frame(width:128,height:128)
+                VStack(alignment:.leading,spacing:0) {
+                    phaseTitle(current)
+                    PhaseRounds(cycle:current,moving:moving).padding(.top,12)
+                    nextLine(hint).padding(.top,10)
                     Spacer(minLength:0)
-                    button("slider.horizontal.3",orbitText("Süreler","Durations")) {showOptions.toggle()}
-                        .popover(isPresented:$showOptions) {
-                            TimeSettingsPanel {PhaseEditor(tile:tile)}
-                        }
-                }
-                HStack(spacing:5) {
-                    ForEach(0..<current.rounds,id:\.self) {i in
-                        PhaseRound(done:current.done(i),current:i==current.round,accent:accent).frame(height:6)
-                    }
-                }.accessibilityHidden(true)
-                HStack(spacing:5) {
-                    Image(systemName:"arrow.right").font(.system(size:12,weight:.bold))
-                        .foregroundStyle(accent).accessibilityHidden(true)
-                    Text(hint.name).clockType(14,C.gray,.medium)
-                    Spacer(minLength:0)
-                    Text(hint.duration).clockType(14,C.white)
-                }.accessibilityElement(children:.combine)
-                    .accessibilityLabel(orbitText("Sonraki aşama","Next phase")+" · "+hint.name+" · "+hint.duration)
-                HStack {
-                    controls(accent,size:39)
-                    Spacer()
-                    button("forward.end.fill",orbitText("Sonraki aşama","Next phase"),size:39,nextPhase)
+                    phaseButtons()
                 }
             }
-        }.padding(.horizontal,2)
+        }.padding(4)
+    }
+    /// What goes on now, and the way to its durations.
+    private func phaseTitle(_ current:ClockCycle)->some View {
+        let label=current.focus ? orbitText("Odak","Focus")
+            :current.round+1<current.rounds ? orbitText("Mola","Break"):orbitText("Uzun mola","Long break")
+        return HStack(spacing:4) {
+            Text(label).cardText(.title,C.white).contentTransition(.opacity)
+                .animation(CardLook.motion(.change,reduced:!moving),value:current.step)
+            Spacer(minLength:0)
+            CounterButton(icon:"slider.horizontal.3",hint:orbitText("Süreler","Durations"),height:28) {showOptions.toggle()}
+                .popover(isPresented:$showOptions) {
+                    TimeSettingsPanel {PhaseEditor(tile:tile)}
+                }
+        }
+    }
+    private func nextLine(_ hint:ClockPhaseHint)->some View {
+        HStack(spacing:4) {
+            Image(systemName:"arrow.right").font(.system(size:11,weight:.medium)).foregroundStyle(C.gray).accessibilityHidden(true)
+            Text(hint.name).cardText(.label,C.gray)
+            Spacer(minLength:4)
+            Text(hint.duration).cardText(.label,C.white)
+        }.frame(height:16).accessibilityElement(children:.combine)
+            .accessibilityLabel(orbitText("Sonraki aşama","Next phase")+" · "+hint.name+" · "+hint.duration)
+    }
+    private func phaseButtons()->some View {
+        let title=run.running ? orbitText("Duraklat","Pause"):run.offset>0 ? orbitText("Sürdür","Resume"):orbitText("Başlat","Start")
+        return HStack(spacing:8) {
+            CounterButton(icon:"play.fill",title:"",hint:title,main:true,playing:run.running,action:toggleRun)
+                .focused($spot,equals:.start)
+            CounterButton(icon:"arrow.counterclockwise",hint:orbitText("Sıfırla","Reset"),action:resetRun)
+            CounterButton(icon:"forward.end.fill",hint:orbitText("Sonraki aşama","Next phase"),action:nextPhase)
+        }.animation(glide,value:run.running)
     }
 
     var soundToggle:some View {
@@ -461,41 +462,124 @@ private struct ClockPeriodRow:View {
     }
 }
 
-/// The outline names the current round, only its passed focus time fills it.
-private struct PhaseRound:View {
-    let done:Double
-    let current:Bool
-    let accent:Color
+/// The rounds of a plan. The current one has the lighter ground, and only its passed focus time fills it.
+private struct PhaseRounds:View {
+    let cycle:ClockCycle
+    let moving:Bool
     var body:some View {
-        GeometryReader {room in
-            ZStack(alignment:.leading) {
-                Rectangle().fill(ClockInk.track)
-                Rectangle().fill(accent).frame(width:room.size.width*CGFloat(done))
+        HStack(spacing:4) {
+            ForEach(0..<cycle.rounds,id:\.self) {i in
+                ZStack {
+                    Rectangle().fill(i==cycle.round ? ClockInk.gray.opacity(0.45):ClockInk.track)
+                    Rectangle().fill(ClockInk.mint).scaleEffect(x:CGFloat(cycle.done(i)),anchor:.leading)
+                }.clipShape(RoundedRectangle(cornerRadius:3,style:.continuous)).frame(height:6)
             }
         }
-        .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(current ? accent:Color.clear,lineWidth:1))
+        // It travels when a phase ends or is skipped. In between the end of the bar moves less than a point in a second.
+        .animation(CardLook.travel(reduced:!moving),value:cycle.step).accessibilityHidden(true)
     }
 }
 
-private struct PhaseRing:View {
-    let fraction:Double
+/// The ring of a phase with its time. The last ten seconds beat once each. A focus that came to its end closes the ring
+/// once and draws a check, before the break begins to run down.
+struct PhaseDial:View {
+    /// Where the arrival of the card stands.
+    let run:Double
+    let cycle:ClockCycle
+    let round:Int
+    let running:Bool
+    let moving:Bool
+    @State private var done=false
+
+    struct Moment:Equatable {
+        let step:Int
+        let left:Double
+        /// The next phase was not skipped to: nothing was left of this one. Focus phases have the even numbers.
+        nonisolated static func completed(_ old:Moment,_ new:Moment)->Bool {
+            old.step.isMultiple(of:2) && new.step==old.step+1 && old.left<=1.5
+        }
+    }
+
+    var body:some View {
+        let left=ceil(cycle.remaining),text=ClockMath.mmss(left),beat=running ? SecondBeat.count(left):0
+        ZStack {
+            PhaseRing(fraction:cycle.remaining/cycle.length,run:run,accent:cycle.focus ? ClockInk.mint:ClockInk.gray)
+                .animation(CardLook.travel(reduced:!moving),value:cycle.step)
+            VStack(spacing:4) {
+                CardNumber(run:run,value:left,role:.figure,color:ClockInk.white,quiet:ClockInk.gray) {ClockMath.mmss($0)}
+                    // A phase of a hundred minutes or more has more digits than the ring has room.
+                    .scaleEffect(text.count>5 ? 0.82:1)
+                    .modifier(SecondBeat(count:beat)).animation(beat>0 ? CardLook.motion(.arrive,reduced:!moving):nil,value:beat)
+                Text(orbitText("Tur","Round")+" \(round) / \(cycle.rounds)").cardText(.note,ClockInk.gray)
+            }.opacity(done ? 0:1)
+            if done {RoundDone().transition(.opacity)}
+        }
+        .onChange(of:Moment(step:cycle.step,left:cycle.remaining)) {old,new in
+            guard moving,running,Moment.completed(old,new) else{return}
+            withAnimation(CardLook.motion(.press,reduced:false)) {done=true}
+        }
+        .task(id:done) {
+            guard done else{return}
+            try? await Task.sleep(for:.seconds(1.6))
+            withAnimation(CardLook.motion(.change,reduced:false)) {done=false}
+        }
+    }
+}
+
+/// A ring that closes and a check that draws itself, once for something that is finished.
+struct RoundDone:View {
+    @State private var ring=0.0
+    @State private var check=0.0
+    var body:some View {
+        ZStack {
+            Circle().trim(from:0,to:ring).stroke(ClockInk.mint,style:.init(lineWidth:3,lineCap:.round))
+                .rotationEffect(.degrees(-90)).padding(20)
+            CheckMark().trim(from:0,to:check).stroke(ClockInk.mint,style:.init(lineWidth:4,lineCap:.round,lineJoin:.round))
+                .frame(width:32,height:25)
+        }
+        .onAppear {
+            withAnimation(.timingCurve(0.77,0,0.175,1,duration:0.45)) {ring=1}
+            withAnimation(CardLook.motion(.arrive,reduced:false)?.delay(0.3)) {check=1}
+        }.accessibilityHidden(true)
+    }
+}
+
+/// One small beat for every whole step of `count`, however it gets there.
+struct SecondBeat:ViewModifier,Animatable {
+    var count:Double
+    var animatableData:Double {get{count} set{count=newValue}}
+    /// The last ten seconds count one each, all others nothing.
+    nonisolated static func count(_ left:Double)->Double {(1...10).contains(left) ? 11-left:0}
+    nonisolated static func size(_ count:Double)->Double {1+0.06*sin(.pi*(count-count.rounded(.down)))}
+    func body(content:Content)->some View {content.scaleEffect(Self.size(count))}
+}
+
+private struct PhaseRing:View,Animatable {
+    var fraction:Double
+    /// Where the arrival of the card stands. The marks grow one after the other.
+    var run:Double
     let accent:Color
+    var animatableData:AnimatablePair<Double,Double> {
+        get{.init(fraction,run)}
+        set{(fraction,run)=(newValue.first,newValue.second)}
+    }
     var body:some View {
         Canvas {ctx,size in
             let center=CGPoint(x:size.width/2,y:size.height/2)
-            let radius=min(size.width,size.height)/2-2
-            for i in 0..<60 where i%15 != 14 {
-                let angle=Double(i)*Double.pi/30
+            let radius=min(size.width,size.height)/2-1.25
+            for i in 0..<60 {
+                let share=CardArrival.share(run,i,of:60)
+                guard share>0 else{continue}
+                let angle=Double(i)*Double.pi/30,length:CGFloat=(i%5==0 ? 11:7)*share
                 func point(_ r:CGFloat)->CGPoint {
                     CGPoint(x:center.x+r*sin(angle),y:center.y-r*cos(angle))
                 }
                 var path=Path()
-                path.move(to:point(radius-(i%5==0 ? 11:7)))
+                path.move(to:point(radius-length))
                 path.addLine(to:point(radius))
-                let coverage=min(1,max(0,fraction*60-Double(i)))
-                let color=coverage>0 ? accent.opacity(0.36+coverage*0.64):ClockInk.track
-                ctx.stroke(path,with:.color(color),style:StrokeStyle(lineWidth:i%5==0 ? 3.5:2.1,lineCap:.round))
+                let style=StrokeStyle(lineWidth:2.5,lineCap:.round),coverage=min(1,max(0,fraction*60-Double(i)))
+                ctx.stroke(path,with:.color(ClockInk.track),style:style)
+                if coverage>0 {ctx.stroke(path,with:.color(accent.opacity(coverage)),style:style)}
             }
         }.accessibilityHidden(true)
     }
@@ -680,7 +764,7 @@ private struct WaveIn:ViewModifier,Animatable {
 /// its plate change on the way, so one action becomes the next one.
 struct CounterButton:View {
     let icon:String
-    /// A button without a word is a square. What it does is in the hint.
+    /// A button without a word is a square, one with an empty word only fills its room. What it does is in the hint.
     var title:String?
     let hint:String
     var main=false
@@ -708,7 +792,7 @@ struct CounterButton:View {
         Button(action:action) {
             HStack(spacing:6) {
                 if let playing {PlayMark(bars:playing ? 1:0).frame(width:11,height:12)} else {Image(systemName:icon)}
-                if let title {Text(title).lineLimit(1).minimumScaleFactor(0.8)}
+                if let title,!title.isEmpty {Text(title).lineLimit(1).minimumScaleFactor(0.8)}
             }
             .font(.system(size:13,weight:.semibold)).contentTransition(.opacity)
             .foregroundStyle(main ? ClockInk.black:ClockInk.white)
