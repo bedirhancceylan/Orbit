@@ -71,7 +71,7 @@ struct WorkMenu: View {
             .focused($focused)
             .overlay {
                 Image(systemName: "ellipsis").font(.system(size: size.symbol, weight: .medium)).foregroundStyle(WorkInk.white)
-                    .frame(width: size.drawn, height: size.drawn).background(over ? WorkInk.track : WorkInk.plate, in: CardLook.corner(size.drawn))
+                    .frame(width: size.drawn, height: size.drawn).workPlate(over ? WorkInk.track : WorkInk.plate, height: size.drawn)
                     .opacity(shown || over || focused ? 1 : 0)
                     .animation(CardLook.motion(.press, reduced: still || reduced), value: over)
                     .allowsHitTesting(false).accessibilityHidden(true)
