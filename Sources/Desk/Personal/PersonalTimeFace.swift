@@ -1,36 +1,26 @@
 import SwiftUI
 
+/// A dial and the time beside it. They are laid out in the points of the card and shown on its sheet.
 struct PersonalTimeFace: View {
     let date: PersonalDateModel
     let reduced: Bool
 
-    // Keep the smaller period marker in its localized position (ÖS 2:05 / 2:05 PM).
-    private var displayClock: AttributedString {
-        var text = AttributedString(date.localTime)
-        if date.twelve, let marker = text.range(of: date.meridiem) {
-            text[marker].font = Font.system(size: 11, weight: .bold)
-        }
-        return text
-    }
-
     var body: some View {
-        let city = date.zoneLabel
-        HStack(spacing: 13) {
+        let city = date.zoneLabel, size = ClockFigure.size(dial: true, seconds: false, twelveHour: date.twelve)
+        let day = city == nil ? date.shortDate : date.format.date(date.date, zone: date.calendar.timeZone, template: "EEE d MMM")
+        HStack(spacing: 16) {
             PersonalTick(date: date, reduced: reduced)
                 .id(date.calendar.timeZone.secondsFromGMT(for: date.date))
-                .frame(width: 96, height: 96)
+                .frame(width: 96, height: 96).scaleEffect(128.0 / 96).frame(width: 128, height: 128)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(city ?? date.weekDay).font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1).minimumScaleFactor(0.78).foregroundStyle(Color.rgb(0x97e8fa))
-                Text(displayClock).font(.system(size: 32, weight: .bold, design: .rounded))
-                    .lineLimit(1).monospacedDigit().minimumScaleFactor(0.78)
-                Text(city == nil ? date.shortDate : date.format.date(date.date, zone: date.calendar.timeZone, template: "EEE d MMM"))
-                    .font(.system(size: 13.5, weight: .medium)).opacity(0.85)
-                    .lineLimit(1).minimumScaleFactor(0.78)
-            }
-            .frame(width: 116, height: 93, alignment: .leading)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(city ?? date.weekDay).cardText(.label)
+                ClockFigure(text: date.localTime, size: size, moving: !reduced)
+                Text(day).cardText(.label)
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.horizontal, CardLook.inset).frame(width: WidgetSize.width, height: WidgetSize.wide.height)
+        .scaleEffect(1 / WidgetSize.sheetZoom)
         .frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
         .accessibilityElement(children: .combine)
     }
@@ -60,19 +50,14 @@ private struct PersonalPlate: View {
     var body: some View {
         Canvas { context, size in
             let c = size.width/2
-            let plate = Path(ellipseIn: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1))
-            let depth = Gradient(colors: [Color.rgb(0x2b3d5c), .rgb(0x141c34), .rgb(0x0e1120)])
-            context.fill(plate, with: .radialGradient(depth, center: CGPoint(x: c-16, y: c-14),
-                                                       startRadius: 1, endRadius: 68))
-            context.stroke(plate, with: .color(.white.opacity(0.19)), lineWidth: 1.1)
+            context.fill(Path(ellipseIn: CGRect(origin: .zero, size: size)), with: .color(Color.rgb(CardLook.raised)))
             for i in 0..<60 {
                 let major = i.isMultiple(of: 5), angle = 2 * .pi * Double(i)/60
-                let tint: Color = i == 0 ? PersonalHands.amber : major ? .white : .white.opacity(0.52)
                 func end(_ radius: CGFloat) -> CGPoint { CGPoint(x: c + sin(angle)*radius, y: c - cos(angle)*radius) }
                 var mark = Path()
-                mark.move(to: end(major ? 35 : 39.5))
+                mark.move(to: end(major ? 36 : 39.5))
                 mark.addLine(to: end(42))
-                context.stroke(mark, with: .color(tint), style: StrokeStyle(lineWidth: major ? 2.3 : 0.85, lineCap: .round))
+                context.stroke(mark, with: .color(PersonalHands.hand.opacity(major ? 1 : 0.3)), style: StrokeStyle(lineWidth: major ? 1.6 : 0.8, lineCap: .round))
             }
         }
     }
@@ -89,14 +74,10 @@ private struct PersonalDial: View {
             let seconds = Double(parts.second ?? 0)
             let minutes = Double(parts.minute ?? 0) + seconds/60
             let hours = Double(parts.hour ?? 0)*5 + minutes/12
-            let mint = PersonalHands.mint
-            let amber = PersonalHands.amber
             var orbit = Path()
             orbit.addArc(center: center, radius: c-1.5, startAngle: .degrees(-90),
                          endAngle: .degrees(seconds*6-90), clockwise: false)
-            context.stroke(orbit, with: .linearGradient(Gradient(colors: [PersonalHands.violet,mint]),
-                                                         startPoint: .zero, endPoint: CGPoint(x: c*2, y: c*2)),
-                           style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+            context.stroke(orbit, with: .color(PersonalHands.now), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
             func end(_ mark: Double, _ radius: CGFloat) -> CGPoint {
                 let angle = 2 * .pi * mark/60
                 return CGPoint(x: c + sin(angle)*radius, y: c - cos(angle)*radius)
@@ -107,10 +88,10 @@ private struct PersonalDial: View {
                 path.addLine(to: b)
                 context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
             }
-            line(center, end(hours,23), .white, 4.25)
-            line(center, end(minutes,34), mint, 2.8)
-            line(end(seconds,-8), end(seconds,37), amber, 1.35)
-            context.fill(Path(ellipseIn: CGRect(x: c-4,y: c-4,width: 8,height: 8)), with: .color(amber))
+            line(center, end(hours,23), PersonalHands.hand, 4.25)
+            line(center, end(minutes,34), PersonalHands.hand, 2.8)
+            line(end(seconds,-8), end(seconds,37), PersonalHands.now, 1.35)
+            context.fill(Path(ellipseIn: CGRect(x: c-4,y: c-4,width: 8,height: 8)), with: .color(PersonalHands.now))
             context.fill(Path(ellipseIn: CGRect(x: c-1.8,y: c-1.8,width: 3.6,height: 3.6)), with: .color(.black))
         }
     }
