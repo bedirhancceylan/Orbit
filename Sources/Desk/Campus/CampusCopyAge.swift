@@ -55,9 +55,9 @@ struct CampusCopyButton:View {
     }
     private func words(_ size:CGFloat) -> some View {
         HStack(spacing:4) {
-            Text(title).font(.system(size:size,weight:.semibold)).monospacedDigit()
+            Text(title).font(.system(size:size,weight:.medium)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.75)
-            Image(systemName:"arrow.clockwise").font(.system(size:size-2,weight:.bold)).accessibilityHidden(true)
+            Image(systemName:"arrow.clockwise").font(.system(size:size-2,weight:.medium)).accessibilityHidden(true)
         }
     }
 }

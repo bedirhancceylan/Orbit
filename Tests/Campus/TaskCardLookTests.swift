@@ -48,6 +48,15 @@ import XCTest
         XCTAssertEqual(Set([InkTask(title:"A",course:"",id:"1"),InkTask(title:"A",course:"",id:"2")].map(\.key)).count,2)
     }
 
+    /// The books rise as a wave and nobody waits on the way down. With less motion they stay.
+    func testTheBooksHopOnlyWithMotion() {
+        for i in 0..<3 {
+            XCTAssertNil(InkTaskList.hop(i,-5,reduced:true))
+            XCTAssertNotNil(InkTaskList.hop(i,-5,reduced:false))
+            XCTAssertEqual(InkTaskList.hop(i,0,reduced:false),CardLook.motion(.change,reduced:false))
+        }
+    }
+
     func testEveryFinishedTaskFillsOneStep() {
         let room=CGRect(x:0,y:0,width:280,height:4),width=(room.width-2*TaskSteps.gap)/3
         func end(_ done:Double,_ run:Double=1) -> CGFloat {TaskSteps(done:done,run:run,count:3).path(in:room).boundingRect.maxX}
