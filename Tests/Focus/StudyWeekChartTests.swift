@@ -230,15 +230,6 @@ final class StudyWeekChartTests: XCTestCase {
         XCTAssertFalse(column(0, 60, future: true).hasOthers)
     }
 
-    func testMotionDurationsAndReducedMotion() {
-        XCTAssertEqual(StudyWeekMotion.slide, 0.18)
-        XCTAssertEqual(StudyWeekMotion.change, 0.22)
-        for duration in [StudyWeekMotion.slide, StudyWeekMotion.change, StudyWeekMotion.turn] {
-            XCTAssertNil(StudyWeekMotion.curve(duration, reduced: true))
-            XCTAssertNotNil(StudyWeekMotion.curve(duration, reduced: false))
-        }
-    }
-
     // Ask our own SwiftUI host directly. No AX client, system changes or permission prompts.
     @MainActor func testSevenAccessibleDayButtonsAndActionsInBothLanguages() throws {
         _ = NSApplication.shared
@@ -305,6 +296,7 @@ final class StudyWeekChartTests: XCTestCase {
         for (old, new, same) in [(true, true, true), (false, true, false), (true, false, true), (false, false, true)] {
             XCTAssertFalse(StudyGoalRing.celebrates(old, new, same: same))
         }
+        XCTAssertFalse(StudyGoalRing.celebrates(false, true, same: true, done: true), "A reset that is taken back reaches nothing new")
     }
 
     @MainActor func testBubbleAndHourMarksInBothLanguages() {

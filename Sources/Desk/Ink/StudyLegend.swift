@@ -38,21 +38,29 @@ struct StudyChipRow<Content: View>: View {
 /// The topics of the chosen day in the order in which they were studied. One
 /// click keeps a topic bright in the whole week.
 struct StudyLegend: View {
+    /// Around the words of a topic. The first dot stands at the edge of the text, its plate goes beyond it.
+    private static let rim: CGFloat = 6
     let shares: [StudyShare]
     let palette: StudyPalette
     @Binding var chosen: String?
+    @State private var over: String?
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         StudyChipRow { ForEach(shares) { chip($0) } }
-            .font(.system(size: 12, weight: .semibold))
-            .animation(reduced ? nil : .easeOut(duration: 0.18), value: chosen)
+            .padding(.horizontal, -Self.rim)
+            .animation(CardLook.motion(.change, reduced: reduced), value: chosen)
+            .animation(CardLook.motion(.press, reduced: reduced), value: over)
     }
 
     private func chip(_ share: StudyShare) -> some View {
         let on = chosen == share.id, name = StudyTopic.title(share.topic)
         let hint = on ? orbitText("Tüm konuları göster", "Show every topic") : orbitText("Haftada öne çıkar", "Highlight in the week")
         return Button { chosen = on ? nil : share.id } label: { face(share, name: name, on: on) }
+            .onHover { inside in
+                if inside { over = share.id } else if over == share.id { over = nil }
+            }
             .help(name + " · " + hint)
             .accessibilityLabel(name + ", " + StudyTime.spoken(share.seconds))
             .accessibilityHint(hint)
@@ -62,12 +70,14 @@ struct StudyLegend: View {
     private func face(_ share: StudyShare, name: String, on: Bool) -> some View {
         HStack(spacing: 5) {
             StudyDot(slot: palette[share.topic])
-            Snug(limit: 104) { Text(verbatim: name).lineLimit(1).truncationMode(.tail) }
-            Text(StudyTime.short(share.seconds)).monospacedDigit().foregroundStyle(.white.opacity(0.7)).fixedSize()
+            Snug(limit: 104) { Text(verbatim: name).cardText(.label, InkColor.hex(CardLook.text), minimum: 1).truncationMode(.tail) }
+            Text(StudyTime.short(share.seconds)).cardText(.label).fixedSize()
         }
-        .padding(.horizontal, 9).frame(height: 26)
-        .background(.white.opacity(on ? 0.2 : 0.08), in: Capsule(style: .circular))
-        .overlay { Capsule(style: .circular).strokeBorder(.white.opacity(on ? 0.55 : 0), lineWidth: 1) }
-        .contentShape(Capsule())
+        .padding(.horizontal, Self.rim).frame(height: 20)
+        .background(InkColor.hex(on ? CardLook.active : CardLook.raised).opacity(on || over == share.id ? 1 : 0), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(InkColor.hex(CardLook.text), lineWidth: 1).opacity(on && contrast == .increased ? 1 : 0)
+        }
+        .frame(height: 24).contentShape(Rectangle())
     }
 }
