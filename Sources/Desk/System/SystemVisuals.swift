@@ -79,7 +79,7 @@ private struct ReadingChange<Value: Equatable>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .contentTransition(reduced || !numbers ? .identity : .numericText())
+            .contentTransition(reduced || !numbers ? .identity : .number)
             .animation(reduced ? nil : .easeOut(duration: 0.18), value: value)
     }
 }

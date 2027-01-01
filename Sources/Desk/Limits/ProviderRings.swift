@@ -75,7 +75,7 @@ struct LimitRingData {
     func current(at date: Date) -> Bool {
         guard actionTitle == nil else { return false }
         guard let measured else { return true }
-        return date >= measured && date.timeIntervalSince(measured) < 900
+        return LimitReading.holds(measured, at: date)
     }
 }
 

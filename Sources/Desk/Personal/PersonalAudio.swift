@@ -34,7 +34,7 @@ struct PersonalAudio:View {
             HStack(spacing: 6) {
                 Text(verbatim: number)
                     .font(.system(size: 23, weight: .semibold, design: .rounded)).monospacedDigit()
-                    .contentTransition(reduced ? .identity : .numericText(value: Double(value)))
+                    .contentTransition(reduced ? .identity : .number)
                     .accessibilityLabel(orbitText("Ses seviyesi", "Volume") + " " + number)
                 if !canAdjust && !tile.isPreview {
                     Image(systemName: "lock.fill")

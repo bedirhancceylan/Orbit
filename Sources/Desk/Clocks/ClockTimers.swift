@@ -280,7 +280,7 @@ extension ClockTile {
                             VStack(spacing:0) {
                                 Text(main ? String(state.values[i]):String(format:"%02d",state.values[i]))
                                     .clockType(main ? 43:25,main ? C.white:C.gray,.semibold,minimum:0.42)
-                                    .contentTransition(moving ? .numericText(countsDown:true):.identity)
+                                    .contentTransition(moving ? .number:.identity)
                                     .animation(moving ? .easeOut(duration:0.18):nil,value:state.values[i])
                                     .frame(height:main ? 50:36)
                                 Text(state.name(i)).clockType(13,main ? C.gold:C.gray,.medium)
