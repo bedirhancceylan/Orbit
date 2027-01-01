@@ -567,10 +567,11 @@ def typing(card, navigation_on, check):
     before = typist.text()
     card.click(*middle(card.find(ADD_LINK, ("AXButton",)), "the plus"))
     time.sleep(0.6)
-    tool("type", "https")
+    # The empty field calls itself https://…, so these letters are others.
+    tool("type", "deneme")
     time.sleep(0.4)
     typed, got = next((words(row) for row in card.list() if row["role"] == "AXTextField"), "no field"), leaked(typist, before)
-    told("typing after a click on the plus", "https in the field, nothing in TextEdit", f"field “{typed[:40]}”, TextEdit got “{got}”", "https" in typed and not got)
+    told("typing after a click on the plus", "deneme in the field, nothing in TextEdit", f"field “{typed[:40]}”, TextEdit got “{got}”", "deneme" in typed and not got)
     card.picture(f"{kind} field")
     card.leave(f"{kind}: Esc closes the line, Esc again leaves the card", check, times=2)
     # The calculator goes on with the keys after a click on its own.
@@ -616,6 +617,26 @@ def typing(card, navigation_on, check):
     told("a day of the study chart, then →", f"{names[2]}, then {names[3]}, keys in the card", f"{words(first)[:40] or 'nothing'}, then {words(second)[:40] or 'nothing'}, keys {'in the card' if gone else 'in TextEdit'}",
          gone and words(first).startswith(names[2]) and words(second).startswith(names[3]))
     card.leave(f"{kind}: Esc on the study chart", check)
+    # The bars of a website are one chart and no row of days. Prices and revenue are built like them.
+    goal = lambda: card.open(layout("clock", 27, INK, sessions=[(day(1) + 3 * 86400 + 36000, 35, "CS 310")]), ready=GOAL)
+    hosts(QUIET, "127.0.0.1 orbit-keys.example")
+    card.open(layout("uptime", options={"publicSource": "https://orbit-keys.example/"}), ready="^(Bağlan|Connect)$")
+    card.click(*middle(card.find("^(Bağlan|Connect)$", ("AXButton",)), "Bağlan"))
+    bars = "Son 24 aralık|Last 24 intervals"
+    if not card.wait(lambda: card.find(bars), 20):
+        raise Stop("the website shows no bars")
+    time.sleep(1)
+    typist.front()
+    card.click(*middle(card.find(bars), "the bars"))
+    time.sleep(0.5)
+    card.press(LEFT)
+    time.sleep(0.3)
+    row = card.focus()
+    gone = not typist.hears()
+    card.picture(f"{kind} website")
+    told("the bars of a website, then ←", "the bars have the keys", f"{words(row)[:40] or 'nothing'}, keys {'in the card' if gone else 'in TextEdit'}", gone and says(row, bars))
+    card.leave(f"{kind}: Esc leaves the bars, Esc again the card", check, times=2)
+    goal()
     # A popover closes with Esc, and only the next Esc leaves the card.
     typist.front()
     windows = lambda: len(tool("card", card.process).get("others") or [])

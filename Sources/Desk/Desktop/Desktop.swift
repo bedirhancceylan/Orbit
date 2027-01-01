@@ -109,6 +109,10 @@ final class DeskPanel: NSPanel {
     private weak var lender:NSWindow?
     /// The keys came only for what opened on this card. They go back when that closes.
     private var lent=false
+    /// What had the focus then. AppKit offers the first chart of a card the focus by itself.
+    private weak var offered:NSResponder?
+    /// The popover of the card that is open.
+    private weak var popover:NSPopover?
     /// Somebody has clicked this card or brought the keys to it since it came on the screen.
     private var visited=false
     /// The card that was pressed or got the keys last. What opens there asks for the keys through it.
@@ -142,6 +146,7 @@ final class DeskPanel: NSPanel {
         center.addObserver(self,selector:#selector(questionOpens),name:NSWindow.willBeginSheetNotification,object:self)
         center.addObserver(self,selector:#selector(openedClosed),name:NSWindow.didEndSheetNotification,object:self)
         center.addObserver(self,selector:#selector(popoverOpened),name:NSPopover.didShowNotification,object:nil)
+        center.addObserver(self,selector:#selector(popoverClosed),name:NSPopover.didCloseNotification,object:nil)
         chrome.refresh(desk,tile.id)
         let host = DesktopHost(rootView: DesktopFace(tile:tile,desk:desk,chrome:chrome))
         host.sizingOptions = []
@@ -390,6 +395,7 @@ final class DeskPanel: NSPanel {
         if !isKeyWindow {lent=false}
         guard !DeskKeys.late(press:press,key:Self.sinceKey()),bringKeys(asked:true) else{return false}
         lent=true
+        offered=firstResponder
         return true
     }
     /// The card is the key window again once what lay above it has closed. What a choice there opened next, like a text,
@@ -398,7 +404,7 @@ final class DeskPanel: NSPanel {
         guard lent else{return}
         DispatchQueue.main.asyncAfter(deadline:.now()+0.1) {[weak self] in
             guard let self,lent else{return}
-            let focused=firstResponder !== self && firstResponder !== contentView
+            let focused=firstResponder !== self && firstResponder !== contentView && firstResponder !== offered
             guard DeskKeys.spare(navigation:Self.navigation(),key:isKeyWindow,open:holdsOpen || NSApp.modalWindow != nil,
                                  focused:focused,dragging:hasDrag) else{return}
             lent=false
@@ -417,9 +423,23 @@ final class DeskPanel: NSPanel {
     }
     @objc private func questionOpens() {opens()}
     @objc private func popoverOpened(_ note:Notification) {
-        guard let child=(note.object as? NSPopover)?.contentViewController?.view.window,child.parent===self,
-              !child.isKeyWindow,opens() else{return}
-        child.makeKey()
+        guard let opened=note.object as? NSPopover,let child=opened.contentViewController?.view.window,child.parent===self else{return}
+        popover=opened
+        guard !child.isKeyWindow else{return}
+        if !isKeyWindow {opens()}
+        if isKeyWindow,Self.types(in:child.contentView) {child.makeKey()}
+    }
+    @objc private func popoverClosed(_ note:Notification) {
+        guard let closed=note.object as? NSPopover,closed===popover else{return}
+        popover=nil
+        openedClosed()
+    }
+    /// Whether there is a field to type in.
+    private static func types(in view:NSView?)->Bool {
+        guard let view else{return false}
+        if let field=view as? NSTextField,field.isEditable {return true}
+        if let text=view as? NSTextView,text.isEditable {return true}
+        return view.subviews.contains{types(in:$0)}
     }
 
     override func becomeKey() {
@@ -593,6 +613,12 @@ final class DeskPanel: NSPanel {
 
     /// What is open on the card has had the key by now. A card never closes with it.
     override func cancelOperation(_ sender:Any?) {
+        // Without keyboard navigation AppKit gives a popover the keys only for a text. Any other one leaves them here,
+        // and nobody else closes it with Esc.
+        if attachedSheet==nil,let popover,popover.isShown {
+            popover.performClose(sender)
+            return
+        }
         let way=DeskKeys.escape(open:holdsOpen,typing:firstResponder is NSText,navigation:Self.navigation())
         guard way != .stays else{return}
         if firstResponder is NSText {makeFirstResponder(nil)}

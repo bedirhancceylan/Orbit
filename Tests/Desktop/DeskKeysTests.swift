@@ -257,6 +257,30 @@ final class DeskKeysTests:XCTestCase {
             XCTAssertEqual(returned,1)
         }
     }
+    @MainActor func testEscClosesAPopoverWithoutKeyboardNavigation() throws {
+        for field in [nil,NSTextField(string:"")] {
+            try card(navigation:false) {first,_ in
+                try click(first)
+                let popover=NSPopover(),page=NSViewController()
+                page.view=NSView(frame:CGRect(x:0,y:0,width:80,height:40))
+                if let field {page.view.addSubview(field)}
+                popover.contentViewController=page
+                popover.animates=false
+                popover.show(relativeTo:CGRect(x:0,y:0,width:20,height:20),of:try XCTUnwrap(first.contentView),preferredEdge:.maxY)
+                defer {popover.close()}
+                RunLoop.main.run(until:Date()+0.4)
+                let window=try XCTUnwrap(page.view.window)
+                guard first.isKeyWindow || window.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
+                XCTAssertEqual(window.isKeyWindow,field != nil,"Only a text takes the keys from the card")
+                if field==nil {
+                    first.cancelOperation(nil)
+                    RunLoop.main.run(until:Date()+0.4)
+                    XCTAssertFalse(popover.isShown)
+                    XCTAssertEqual(returned,1,"The app in front")
+                }
+            }
+        }
+    }
     @MainActor func testAQuestionThatComesLateTakesNoKeys() throws {
         try card(navigation:false) {first,_ in
             try click(first)

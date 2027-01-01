@@ -53,6 +53,13 @@ extension View {
     func takesKeys(_ live:Bool=true)->some View {
         background {if live {KeyMarker().allowsHitTesting(false).accessibilityHidden(true)}}
     }
+    /// The arrows go on from a click, with and without keyboard navigation. The card has just got the keys with the same
+    /// click and marks nothing then, so the chart takes the focus after that.
+    func takesKeys(_ focus:FocusState<Bool>.Binding,_ live:Bool=true)->some View {
+        takesKeys(live).simultaneousGesture(TapGesture().onEnded {
+            DispatchQueue.main.async {focus.wrappedValue=true}
+        },including:live ? .all:.subviews)
+    }
 }
 
 /// A consistent native control for all desktop sliders. Discrete steps do not
