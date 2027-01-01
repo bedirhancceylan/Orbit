@@ -1,11 +1,15 @@
+import AppKit
 import SwiftUI
 
-/// The views of one chart. It stands right above what it changes and its light slides to
+/// The views of one chart. It stands right above what it changes and its plate slides to
 /// the chosen side. It is quiet, so the large number of the card stays the first thing seen.
 struct CardSwitch: View {
     static let height: CGFloat = 24
     let names: [String]
     @Binding var chosen: Int
+    /// 28 where the card has the room.
+    var height = Self.height
+    @State private var over: Int?
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.workStill) private var still
 
@@ -13,25 +17,31 @@ struct CardSwitch: View {
     static func side(_ width: CGFloat, of count: Int) -> CGFloat { max(0, width - 4) / CGFloat(max(1, count)) }
 
     var body: some View {
+        let corner = height / 4 + 2
         GeometryReader { room in
             let side = Self.side(room.size.width, of: names.count)
             HStack(spacing: 0) {
-                ForEach(names.indices, id: \.self) { index in part(index).frame(width: side, height: Self.height - 4) }
+                ForEach(names.indices, id: \.self) { index in part(index).frame(width: side, height: height - 4) }
             }.background(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 6.5, style: .continuous).fill(WorkInk.white.opacity(0.2))
+                RoundedRectangle(cornerRadius: corner - 2, style: .continuous).fill(WorkInk.track)
                     .frame(width: side).offset(x: side * CGFloat(chosen))
             }.padding(2)
-        }.frame(height: Self.height)
-            .background(WorkInk.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8.5, style: .continuous))
+        }.frame(height: height)
+            .background(WorkInk.plate, in: RoundedRectangle(cornerRadius: corner, style: .continuous))
             // The press goes straight to the switch. It does not wait for a drag of the card.
             .widgetInput()
     }
     private func part(_ index: Int) -> some View {
-        Button { withAnimation(still || reduced ? nil : .spring(duration: 0.26, bounce: 0.1)) { chosen = index } } label: {
-            Text(verbatim: names[index]).font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(chosen == index ? WorkInk.white : WorkInk.gray)
+        Button {
+            withTransaction(PagePassage.change(still: still || reduced, after: NSApp?.currentEvent?.type)) { chosen = index }
+        } label: {
+            Text(verbatim: names[index]).font(.system(size: 12, weight: .medium))
+                .foregroundStyle(chosen == index || over == index ? WorkInk.white : WorkInk.gray)
                 .lineLimit(1).minimumScaleFactor(0.85).padding(.horizontal, 3)
                 .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityAddTraits(chosen == index ? .isSelected : [])
+        }.buttonStyle(CardPress()).accessibilityAddTraits(chosen == index ? .isSelected : [])
+            .onHover { inside in
+                if inside { over = index } else if over == index { over = nil }
+            }
     }
 }

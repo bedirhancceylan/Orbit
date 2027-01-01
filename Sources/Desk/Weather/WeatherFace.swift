@@ -194,7 +194,7 @@ private struct HourTrack: View {
     private var drawing: some View {
         let plot = self.plot, picked = self.picked
         return ZStack(alignment: .topLeading) {
-            HourCurve(plot: plot).id(hours.map(\.value)).transition(.opacity)
+            HourCurve(plot: plot, lineWidth: 2, fill: 0, ink: WorkInk.gray).id(hours.map(\.value)).transition(.opacity)
             if let picked {
                 let top = plot.points[picked]?.y ?? 48
                 Rectangle().fill(WorkInk.white.opacity(0.35)).frame(width: 1, height: plot.floor - top).position(x: plot.x(picked), y: (top + plot.floor) / 2)
@@ -207,11 +207,13 @@ private struct HourTrack: View {
         }
         .frame(width: 288, height: Self.height).workChange(plot)
     }
-    /// The dot, the degrees above it and the hour below the curve.
+    /// The degrees above the line and the hour below it.
     @ViewBuilder private func mark(_ hour: Int, _ plot: HourPlot, strong: Bool) -> some View {
         let x = plot.x(hour), point = plot.points[hour], inside = min(260, max(28, x))
-        if let point {
-            Circle().fill(WorkInk.white).frame(width: 8, height: 8).overlay { Circle().stroke(WorkInk.ice, lineWidth: 1.5) }.position(point)
+        // Only now and a picked hour have a mark. An old reading has no now.
+        if let point, strong || hour == 0 {
+            if !strong { Rectangle().fill(WorkInk.white.opacity(0.35)).frame(width: 1, height: plot.floor - point.y).position(x: x, y: (point.y + plot.floor) / 2) }
+            Circle().fill(hour == 0 && start == nil ? WorkInk.mint : strong ? WorkInk.white : WorkInk.gray).frame(width: 8, height: 8).position(point)
         }
         Text(verbatim: PlaceText.degrees(hours[hour].value)).workType(13, WorkInk.white, .semibold).monospacedDigit().fixedSize()
             .position(x: strong ? inside : x, y: (point?.y ?? 62) - 14)
