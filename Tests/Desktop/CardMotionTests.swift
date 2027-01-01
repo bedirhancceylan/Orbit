@@ -81,6 +81,21 @@ final class CardMotionTests: XCTestCase {
         XCTAssertEqual(end(1.04), 280, accuracy: 0.01)
     }
 
+    // MARK: Temperature
+
+    /// A tool as it lies on its card, with the distance that the card keeps around it.
+    @MainActor private func tool(_ kind: Kind, _ data: MeterReadings, heat: String = "") -> some View {
+        SensorTool(kind: kind, data: data, heat: .constant(heat), refresh: {}).padding(WidgetSize.inset).background(InkColor.hex(CardLook.ground))
+    }
+    @MainActor func testTheTemperatureKeepsItsDistanceToTheEdge() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            for source in ["battery", "cpu", "gpu"] { Self.check(try Self.ink(tool(.temperature, SystemPreview.sample, heat: source)), "temperature \(source) \(english)") }
+        }
+    }
+
     @MainActor func testTheBatteryKeepsItsDistanceToTheEdge() throws {
         for english in [false, true] {
             let previous = OrbitLanguage.snapshot
