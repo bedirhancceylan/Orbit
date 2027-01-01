@@ -242,7 +242,9 @@ struct InkSurface: View {
             case .network(let frame):
                 NetworkTrafficFace(frame: frame, style: .ink)
             case let .empty(.upcoming,message,option):
-                InkPrompt(title:message,detail:orbitText("Bugün için bir kayıt ekle.","Add an event for today."),button:option,action:action)
+                let words=message.split(separator:"\n",maxSplits:1).map(String.init)
+                InkPrompt(title:words.first ?? "",detail:words.count>1 ? words[1]:orbitText("Bugün için bir kayıt ekle","Add an event for today"),
+                          button:option,action:action)
             case let .empty(kind,message,option):
                 VStack(alignment:.leading,spacing:4) {
                     Text(kind.name).cardText(.title)
