@@ -371,7 +371,8 @@ struct InkSurface: View {
                 .accessibilityElement().accessibilityLabel(orbitText("Parça konumu","Track position"))
                 .accessibilityValue("\(Int(position*100))%")
                 .accessibilityAdjustableAction{action(.seek(min(1,max(0,position+($0 == .increment ? 0.05:-0.05)))))}
-                .widgetInput().position(x:231,y:89)
+                // The keyboard never stands here, so it can rest at once.
+                .disabled(resting).widgetInput().position(x:231,y:89)
         }
         control("backward.end.fill",orbitText("Önceki","Previous"),180,130,39,C.white,.clear,.previous)
         control(playing ? "pause.fill":"play.fill",playing ? orbitText("Duraklat","Pause"):orbitText("Oynat","Play"),230,130,36,C.black,C.red,.toggle)
