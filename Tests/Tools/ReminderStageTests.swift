@@ -175,4 +175,20 @@ final class ReminderStageTests: XCTestCase {
             XCTAssertTrue(words.contains(first), words)
         }
     }
+
+    /// The check is complete before the text begins to go, and the next one waits for both.
+    func testOnlyAFinishedReminderLeavesWithACheck() {
+        for value in stride(from: -1.0, through: 1, by: 0.05) {
+            let plain = ReminderMove.parts(value, finished: false), done = ReminderMove.parts(value, finished: true)
+            XCTAssertEqual(plain.check, 0)
+            if value < 0 { XCTAssertEqual(done.check, 0, "A text that comes has nothing to check") }
+            if done.check > 0, done.check < 1 { XCTAssertEqual(done.text, 1, accuracy: 1e-9) }
+        }
+        for finished in [false, true] {
+            XCTAssertEqual(ReminderMove.parts(0, finished: finished).text, 1)
+            XCTAssertEqual(ReminderMove.parts(0, finished: finished).check, 0)
+            XCTAssertEqual(ReminderMove.parts(1, finished: finished).text, 0, accuracy: 1e-9)
+            XCTAssertEqual(ReminderMove.parts(-1, finished: finished).text, 0, accuracy: 1e-9)
+        }
+    }
 }

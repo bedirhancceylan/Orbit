@@ -67,112 +67,160 @@ struct MountedVolume: Equatable {
     }
 }
 
+/// Names for the rows of a list. Two of the same kind keep two names, so a row that comes or leaves moves its neighbours.
+enum RowKeys {
+    static func unique(_ keys: [String]) -> [String] {
+        var seen = [String: Int]()
+        return keys.map { key in
+            let before = seen[key, default: 0]
+            seen[key] = before + 1
+            return before == 0 ? key : key + " #" + String(before)
+        }
+    }
+}
+
+/// One row of a list that comes as a wave, with the first one in the lead.
+struct RowWave: ViewModifier, Animatable {
+    /// Where the arrival of the card stands.
+    var run: Double
+    let index: Int
+    let count: Int
+    var animatableData: Double {
+        get { run }
+        set { run = newValue }
+    }
+    func body(content: Content) -> some View {
+        let share = CardArrival.share(run, index, of: count)
+        content.opacity(share).offset(y: 8 * (1 - share))
+    }
+}
+
 struct SensorStorage: View {
     let data: MeterReadings
     let compact: Bool
     @State private var page = 0
     @State var selection: MountedVolume?
     @State private var failed = false
+    @State private var way = PageWay()
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var p: SystemPalette { .init(scheme) }
     private var count: Int { (data.disks.count + 1) / 2 }
+    private var first: Int { max(0, min(count - 1, page)) * 2 }
     private var current: MeterReadings.Disk? {
         guard let selection else { return nil }
         return data.disks.first(where: selection.matches)
     }
+    /// Less than a tenth is free, which is worth a look.
+    nonisolated static func scarce(_ free: Double?) -> Bool { free.map { $0 < 0.1 } ?? false }
 
     var body: some View {
-        VStack(spacing: 4) {
-            if !compact {
-                HStack {
-                    Text(orbitText("Depolama", "Storage")).font(.system(size: 16, weight: .bold))
-                    Spacer()
-                    if current != nil || failed { close }
-                    else {
-                        SystemPages(count: count, page: $page)
-                        Text(SystemText.freeSpace).font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
-                    }
-                }
-            }
-            if data.disks.isEmpty || failed {
-                HStack {
-                    Text(data.volumesUnavailable || failed ? orbitText("Disk okunamadı", "Drive unavailable") :
-                            orbitText("Disk bulunamadı", "No drives found"))
-                    if compact && failed { close }
-                }.font(.system(size: 13)).frame(maxHeight: .infinity)
-            } else {
-                HStack(spacing: compact ? 9 : 18) {
-                    VStack(spacing: 3) {
-                        SensorDriveArt().scaleEffect(compact ? 0.82 : 1)
-                            .frame(width: compact ? 75 : 88, height: compact ? 63 : 75)
-                        if current == nil && compact {
-                            Text(SystemText.freeSpace).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
-                            SystemPages(count: count, page: $page)
-                        }
-                    }
-                    if let selected = current { detail(selected) }
-                    else {
-                        VStack(spacing: compact ? 12 : 16) {
-                            let first = max(0, min(count-1, page)) * 2
-                            ForEach(first..<min(first+2, data.disks.count), id: \.self) { index in
-                                row(data.disks[index], tint: index % 2 == 0 ? p.aqua : p.lilac)
-                            }
-                        }
-                    }
-                }.frame(maxHeight: .infinity)
-            }
+        Group {
+            if compact { card.cardInset().inCardPoints(.wide) }
+            // The card of a tool already leaves 16 points around its content.
+            else { card.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, 1).padding(.bottom, CardLook.inset - WidgetSize.inset) }
         }
-        .padding(.horizontal, compact ? 12 : 3).padding(.vertical, compact ? 6 : 3)
-        .foregroundStyle(p.text).buttonStyle(.plain).lineLimit(1).minimumScaleFactor(0.78)
+        .foregroundStyle(p.text).buttonStyle(CardPress())
         .onChange(of: data.disks.compactMap(MountedVolume.init)) { _, mounted in
             if let selection, !mounted.contains(selection) { self.selection = nil }
             page = max(0, min(page, count - 1))
         }
     }
 
-    private var close: some View {
-        Button { selection = nil; failed = false } label: {
-            Image(systemName: "xmark").font(.system(size: 11, weight: .bold))
-                .frame(width: 23, height: 23).background(p.plate, in: Circle())
-        }.accessibilityLabel(orbitText("Kapat", "Close"))
+    private var card: some View {
+        Arriving(ready: !data.disks.isEmpty) { run in
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    if let current { Text(current.name).cardText(.title, p.text).truncationMode(.middle) }
+                    else { Text(SystemText.freeSpace).cardText(.label, p.sub) }
+                    Spacer(minLength: 0)
+                    if current != nil || failed { close }
+                    else { SystemPages(count: count, page: Binding(get: { page }, set: { turn($0) })) }
+                }.frame(height: 20).padding(.top, -2)
+                Spacer(minLength: 0)
+                if data.disks.isEmpty || failed {
+                    Text(data.volumesUnavailable || failed ? orbitText("Disk okunamadı", "Drive unavailable") : orbitText("Disk bulunamadı", "No drives found"))
+                        .cardText(.title, p.text)
+                    Spacer(minLength: 0)
+                } else {
+                    HStack(spacing: 16) {
+                        SensorDriveArt()
+                        ZStack(alignment: .leading) {
+                            if let current { detail(current).transition(PagePassage(way: way)) }
+                            else { list(run).id(first).transition(PagePassage(way: way)) }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }.frame(height: 82)
+                }
+            }
+        }
     }
 
-    private func row(_ disk: MeterReadings.Disk, tint: Color) -> some View {
-        return Button {
-            selection = MountedVolume(disk)
-        } label: {
-            VStack(alignment: .leading, spacing: compact ? 6 : 8) {
-                HStack(spacing: 3) {
-                    Text(disk.name).truncationMode(.middle)
-                    Spacer(minLength: 2)
-                    Text(disk.freeLabel).monospacedDigit().foregroundStyle(tint).layoutPriority(1)
-                }.font(.system(size: compact ? 12 : 13, weight: .semibold))
-                if let fraction = disk.freeFraction {
-                    SystemBar(value: fraction, color: tint, height: 6)
-                        .id(disk.volumeID ?? disk.name)
-                }
-            }.contentShape(Rectangle())
-        }.disabled(MountedVolume(disk) == nil)
-            .accessibilityLabel(disk.spoken)
+    /// The next page comes from the side of its dot, a drive from the right, and the list from where it went.
+    private func move(_ side: CGFloat, _ change: () -> Void) {
+        way.side = side
+        withTransaction(PagePassage.change(still: reduced, after: NSApp?.currentEvent?.type), change)
+    }
+    private func turn(_ next: Int) { move(next < page ? -1 : 1) { page = next } }
+
+    private var close: some View {
+        Button { move(-1) { selection = nil; failed = false } } label: {
+            Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.sub)
+                .frame(width: 28, height: 28).contentShape(Rectangle())
+        }.accessibilityLabel(orbitText("Kapat", "Close")).help(orbitText("Kapat", "Close")).padding(.trailing, -9)
+    }
+
+    private func list(_ run: Double) -> some View {
+        let keys = RowKeys.unique(data.disks.map { $0.volumeID ?? $0.name }), last = min(first + 2, data.disks.count)
+        let rows = Array(zip(keys, data.disks))[first..<last], single = data.disks.count == 1
+        return VStack(spacing: 20) {
+            ForEach(Array(rows.enumerated()), id: \.element.0) { index, row in
+                Button { move(1) { selection = MountedVolume(row.1) } } label: {
+                    Group {
+                        if single { lead(row.1, run) } else { line(row.1, run) }
+                    }.contentShape(Rectangle())
+                }.disabled(MountedVolume(row.1) == nil).accessibilityLabel(row.1.spoken)
+                    .modifier(RowWave(run: run, index: index, count: rows.count))
+                    .transition(.offset(x: PagePassage.room).combined(with: .opacity))
+            }
+        }.animation(CardLook.travel(reduced: reduced), value: keys)
+    }
+    private func bar(_ disk: MeterReadings.Disk, _ run: Double, height: CGFloat) -> some View {
+        SystemBar(value: disk.freeFraction, color: Self.scarce(disk.freeFraction) ? p.warm : p.lilac, height: height, run: run)
+            .id(disk.volumeID ?? disk.name)
+    }
+    private func line(_ disk: MeterReadings.Disk, _ run: Double) -> some View {
+        VStack(spacing: 7) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(disk.name).cardText(.label, p.sub).truncationMode(.middle)
+                Spacer(minLength: 0)
+                Text(disk.freeLabel).cardText(.title, Self.scarce(disk.freeFraction) ? p.warm : p.text).layoutPriority(1)
+            }
+            if disk.freeFraction != nil { bar(disk, run, height: 6) }
+        }
+    }
+    /// The only drive of a Mac has the whole card for its number.
+    private func lead(_ disk: MeterReadings.Disk, _ run: Double) -> some View {
+        let parts = disk.freeLabel.split(separator: " ").map(String.init), unit = parts.count > 1 ? parts[1] : ""
+        let size = ["TB": 1e12, "GB": 1e9, "MB": 1e6, "kB": 1e3][unit] ?? 1, free = Double(disk.free ?? 0) / size
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(disk.name).cardText(.label, p.sub).truncationMode(.middle)
+            CardNumber(run: run, value: free, unit: unit, color: Self.scarce(disk.freeFraction) ? p.warm : p.text, quiet: p.sub) {
+                // It counts in whole numbers and ends with the same words as everywhere.
+                $0 == free ? parts.first ?? "—" : OrbitFormat.current.number($0)
+            }.padding(.top, 4)
+            Spacer(minLength: 0)
+            if disk.freeFraction != nil { bar(disk, run, height: 8) }
+        }
     }
 
     private func detail(_ disk: MeterReadings.Disk) -> some View {
-        return VStack(alignment: .leading, spacing: compact ? 5 : 9) {
-            HStack {
-                Text(disk.name).font(.system(size: compact ? 14 : 16, weight: .bold)).truncationMode(.middle)
-                Spacer(minLength: 3)
-                if compact { close }
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(disk.detailLines.enumerated()), id: \.offset) { index, line in
+                Text(line).cardText(.label, index == 0 ? p.text : p.sub)
             }
-            ViewThatFits(in: .horizontal) {
-                if !compact { Text(disk.summary).fixedSize() }
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(disk.detailLines, id: \.self) { line in
-                        Text(line).lineLimit(1).minimumScaleFactor(0.75)
-                    }
-                }
-            }.font(.system(size: compact ? 12 : 13, weight: .semibold)).foregroundStyle(p.lilac)
+            Spacer(minLength: 0)
             if let url = disk.url, let id = disk.volumeID {
-                SystemAction(label: orbitText("Finder’da aç", "Show in Finder"), prominent: true, height: compact ? 27 : 32) {
+                Button {
                     // Never open a replacement volume at an old mount path.
                     let fresh = URL(fileURLWithPath: url.path, isDirectory: true)
                     guard let verified = SystemReadings.disk(fresh), verified.volumeID == id,
@@ -181,6 +229,9 @@ struct SensorStorage: View {
                         selection = nil
                         return
                     }
+                } label: {
+                    Text(orbitText("Finder’da aç", "Show in Finder")).cardText(.label, p.onMint).frame(maxWidth: .infinity).frame(height: 36)
+                        .background(p.mint, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
                 }
             }
         }
@@ -216,7 +267,12 @@ struct SensorDevices: View {
     let compact: Bool
     var refresh: (() -> Void)?
     @State private var page = 0
+    @State private var way = PageWay()
+    /// How often the arrow has gone round.
+    @State private var turns = 0.0
+    @State private var over = false
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var p: SystemPalette { .init(scheme) }
     enum DeviceGroup: CaseIterable {
         case all, usb, display, power
@@ -254,91 +310,137 @@ struct SensorDevices: View {
         }
     }
 
+    /// What makes a row the same device. Its speed or its free space may change.
+    nonisolated static func key(_ row: MeterReadings.Device) -> String {
+        [row.name, "\(row.icon)", row.service.map { String($0) } ?? ""].joined(separator: " ")
+    }
+    private var rows: [MeterReadings.Device] { compact ? data.devices : data.connections.filter(group.matches) }
+    private var limit: Int { compact ? 4 : 3 }
+    private var count: Int { (rows.count + limit - 1) / limit }
+    private var first: Int { max(0, min(page, count - 1)) * limit }
+
     var body: some View {
-        let rows = compact ? data.devices : data.connections.filter(group.matches)
-        let limit = compact ? 4 : 3
-        let count = (rows.count + limit - 1) / limit
-        let start = max(0, min(page, count - 1)) * limit
-        let palette = [p.aqua, p.lilac, p.warm, p.mint]
-        VStack(spacing: compact ? 11 : 6) {
-            HStack(spacing: 4) {
-                Text(compact ? orbitText("Bağlı aygıtlar", "Connected devices") : orbitText("USB ve ekranlar", "USB & displays"))
-                    .font(.system(size: 16, weight: .bold))
-                Spacer(minLength: 2)
-                if !compact {
-                    SystemPages(count: count, page: $page)
-                    if refresh != nil {
-                        Button { chooseGroup.toggle() } label: {
-                            HStack(spacing: 5) {
-                                Text(group.name)
-                                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
-                            }.font(.system(size: 12, weight: .medium)).padding(.horizontal, 10).frame(height: 24)
-                                .background(p.plate, in: Capsule())
-                        }.buttonStyle(.plain)
-                            .popover(isPresented: $chooseGroup) {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    ForEach(DeviceGroup.allCases, id: \.self) { item in
-                                        Button {
-                                            group = item
-                                            page = 0
-                                            chooseGroup = false
-                                        } label: {
-                                            HStack {
-                                                Text(item.name)
-                                                Spacer()
-                                                if item == group { Image(systemName: "checkmark") }
-                                            }.frame(height: 24).contentShape(Rectangle())
-                                        }.buttonStyle(.plain)
-                                    }
-                                }.padding(12).frame(width: 154)
-                            }
-                    }
-                }
-                if let refresh {
-                    Button(action: refresh) {
-                        Image(systemName: "arrow.clockwise").font(.system(size: 13, weight: .semibold))
-                            .frame(width: 24, height: 24).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityLabel(orbitText("Yenile", "Refresh"))
-                }
-            }
-            if rows.isEmpty {
-                let unknown = data.connectionsUnavailable || (compact && data.volumesUnavailable)
-                Text(unknown ? orbitText("Aygıtlar okunamadı", "Devices unavailable") : orbitText("Aygıt bulunamadı", "No devices found"))
-                    .font(.system(size: 14, weight: .medium)).foregroundStyle(p.sub)
-            }
-            ForEach(start..<min(rows.count, start + limit), id: \.self) { index in
-                let row = rows[index]
-                let name = row.localizedName
-                let value = row.localizedValue
-                HStack(spacing: 11) {
-                    Image(systemName: symbol(row)).font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(palette[index % 4]).frame(width: 31, height: 31)
-                        .background(p.plate, in: RoundedRectangle(cornerRadius: 9))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 9)
-                                .strokeBorder(p.mint, lineWidth: row.fresh ? 1.5 : 0)
-                                .readingChange(row.fresh)
-                        }
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(name).font(.system(size: 14, weight: .medium)).truncationMode(.middle)
-                        if row.fresh {
-                            Text(orbitText("Yeni", "New")).font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(p.mint)
-                        }
-                    }
-                    Spacer(minLength: 2)
-                    if let value {
-                        Text(value).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub).layoutPriority(1)
-                    }
-                }.help([name, value].compactMap { $0 }.joined(separator: " · "))
-            }
-            Spacer(minLength: 0)
-            if compact { SystemPages(count: count, page: $page) }
-        }.padding(compact ? 14 : 2).lineLimit(1).minimumScaleFactor(0.78).foregroundStyle(p.text)
+        Group {
+            if compact { card.cardInset().inCardPoints(.square) }
+            // The card of a tool already leaves 16 points around its content.
+            else { card.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, 1).padding(.bottom, CardLook.inset - WidgetSize.inset) }
+        }.foregroundStyle(p.text).buttonStyle(CardPress())
             .onChange(of: rows) { _, latest in
                 page = latest.first?.fresh == true ? 0 : min(page, max(0, count - 1))
             }
     }
+
+    private var card: some View {
+        Arriving(ready: true) { run in
+            VStack(spacing: 0) {
+                header.frame(height: 20).padding(.top, -2)
+                if rows.isEmpty {
+                    let unknown = data.connectionsUnavailable || (compact && data.volumesUnavailable)
+                    Text(unknown ? orbitText("Aygıtlar okunamadı", "Devices unavailable") : orbitText("Aygıt bulunamadı", "No devices found"))
+                        .cardText(.label, p.sub).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 14)
+                } else {
+                    ZStack(alignment: .top) {
+                        list(run).id(first).transition(PagePassage(way: way))
+                    }.padding(.top, compact ? 22 : 13)
+                }
+                Spacer(minLength: 0)
+                // The dots stand in the middle of a taller place for the pointer.
+                if compact { pages.padding(.bottom, -6) }
+            }
+        }
+    }
+
+    private var pages: some View {
+        SystemPages(count: count, page: Binding(get: { page }, set: { next in
+            way.side = next < page ? -1 : 1
+            withTransaction(PagePassage.change(still: reduced, after: NSApp?.currentEvent?.type)) { page = next }
+        }))
+    }
+
+    private var header: some View {
+        HStack(spacing: 4) {
+            Text(compact ? orbitText("Bağlı aygıtlar", "Connected devices") : orbitText("USB ve ekranlar", "USB & displays")).cardText(.title, p.text)
+            Spacer(minLength: 4)
+            if !compact {
+                pages
+                if refresh != nil { chooser }
+            }
+            if let refresh {
+                Button {
+                    withAnimation(CardLook.travel(reduced: reduced)) { turns += 1 }
+                    refresh()
+                } label: {
+                    Image(systemName: "arrow.clockwise").font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
+                        .rotationEffect(.degrees(turns * 360)).frame(width: 28, height: 28).contentShape(Rectangle())
+                }.accessibilityLabel(orbitText("Yenile", "Refresh")).help(orbitText("Yenile", "Refresh")).padding(.trailing, -7)
+            }
+        }
+    }
+
+    private var chooser: some View {
+        Button { chooseGroup.toggle() } label: {
+            HStack(spacing: 4) {
+                Text(group.name).cardText(.label, over ? p.text : p.sub)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(p.sub)
+            }.fixedSize().padding(.horizontal, 6).frame(height: 28).contentShape(Rectangle())
+        }.onHover { over = $0 }.animation(CardLook.motion(.press, reduced: reduced), value: over)
+            .popover(isPresented: $chooseGroup) {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(DeviceGroup.allCases, id: \.self) { item in
+                        Button {
+                            group = item
+                            page = 0
+                            chooseGroup = false
+                        } label: {
+                            HStack {
+                                Text(item.name)
+                                Spacer()
+                                if item == group { Image(systemName: "checkmark") }
+                            }.font(CardLook.Role.label.font).frame(height: 24).contentShape(Rectangle())
+                        }.buttonStyle(CardPress()).accessibilityAddTraits(item == group ? [.isSelected] : [])
+                    }
+                }.padding(12).frame(width: 154)
+            }
+    }
+
+    /// A device that connects slides in and the others make room. One that leaves closes its gap.
+    private func list(_ run: Double) -> some View {
+        let all = rows, keys = RowKeys.unique(all.map(Self.key)), last = min(first + limit, all.count)
+        let shown = Array(Array(zip(keys, all))[first..<last])
+        return VStack(spacing: compact ? (count > 1 ? 13 : 21) : 8) {
+            ForEach(Array(shown.enumerated()), id: \.element.0) { index, row in
+                line(row.1).modifier(RowWave(run: run, index: index, count: shown.count))
+                    .transition(.offset(x: PagePassage.room).combined(with: .opacity))
+            }
+        }.animation(CardLook.travel(reduced: reduced), value: keys)
+    }
+
+    private func line(_ row: MeterReadings.Device) -> some View {
+        let name = row.localizedName, value = row.localizedValue, side: CGFloat = compact ? 44 : 28
+        let plate = RoundedRectangle(cornerRadius: compact ? 12 : 9, style: .continuous)
+        return HStack(spacing: 12) {
+            Image(systemName: symbol(row)).font(.system(size: compact ? 18 : 13, weight: .medium)).foregroundStyle(p.text)
+                .frame(width: side, height: side).background(p.plate, in: plate)
+                .overlay { plate.strokeBorder(p.mint, lineWidth: 1.5).opacity(row.fresh ? 1 : 0) }
+            if compact {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).cardText(.title, p.text).truncationMode(.middle)
+                    if let value { Text(value).cardText(.label, p.sub) }
+                }
+                Spacer(minLength: 0)
+                if row.fresh { fresh.transition(.opacity) }
+            } else {
+                Text(name).cardText(.label, p.text).truncationMode(.middle)
+                if row.fresh { fresh.transition(.opacity) }
+                Spacer(minLength: 0)
+                if let value { Text(value).cardText(.label, p.sub).layoutPriority(1) }
+            }
+        }
+        .frame(height: side).animation(CardLook.motion(.change, reduced: reduced), value: row.fresh)
+        .accessibilityElement(children: .combine)
+        .help([name, value].compactMap { $0 }.joined(separator: " · "))
+    }
+    private var fresh: some View { Text(orbitText("Yeni", "New")).cardText(.label, p.mint).fixedSize() }
 }
 
 struct SensorBackup: View {

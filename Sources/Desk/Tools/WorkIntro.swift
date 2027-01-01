@@ -28,7 +28,9 @@ struct WorkIntro<Slot: View>: View {
                 picture.frame(height: 76).overlay(alignment: .topTrailing) {
                     if !menu.isEmpty { WorkMenu(orbitText("Seçenekler", "Options"), menu).offset(x: 0) }
                 }
-                Text(verbatim: title).workType(style == .answer ? 28 : 20, minimum: 0.8).frame(height: 34).padding(.top, 4)
+                // As large as every other title, so a long one need not shrink. An answer is the figure of its card.
+                Text(verbatim: title).workType(style == .answer ? 28 : 15, WorkInk.white, .semibold, minimum: 0.8)
+                    .frame(height: style == .answer ? 34 : 20).padding(.top, style == .answer ? 4 : 12)
                     .accessibilityAddTraits(.isHeader)
                 if hasSlot {
                     if let label { Text(verbatim: label).workType(13, WorkInk.gray).frame(maxWidth: .infinity, alignment: .leading).frame(height: 20) }
@@ -66,7 +68,7 @@ struct WorkIntro<Slot: View>: View {
         case .drawing(let kind, let active): WorkInputDrawing(kind: kind, active: active, height: 76).frame(maxWidth: .infinity)
         case .symbol(let name, let color):
             Image(systemName: name).font(.system(size: style == .failure ? 34 : 40, weight: style == .failure ? .medium : .light))
-                .foregroundStyle(style == .failure ? WorkInk.ember : color).frame(maxWidth: .infinity).frame(height: 76).accessibilityHidden(true)
+                .foregroundStyle(style == .failure ? WorkInk.ember : color).frame(maxWidth: .infinity).frame(height: 76).workArrival().accessibilityHidden(true)
         }
     }
 }

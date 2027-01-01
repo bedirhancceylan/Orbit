@@ -101,11 +101,12 @@ struct WorkRows<Item: Identifiable, Row: View>: View {
                         .workWave(there, place, of: visible).transition(.opacity)
                 }
             }.scrollTargetLayout().padding(.horizontal, 6)
-            .animation(CardLook.motion(.change, reduced: quiet), value: items.map(\.id))
         }
         .onAppear { there = true }
         .scrollTargetBehavior(.viewAligned).scrollDisabled(!more).scrollIndicators(more ? .automatic : .never)
         .frame(height: Self.room(min(visible, items.count), height: height, gap: gap)).padding(.horizontal, -6)
+        // The list becomes lower together with its rows.
+        .animation(CardLook.motion(.change, reduced: quiet), value: items.map(\.id))
         .widgetInput(scrollOnly: true)
     }
 }
@@ -127,7 +128,11 @@ struct WorkPager: View {
             let shown = min(max(0, page), count - 1)
             Button { page = Self.turned(shown, by: 1, of: count) } label: {
                 HStack(spacing: 4) {
-                    Text(verbatim: "\(shown + 1) / \(count)").monospacedDigit()
+                    HStack(spacing: 0) {
+                        // A click goes on, so the next number comes from below.
+                        RollingDigits(text: "\(shown + 1)", height: 12, down: false, still: still || reduced || WorkKeys.pressed)
+                        Text(verbatim: " / \(count)")
+                    }.monospacedDigit()
                     Image(systemName: "arrow.right")
                 }.font(.system(size: 12, weight: .medium)).foregroundStyle(over ? WorkInk.white : WorkInk.gray).fixedSize().frame(height: 28).contentShape(Rectangle())
                     .animation(CardLook.motion(.press, reduced: still || reduced), value: over)

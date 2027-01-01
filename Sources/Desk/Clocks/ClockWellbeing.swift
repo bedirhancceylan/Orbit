@@ -18,24 +18,27 @@ extension ClockTile {
         let stand=min(120,max(1,int("stand",50)))*60
         let snooze=ClockSnooze(tile.options),from=ClockBreakStart(tile.options)
         // One container for both, so the watch on the seconds goes on when a reminder comes.
-        return VStack(spacing:0) {
-            if let reminder {
-                BreakPrompt(title:reminder.title,take:{
-                    guard live else{return}
-                    // Read the time again. The last drawn second can be old.
-                    ClockBreakStart.take(reminder,at:run.seconds(.now),&tile.options)
-                    self.reminder=nil
-                },postpone:{
-                    guard live else{return}
-                    ClockSnooze.postpone(reminder,at:run.seconds(.now),&tile.options)
-                    self.reminder=nil
-                }) {breakControls}
-            } else {
-                BreakFace(eye:ClockBreakWait(elapsed:elapsed,period:eyes,from:from.eye,back:snooze.eye),
-                          stand:ClockBreakWait(elapsed:elapsed,period:stand,from:from.stand,back:snooze.stand),
-                          every:(eyes/60,stand/60),elapsed:elapsed,running:run.running) {breakControls}
-            }
+        return Arriving(ready:true) {arrival in
+            ZStack {
+                if let reminder {
+                    BreakPrompt(title:reminder.title,take:{
+                        guard live else{return}
+                        // Read the time again. The last drawn second can be old.
+                        ClockBreakStart.take(reminder,at:run.seconds(.now),&tile.options)
+                        self.reminder=nil
+                    },postpone:{
+                        guard live else{return}
+                        ClockSnooze.postpone(reminder,at:run.seconds(.now),&tile.options)
+                        self.reminder=nil
+                    }) {breakControls}.transition(.offset(y:8).combined(with:.opacity))
+                } else {
+                    BreakFace(eye:ClockBreakWait(elapsed:elapsed,period:eyes,from:from.eye,back:snooze.eye),
+                              stand:ClockBreakWait(elapsed:elapsed,period:stand,from:from.stand,back:snooze.stand),
+                              every:(eyes/60,stand/60),elapsed:elapsed,running:run.running,run:arrival) {breakControls}.transition(.opacity)
+                }
+            }.animation(CardLook.motion(.arrive,reduced:!moving),value:reminder == nil)
         }
+        .overlay(alignment:.topLeading) {BreakTaken(from:from,still:!moving)}
         .onChange(of:visible){_,_ in lastStep=nil}
         .onChange(of:run.running){_,_ in lastStep=nil}
         .onChange(of:elapsed,initial:true) {_,current in
@@ -377,6 +380,47 @@ struct WaterLevel:View,Animatable {
     }
 }
 
+/// A break that was taken closes a ring around the sign of the next one, once. Starting over is no break.
+private struct BreakTaken:View {
+    let from:ClockBreakStart
+    let still:Bool
+    @State private var count=0
+    var body:some View {
+        PhaseAnimator([0,1,2],trigger:count) {phase in
+            Circle().trim(from:0,to:phase==0 ? 0:1).stroke(ClockInk.mint,style:StrokeStyle(lineWidth:2,lineCap:.round))
+                .rotationEffect(.degrees(-90)).opacity(phase==2 ? 0:1)
+        } animation:{phase in
+            switch phase {
+            case 1:return Animation.timingCurve(0.77,0,0.175,1,duration:0.6)
+            case 2:return CardLook.motion(.change,reduced:false)?.delay(0.5)
+            default:return nil
+            }
+        }
+        .frame(width:28,height:28).offset(x:0,y:6).allowsHitTesting(false).accessibilityHidden(true)
+        .onChange(of:from) {old,new in
+            if !still,ClockBreakStart.taken(old,new) {count+=1}
+        }
+    }
+}
+
+/// How much of the way to the next break is behind.
+private struct BreakWay:Shape {
+    var share:Double
+    var run:Double
+    var animatableData:AnimatablePair<Double,Double> {
+        get {.init(share,run)}
+        set {
+            share=newValue.first
+            run=newValue.second
+        }
+    }
+    func path(in rect:CGRect)->Path {
+        let width=rect.width*CGFloat(min(1,max(0,share*CardArrival.share(run))))
+        guard width>0 else{return Path()}
+        return Path(roundedRect:CGRect(x:rect.minX,y:rect.minY,width:max(rect.height,width),height:rect.height),cornerRadius:rect.height/2)
+    }
+}
+
 /// The next break leads: what it is, when it comes and how much of the way is behind.
 /// The other one has a line below. When they change places, only their words do.
 struct BreakFace<Controls:View>:View {
@@ -387,38 +431,49 @@ struct BreakFace<Controls:View>:View {
     let every:(eye:Int,stand:Int)
     let elapsed:Int
     let running:Bool
+    /// Where the arrival of the card stands.
+    var run=1.0
     @ViewBuilder let controls:()->Controls
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var eyeFirst:Bool {ClockBreakWait.eyeLeads(eye,stand)}
 
-    private func symbol(_ eye:Bool,_ size:CGFloat,_ color:Color)->some View {
-        Image(systemName:eye ? "eye":"figure.stand").font(.system(size:size,weight:.medium)).foregroundStyle(color)
+    private func symbol(_ eye:Bool)->some View {
+        Image(systemName:eye ? "eye":"figure.stand").font(.system(size:13,weight:.medium)).foregroundStyle(C.gray)
             .frame(width:20).accessibilityHidden(true)
     }
+    private func snoozed(_ wait:ClockBreakWait)->some View {
+        Text(wait.snoozed ? orbitText("Ertelendi","Snoozed"):"").cardText(.note,C.gray)
+    }
     var body:some View {
-        let next=eyeFirst ? eye:stand,later=eyeFirst ? stand:eye,tint=eyeFirst ? C.ice:C.violet
+        let next=eyeFirst ? eye:stand
         VStack(alignment:.leading,spacing:0) {
-            HStack(spacing:7) {
-                symbol(eyeFirst,15,tint)
-                Text(eyeFirst ? orbitText("Göz molasına","Eye break in"):orbitText("Ayağa kalkmaya","Stand up in")).clockType(15,C.white)
-                if next.snoozed {Text(orbitText("Ertelendi","Snoozed")).clockType(12,C.gray,.medium)}
-                Spacer(minLength:4)
+            HStack(spacing:8) {
+                symbol(eyeFirst)
+                Text(eyeFirst ? orbitText("Göz molasına","Eye break in"):orbitText("Ayağa kalkmaya","Stand up in")).cardText(.label,C.gray)
+                snoozed(next)
+                Spacer(minLength:0)
                 controls()
             }.frame(height:32)
-            Text(ClockMath.mmss(Double(next.left))).clockType(44,running ? C.white:C.gray,.bold,minimum:0.6).frame(height:50)
-            GeometryReader {room in
-                Capsule().fill(C.track).overlay(alignment:.leading) {Capsule().fill(tint).frame(width:room.size.width*next.fraction)}.clipShape(Capsule())
-            }.frame(height:6).padding(.top,2).accessibilityHidden(true)
-            HStack(spacing:7) {
-                symbol(!eyeFirst,13,C.gray)
-                Text(eyeFirst ? orbitText("Ayağa kalk","Stand up"):orbitText("Göz molası","Eye break")).clockType(13,C.gray,.medium)
-                Text(ClockMath.mmss(Double(later.left))).clockType(13,C.white)
-                if later.snoozed {Text(orbitText("Ertelendi","Snoozed")).clockType(12,C.gray,.medium)}
-                Spacer(minLength:4)
-                if elapsed>0 {Text(ClockMath.mmss(Double(elapsed))+orbitText(" geçti"," elapsed")).clockType(13,C.gray,.medium)}
-            }.frame(height:20).padding(.top,14).accessibilityElement(children:.combine)
-                .help(ClockBreakWait.every(eyeFirst ? every.stand:every.eye))
-        }.frame(maxHeight:.infinity,alignment:.top)
+            CardNumber(run:run,value:Double(next.left),color:running ? C.white:C.gray) {ClockMath.mmss($0)}.padding(.top,4)
+            Spacer(minLength:0)
+            // A second moves the end of it by less than a point, so only another break lets it travel.
+            BreakWay(share:next.fraction,run:run).fill(C.ice).background(C.track,in:Capsule())
+                .animation(CardLook.travel(reduced:reduced),value:[next.length,eyeFirst ? 1:0]).frame(height:6).accessibilityHidden(true)
+            other(eyeFirst ? stand:eye).skyPart(run,1,of:2)
+        }.padding(.bottom,-4).frame(maxHeight:.infinity,alignment:.top).padding(CardLook.inset-WidgetSize.inset)
             .help(ClockBreakWait.every(eyeFirst ? every.eye:every.stand))
+    }
+    /// Only the next break counts its seconds. For the other one and for the way so far minutes are enough.
+    private func other(_ wait:ClockBreakWait)->some View {
+        HStack(spacing:8) {
+            symbol(!eyeFirst)
+            Text(eyeFirst ? orbitText("Ayağa kalk","Stand up"):orbitText("Göz molası","Eye break")).cardText(.label,C.gray)
+            Text(ClockBreakWait.minutes(wait.left)).cardText(.label,C.white)
+            snoozed(wait)
+            Spacer(minLength:0)
+            if elapsed>=60 {Text(OrbitFormat.current.duration(minutes:elapsed/60)+orbitText(" geçti"," elapsed")).cardText(.note,C.gray)}
+        }.frame(height:16).padding(.top,12).accessibilityElement(children:.combine)
+            .help(ClockBreakWait.every(eyeFirst ? every.stand:every.eye))
     }
 }
 
@@ -429,24 +484,24 @@ struct BreakPrompt<Controls:View>:View {
     let take:()->Void
     let postpone:()->Void
     @ViewBuilder let controls:()->Controls
+    private func answer(_ words:String,_ ink:Color,_ ground:Color)->some View {
+        Text(words).cardText(.label,ink).frame(maxWidth:.infinity).frame(height:36)
+            .background(ground,in:RoundedRectangle(cornerRadius:12,style:.continuous)).contentShape(Rectangle())
+    }
     var body:some View {
         VStack(alignment:.leading,spacing:0) {
             HStack {
                 Spacer(minLength:0)
                 controls()
             }.frame(height:32)
-            Text(title).clockType(24,C.mint,.bold,minimum:0.8).frame(height:34)
+            Text(title).cardText(.figure,C.white).frame(height:36)
             Spacer(minLength:0)
             HStack(spacing:8) {
-                Button(action:take) {
-                    Label(orbitText("Molayı aldım","Break taken"),systemImage:"checkmark").clockType(14,C.black)
-                        .frame(maxWidth:.infinity).frame(height:34).background(C.mint,in:Capsule()).contentShape(Capsule())
-                }.help(orbitText("Sıradaki süre şimdi başlar","The next interval starts now"))
-                Button(action:postpone) {
-                    Text(orbitText("5 dk sonra","In 5 min")).clockType(14)
-                        .frame(maxWidth:.infinity).frame(height:34).background(C.plate,in:Capsule()).contentShape(Capsule())
-                }.help(orbitText("Aynı uyarı beş dakika sonra yeniden gelir","The same reminder comes again in five minutes"))
-            }.padding(.bottom,10)
-        }
+                Button(action:take) {answer(orbitText("Molayı aldım","Break taken"),C.black,C.mint)}
+                    .help(orbitText("Sıradaki süre şimdi başlar","The next interval starts now"))
+                Button(action:postpone) {answer(orbitText("5 dk sonra","In 5 min"),C.white,C.plate)}
+                    .help(orbitText("Aynı uyarı beş dakika sonra yeniden gelir","The same reminder comes again in five minutes"))
+            }
+        }.padding(CardLook.inset-WidgetSize.inset)
     }
 }

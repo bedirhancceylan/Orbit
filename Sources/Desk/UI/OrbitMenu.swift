@@ -285,14 +285,9 @@ struct OrbitSettings:View {
                 desk.changeDefaults{desk.preferences.style=value}
             }))
             Divider()
-            let scale=orbitText("Ölçek","Scale")
-            ShellRow(title:scale) {
-                Picker(scale,selection:Binding(get:{desk.preferences.scale},set:{value in
-                    guard value != desk.preferences.scale else{return}
-                    desk.changeDefaults{desk.preferences.scale=value}
-                })) {
-                    ForEach(Metrics.scales,id:\.self){Text(OrbitFormat.current.percent($0*100)).tag($0)}
-                }.labelsHidden()
+            ShellScalePicker(selection:desk.preferences.scale) {value in
+                guard value != desk.preferences.scale else{return}
+                desk.changeDefaults{desk.preferences.scale=value}
             }
             if let style=desk.current.style {
                 ShellRow(title:desk.current.title) {Text(style.surfaceName).foregroundStyle(self.style.muted)}

@@ -139,7 +139,6 @@ extension NetworkPlotMotionTests {
             }
             // The line of zero, one line on each side only while a peak is compressed, and the mark of now.
             XCTAssertEqual(NetworkForm.axis(frame, plot: box, mirrored: true).count, values.contains(90) ? 4 : 2)
-            XCTAssertTrue(NetworkForm.axis(frame, plot: box, mirrored: true).allSatisfy { $0.dash.isEmpty })
         }
         // Half of the received speed sent at the same time reaches half as far down.
         let frame = Frame(samples: [.init(end: 1, span: 1, down: 4, up: 2)], now: 1, status: .active), last = try XCTUnwrap(frame.last)
@@ -157,6 +156,7 @@ extension NetworkPlotMotionTests {
         XCTAssertEqual(NetworkTrafficFace.hint(calm, bits: true), "Last 30 s · Wi‑Fi · Peak 4 Mbps\nBoth ways on one scale, up to 5 Mbps")
         let values = [0.3, 90, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3], list = values.enumerated().map { Frame.Reading(end: Double($0.offset + 1), span: 1, down: $0.element, up: 0) }
         XCTAssertTrue(NetworkTrafficFace.hint(Frame(samples: list, now: 9, status: .active), bits: false).hasSuffix("\nPeaks beyond the outer lines are compressed"))
+        XCTAssertTrue(NetworkTrafficFace.hint(Frame(samples: list, now: 9, status: .active), bits: false, mirrored: false).hasSuffix("\nPeaks above the upper line are compressed"))
         XCTAssertEqual(NetworkTrafficFace.hint(Frame(samples: [.init(end: 1, span: 1, down: 0, up: 0)], now: 1, status: .quiet), bits: true), "Last 30 s")
     }
 
@@ -239,8 +239,10 @@ extension NetworkPlotMotionTests {
         let first = Frame(samples: Array(samples.prefix(30)), now: 30, status: .active)
         XCTAssertEqual(first.summary?.peak.down, 1_000)
         XCTAssertEqual(first.scale.knee, 0.5)
-        XCTAssertNotNil(first.kneeNote)
-        let mark = try XCTUnwrap(NetworkForm.knee(first.scale, plot: plot)).line.boundingRect.midY
+        // The line of zero, the one above which a peak is compressed, and the mark of now.
+        let axis = NetworkForm.axis(first, plot: plot, mirrored: false)
+        XCTAssertEqual(axis.count, 3)
+        let mark = axis[1].path.boundingRect.midY
         let usual = first.point(first.samples[28], incoming: true, edge: 30, plot: plot).y, peak = first.point(first.samples[0], incoming: true, edge: 30, plot: plot).y
         XCTAssertTrue(peak < mark && mark < usual, "The line stands between what is compressed and what is not")
         XCTAssertGreaterThan(first.scale.fraction(1_000), first.scale.fraction(0.4258))
@@ -249,8 +251,7 @@ extension NetworkPlotMotionTests {
         let next = Frame(samples: Array(samples.dropFirst()), now: 31, status: .active, previousScale: first.scale)
         XCTAssertEqual(next.ceiling, 0.5)
         XCTAssertNil(next.scale.knee)
-        XCTAssertNil(next.kneeNote)
-        XCTAssertNil(NetworkForm.knee(next.scale, plot: plot), "The mark leaves with the peak")
+        XCTAssertEqual(NetworkForm.axis(next, plot: plot, mirrored: false).count, 2, "The line leaves with the peak")
         let held = samples[29]
         let before = first.point(held, incoming: true, edge: 30, plot: plot)
         let after = next.point(held, incoming: true, edge: 31, plot: plot)
