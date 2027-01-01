@@ -150,6 +150,8 @@ struct ForecastWeather:View {
     var stale=false
     /// Somebody can see the card. Otherwise its picture rests, and its first values wait to arrive.
     var seen=true
+    /// The person stopped the motion of this card. Values still change as usual.
+    var paused=false
     @Binding var page:ForecastPage
     @State var selection=0
     @State private var way=PageWay()
@@ -207,7 +209,7 @@ struct ForecastWeather:View {
         let title=index == 0 ? ForecastLabels.condition(model.condition):model.hourLabel(at:index),range=model.range(at:index)
         return HStack(spacing:0) {
             ForecastHero(degrees:active.degrees,settled:settled,still:still).padding(.leading,-3).frame(width:102,alignment:.leading)
-            SkyPicture(scene:SkyScene(active.icon,night:active.night),paused:!seen)
+            SkyPicture(scene:SkyScene(active.icon,night:active.night),paused:!seen || paused)
             VStack(alignment:.leading,spacing:0) {
                 Text(title).cardText(.title,minimum:0.7).frame(height:20)
                 if let perceived {Text(perceived).cardText(.label).frame(height:17)}

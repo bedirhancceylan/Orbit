@@ -82,6 +82,8 @@ struct ForecastFace: View {
                     feed.disappear()
                 }
             }
+            // The sky is the one thing here that goes on moving.
+            .onChange(of:id == .weather && tile.forecastPlace != nil && feed.value != nil,initial:true) {_,moves in tile.motionAvailable=moves}
             .onDisappear {
                 if listening {listening=false;feed.disappear()}
             }
@@ -98,7 +100,7 @@ struct ForecastFace: View {
                           busy:place != nil && feed.loading,open:{choosing=true},
                           refresh:{if let place {feed.load(id,place.coordinates)}}) {
                 ForecastWeather(model:model,live:place != nil,stale:place != nil && !feed.error.isEmpty,seen:place == nil || visible,
-                                page:$tile.forecastPage).id(place?.coordinates)
+                                paused:tile.motionPaused,page:$tile.forecastPage).id(place?.coordinates)
             }.allowsHitTesting(place != nil)
         case .air(let data):
             frame(place,credit:PlaceSource.credit(.air,short:age.caution(.now))) {
