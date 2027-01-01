@@ -466,7 +466,7 @@ private struct CatalogTabButton:View {
         Button(action:open) {
             HStack(spacing:8){
                 Image(systemName:icon).font(.system(size:14,weight:.medium)).frame(width:20)
-                    .foregroundStyle(selected ? style.accent:style.muted)
+                    .foregroundStyle(selected ? style.accent:style.muted).accessibilityHidden(true)
                 Text(name).font(ShellStyle.action).foregroundStyle(selected || over ? style.text:style.muted)
                     .lineLimit(2).minimumScaleFactor(0.9)
                 Spacer(minLength:0)
