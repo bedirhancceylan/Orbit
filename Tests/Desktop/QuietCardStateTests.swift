@@ -1,0 +1,38 @@
+import SwiftUI
+import XCTest
+@testable import Desk
+
+/// Cards with one large number, one row for each question and the rare actions in a menu.
+/// Their examples show one state, the hard ones stand here. Runs only with ORBIT_CARD_SHEETS.
+extension CardStateTests {
+    @MainActor private func sheet(_ name: String, columns: Int = 4, _ size: WidgetSize, _ cells: @MainActor (Bool) throws -> [(String, AnyView)]) throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        for english in [false, true] {
+            OrbitLanguage.snapshot = OrbitFormat(choice: english ? .english : .turkish, region: Locale(identifier: english ? "en_US" : "tr_TR"))
+            let list = try cells(english).map { cell in
+                (cell.0, AnyView(cell.1.background { GlassFinish(style: .dusk, demo: true) }.environment(\.colorScheme, .dark)))
+            }
+            try export(name + (english ? "-en" : "-tr"), columns: columns, cell: size.size, list)
+        }
+    }
+
+    @MainActor func testHourlyWeatherStates() throws {
+        try sheet("weather-hourly", .square) { _ in
+            let model = ForecastExamples.weather, fresh = WorkAge(date: .now), old = WorkAge(date: .now - 9000, limit: 1800, failed: true)
+            func face(_ place: String, _ model: WeatherReading, _ age: WorkAge, _ page: ForecastPage = .hours, _ hour: Int = 0) -> AnyView {
+                AnyView(ForecastFrame(place: place, age: age, credit: PlaceSource.credit(.weather, short: false)) {
+                    ForecastWeather(model: model, live: true, stale: age.failed, page: .constant(page), selection: hour)
+                })
+            }
+            let cold = WeatherReading(place: "", condition: "Thunderstorms", now: -12, currentCode: 95, feels: -19, minimum: -21, maximum: -11,
+                hours: model.hours.enumerated().map { ForecastHour(name: $0.element.name, icon: 71, degrees: -12 - $0.offset, feels: -19, night: true) },
+                days: zip(model.days, [(-21, -2), (-9, -8), (3, 3), (0, 7), (9, 16), (21, 29), (-3, 12)]).map { ForecastDay(name: $0.name, icon: $0.icon, low: $1.0, high: $1.1) },
+                rise: "08:25", set: "17:40", sun: nil, hourlyRain: zip(model.hourlyRain, [0, 0.2, nil, 1, 4, 9, 22, 60, 12, 3, nil]).map { ($0.hour, $1) })
+            return [("Hours", face("İzmir", model, fresh)), ("15:00 picked", face("İzmir", model, fresh, .hours, 5)),
+                    ("7 days", face("İzmir", model, fresh, .week)), ("Sun", face("İzmir", model, fresh, .sun)),
+                    ("Long city, cold, old", face("Llanfairpwllgwyngyllgogerychwyrndrobwll", cold, old)), ("Last hour picked", face("İzmir", cold, fresh, .hours, 10)),
+                    ("7 days apart", face("İzmir", cold, fresh, .week)), ("Night", face("İzmir", cold, fresh, .sun))]
+        }
+    }
+}
