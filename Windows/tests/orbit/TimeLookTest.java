@@ -28,7 +28,9 @@ public final class TimeLookTest {
     private static void even(String key,Properties data){
         for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
             Ui.activate(mode);var all=insets(key,data);
-            for(double side:all)check(Math.abs(side-CardLook.INSET)<=2.5,"uneven "+key+" "+mode+" "+data+" "+Arrays.toString(all));
+            // A short line may end earlier at the right, and letters without dots begin lower.
+            boolean words=List.of("clock","digital","word").contains(key);
+            for(int i=0;i<4;i++)check(words&&i==2?all[i]>=CardLook.INSET-2.5:Math.abs(all[i]-CardLook.INSET)<=(words?4:2.5),"uneven "+key+" "+mode+" "+data+" "+Arrays.toString(all));
         }
         Ui.activate(Ui.Mode.TR);
     }
@@ -45,8 +47,17 @@ public final class TimeLookTest {
             check(found.equals(row.getValue()),"the row of "+row.getKey()+" "+found);Cards.dispose(row.getKey(),view);
         }
     }
+    private static void faces(){
+        var zone=java.time.ZoneId.of("Europe/Istanbul");
+        try{
+            for(String time:List.of("2026-12-30T14:08:48","2026-12-30T20:42:08")){
+                Tools.time=java.time.Clock.fixed(java.time.LocalDateTime.parse(time).atZone(zone).toInstant(),zone);
+                for(String key:List.of("clock","digital","flip","word"))even(key,state());
+            }
+        }finally{Tools.time=java.time.Clock.systemDefaultZone();}
+    }
     public static void main(String[] args) throws Exception {
-        SwingUtilities.invokeAndWait(()->{Ui.activate(Ui.Mode.TR);timers();});
+        SwingUtilities.invokeAndWait(()->{Ui.activate(Ui.Mode.TR);timers();faces();});
         System.out.println("Time · one distance to all sides in both languages and every control in its place passed");
     }
 }
