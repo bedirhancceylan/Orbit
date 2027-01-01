@@ -493,7 +493,6 @@ final class Strings {
         labels.put("Yakınlar","Study friends");
         labels.put("Yakınlar,","Friends,");
         labels.put("Yakınlarımdan kaldır","Remove friend");
-        labels.put("Yarın ›","Tomorrow ›");
         labels.put("Yazıyla saat","Word clock");
         labels.put("Yağış","Rain");
         labels.put("Yeni ayı kontrol et ve tekrar ekle","Check month and add again");
@@ -709,7 +708,6 @@ final class Strings {
         labels.put("Şimdi","Now");
         labels.put("Şimdi başlarsa","If started now");
         labels.put("Şu anda çalan alarm yok.","No alarms ringing.");
-        labels.put("‹ Dün","‹ Yesterday");
         labels.put("‹ Geri","‹ Back");
         labels.put("− Geri al","− Undo");
         labels.put("● Bağlı","● Connected");

@@ -281,17 +281,19 @@ final class ToolVisual {
     private static int distance(LocalDate today,LocalDate day){return day==null?0:(int)java.time.temporal.ChronoUnit.DAYS.between(today,day);}
     /** The middle of the room beside the moon. */
     private static final int MOON=199;
+    private static String lit(double phase){return Ui.percent(Math.round((1-Math.cos(phase*2*Math.PI))*50))+Ui.t(" aydınlık");}
+    private static String stage(double phase){return (phase<.5?Ui.t("Büyüyen"):Ui.t("Küçülen"))+Ui.t(" Ay · Yaklaşık");}
     private static void moon(Card c){
         // A chosen day stays when midnight passes. Without one the card follows the calendar.
         LocalDate[] day={null},prior={null};
-        var phaseShift=ResultMotion.of(c);
+        var phaseShift=ResultMotion.of(c);Runnable[] shown={()->{}};
         java.util.function.Consumer<LocalDate> move=next->{
             var to=next.equals(LocalDate.now(Tools.time))?null:next;
             if(java.util.Objects.equals(day[0],to))return;
-            prior[0]=day[0];day[0]=to;phaseShift.start();c.repaint();
+            prior[0]=day[0];day[0]=to;shown[0].run();phaseShift.start();c.repaint();
         };
         java.util.function.IntConsumer step=days->move.accept((day[0]==null?LocalDate.now(Tools.time):day[0]).plusDays(days));
-        c.add(art((g,w,h)->{
+        var sky=art((g,w,h)->{
             var now=c.preview?Example.NOW:ZonedDateTime.now(Tools.time);
             var today=now.toLocalDate();int offset=distance(today,day[0]);double target=moonPhase(moonDay(now,offset));
             double phase=target;
@@ -325,19 +327,29 @@ final class ToolVisual {
                     y+Math.sin(i*19.3)*i*1.2-crater/2,crater,crater));
             }
             texture.dispose();
-            if(c.preview)g.translate(0,18);
-            label(g,Ui.percent(Math.round((1-Math.cos(target*2*Math.PI))*50))+Ui.t(" aydınlık"),MOON,33,20,white);
-            label(g,(target<.5?Ui.t("Büyüyen"):Ui.t("Küçülen"))+Ui.t(" Ay · Yaklaşık"),MOON,61,13,faint);
-            String date=Ui.date(today.plusDays(offset));
-            int textSize=13;while(textSize>11&&g.getFontMetrics(font(textSize)).stringWidth(date)>164)textSize--;
-            label(g,date,MOON,85,textSize,blue);
-        }));
-        if(!c.preview){
-            var days=grid(1,3,button("‹ Dün",()->step.accept(-1)),button("Bugün",()->move.accept(LocalDate.now(Tools.time))),button("Yarın ›",()->step.accept(1)));
-            for(var button:days.getComponents())((JButton)button).setBorder(BorderFactory.createEmptyBorder(5,3,5,3));
-            c.foot(days);
+            label(g,lit(target),MOON,37,22,white);label(g,stage(target),MOON,63,13,faint);
+            label(g,Ui.shortDate(today.plusDays(offset)),MOON,91,14,blue);
+        });
+        // The arrows stand on both sides of the date that they change. The way back is only there on another day.
+        var arrows=new JButton[2];
+        var back=today(()->{move.accept(LocalDate.now(Tools.time));arrows[1].requestFocusInWindow();});
+        var place=new JPanel(null){
+            @Override public void doLayout(){
+                for(int i=0;i<2;i++)arrows[i].setBounds(MOON+i*124-76,77,28,28);
+                int wide=back.getPreferredSize().width;back.setBounds(MOON-wide/2,107,wide,28);sky.setBounds(0,0,getWidth(),getHeight());
+            }
+        };
+        place.setOpaque(false);
+        for(int i=0;i<2;i++){
+            int way=2*i-1;
+            arrows[i]=small(way<0?"Önceki":"Sonraki",way<0?"Önceki gün":"Sonraki gün",()->{if(!c.preview)step.accept(way);});arrows[i].setForeground(white);place.add(arrows[i]);
         }
-        c.tick(60000,c::repaint);
+        place.add(back);place.add(sky);c.add(place);back.setVisible(false);shown[0]=()->back.setVisible(day[0]!=null);
+        c.speak(()->{
+            var now=c.preview?Example.NOW:ZonedDateTime.now(Tools.time);int offset=distance(now.toLocalDate(),day[0]);double phase=moonPhase(moonDay(now,offset));
+            return Tools.name(c.kind)+", "+lit(phase)+", "+stage(phase)+", "+Ui.date(now.toLocalDate().plusDays(offset));
+        });
+        c.tick(60000,()->{shown[0].run();c.repaint();});
     }
     private static final String MOTION="orbit.motion";
     static final class Motion {
