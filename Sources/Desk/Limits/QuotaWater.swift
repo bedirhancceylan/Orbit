@@ -131,8 +131,6 @@ struct QuotaWater: View, Equatable {
     let live: Bool
     /// The water is made for a well of 104 points. A card can show it smaller.
     var zoom: CGFloat = 1
-    /// The first reading of a card on the desktop fills its wells from the bottom.
-    var fills = false
 
     static func flows(_ level: Double, live: Bool) -> Bool {
         live && level > 0 && level < 1
@@ -204,6 +202,7 @@ private struct QuotaFlow: View {
     @State private var change: QuotaLevelChange?
     /// The wells were filled once. A window that goes away does not fill them again.
     @State private var filled = false
+    @Environment(\.cardIsLive) private var onDesk
     /// The card remembers it too, for a way into one provider and back builds these wells anew.
     @Environment(\.cardArrival) private var memory
 
@@ -256,8 +255,9 @@ private struct QuotaFlow: View {
     }
 
     @MainActor private func fill() {
-        guard water.fills, water.live, !filled, let first = QuotaLevelChange(filling: water.rings, at: Date.timeIntervalSinceReferenceDate) else { return }
+        guard onDesk, water.live, !filled, let first = QuotaLevelChange(filling: water.rings, at: Date.timeIntervalSinceReferenceDate) else { return }
         filled = true
+        // What comes back after a cover has arrived before.
         guard memory?.joins(at: EndlessMotion.moment.media) ?? true else { return }
         // A reading that changed the level just now is a better beginning.
         if change == nil { change = first }
@@ -341,39 +341,5 @@ private struct QuotaLiquid: View, Equatable {
                 context.stroke(line, with: .color(palette.edge.opacity(0.8)), lineWidth: 1.5)
             }
         }
-    }
-}
-
-/// A soft central scrim leaves the two ends of the waterline unobscured.
-struct QuotaLegibility: View {
-    var detail = false
-    var body: some View {
-        RadialGradient(colors: [.black.opacity(detail ? 0.82 : 0.51), .clear],
-                       center: .center, startRadius: 35, endRadius: 70)
-        .frame(width: 104, height: 104).clipShape(Circle())
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Takes the place of the percentage while the pointer rests on a ring: the moment of the
-/// reset and the share that is gone. How old the reading is stands in the help.
-struct QuotaDetail: View {
-    let remaining: Double?
-    let renewal: String?
-
-    static func used(_ remaining: Double?) -> String? {
-        guard let remaining, remaining.isFinite, (0...100).contains(remaining) else { return nil }
-        let share = LimitWindowDisplay.percentage(100 - remaining)
-        return orbitText("\(share) kullanıldı", "\(share) used")
-    }
-    var body: some View {
-        VStack(spacing: 3) {
-            if let renewal {
-                Text(orbitText("Yenilenir", "Resets")).font(.system(size: 12, weight: .semibold)).opacity(0.84)
-                Text(renewal.replacingOccurrences(of: " · ", with: " ")).font(.system(size: 15, weight: .bold, design: .rounded))
-            }
-            if let used = Self.used(remaining) { Text(used).font(.system(size: 12, weight: .semibold)).opacity(0.84) }
-        }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.74).frame(width: 94).foregroundStyle(InkColor.white)
     }
 }
