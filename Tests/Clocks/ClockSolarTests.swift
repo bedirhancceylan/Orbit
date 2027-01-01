@@ -97,4 +97,37 @@ final class ClockSolarTests:XCTestCase {
         XCTAssertEqual(interval.change(from:interval),"Unchanged")
         XCTAssertEqual(shorter.change(from:interval),"−1 min")
     }
+
+    /// The sentence counts between the two times that stand on the card.
+    @MainActor func testTheSentenceNamesWhatComesNext() throws {
+        let old=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=old}
+        OrbitLanguage.snapshot=OrbitFormat(choice:.turkish)
+        func moment(_ text:String) throws->Date {try XCTUnwrap(ISO8601DateFormatter().date(from:text+"Z"))}
+        let rise=try moment("2026-12-29T05:28:10"),set=try moment("2026-12-29T14:42:50")
+        let today=DateInterval(start:rise,end:set)
+        let before=DateInterval(start:rise-86_350,end:set-86_450),after=DateInterval(start:rise+86_420,end:set+86_450)
+        func next(_ now:Date)->ClockNextSun? {ClockNextSun(now,yesterday:before,today:today,tomorrow:after)}
+        XCTAssertEqual(next(try moment("2026-12-29T14:05:40"))?.words(from:try moment("2026-12-29T14:05:40")),"Gün batımına 38 dk")
+        XCTAssertEqual(next(set-5)?.words(from:set-5),"Gün batımına 1 dk")
+        XCTAssertEqual(next(rise-3600)?.rises,true)
+        XCTAssertEqual(next(rise)?.rises,false)
+        XCTAssertEqual(next(set)?.date,after.start,"After the sunset the next morning counts")
+        XCTAssertNil(ClockNextSun(set,yesterday:before,today:today,tomorrow:nil))
+        // In the north the Sun of yesterday sets after midnight.
+        let late=DateInterval(start:rise-86_400,end:rise-3600)
+        XCTAssertEqual(ClockNextSun(rise-7200,yesterday:late,today:today,tomorrow:after)?.date,late.end)
+        OrbitLanguage.snapshot=OrbitFormat(choice:.english)
+        XCTAssertEqual(next(rise-3670)?.words(from:rise-3670),"Sunrise in 1 h 1 min")
+    }
+
+    @MainActor func testADayWithoutMoonriseIsSaidInWords() {
+        let old=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=old}
+        OrbitLanguage.snapshot=OrbitFormat(choice:.turkish)
+        XCTAssertEqual(ClockTile.crossing("11:57"),"11:57")
+        XCTAssertEqual(ClockTile.crossing(nil),"Bugün yok")
+        OrbitLanguage.snapshot=OrbitFormat(choice:.english)
+        XCTAssertEqual(ClockTile.crossing(nil),"None today")
+    }
 }

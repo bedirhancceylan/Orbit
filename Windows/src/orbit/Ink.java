@@ -194,6 +194,7 @@ final class Ink {
                 if(!reset.isEmpty()){
                     g.setFont(Tools.font(12));g.setColor(CardStyle.SUB);
                     String note=footer.get();
+                    if(g.getFontMetrics().stringWidth(note)>w-4)g.setFont(Tools.font(11));
                     g.drawString(note,x-g.getFontMetrics().stringWidth(note)/2,h-4);
                 }
                 g.dispose();

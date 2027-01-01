@@ -95,6 +95,8 @@ final class RhythmCard extends JPanel {
     private Rhythm.Day chosen(){return week.day(selected==null?week.now():selected);}
     void refresh(){
         Rhythm.Week next=source.apply(selected);
+        // Another first weekday or a clock that was set back can put the chosen day into a week that is still closed.
+        if(selected!=null&&!next.days().isEmpty()&&next.day(selected)==null){selected=null;next=source.apply(null);}
         // A day that became today is followed from then on.
         if(next.now().equals(selected))selected=null;
         var preference=goal.snapshot();
@@ -174,7 +176,6 @@ final class RhythmCard extends JPanel {
     }
     private static String duration(Rhythm.Day day){return day.known()?StudyDay.amount(day.net()):"—";}
     private static String full(Rhythm.Day day){return Ui.date(day.date());}
-    private static String brief(LocalDate day){return Ui.pattern(Ui.monthFirst()?"EEE, MMM d":"d MMM EEE").format(day);}
     /** A month that both days share stands once, on its outer side: 21 – 27 Dec or Dec 21 – 27. */
     static String span(LocalDate first,LocalDate last){
         if(first.getMonth()!=last.getMonth())return Ui.monthDay(first)+" – "+Ui.monthDay(last);
@@ -224,13 +225,10 @@ final class RhythmCard extends JPanel {
                 return;
             }
             date=put(text("",13,true,SUB),"date",LEFT,13,0,HIGH);
-            today=put(button("Bugün",()->{
+            today=put(Tools.today(()->{
                 boolean keys=EventQueue.getCurrentEvent() instanceof KeyEvent;
                 choose(week.now(),keys);if(hourly)focus("hours");else plot.focus(keys);
             }),"today",0,13,0,HIGH);
-            Tools.sign(today,"Geri al",11).setText(Ui.t("Bugün"));today.setIconTextGap(4);today.setFont(face(12,true));today.setBorder(null);
-            today.setForeground(ACCENT);today.setBackground(new Color(ACCENT.getRed(),ACCENT.getGreen(),ACCENT.getBlue(),34));
-            today.inset=4;today.getAccessibleContext().setAccessibleName(Ui.t("Bugüne dön"));
             net=put(new Runs(true),"net",LEFT,35,ring.getX()-LEFT-6,38);
             detail=put(text("",12,false,SUB),"detail",LEFT,71,ring.getX()-LEFT-4,18);
             // The ring does the same for the keyboard.
@@ -249,8 +247,7 @@ final class RhythmCard extends JPanel {
                 else{choose(day,keys);if(!host.preview)plot.focus(keys);}
             }),"plot",LEFT,126,RhythmPlot.WIDTH,RhythmPlot.HEIGHT);
             total=put(new Runs(false),"total",LEFT,255,RIGHT-LEFT,18);
-            menu=put(Tools.sign(button("",this::options),"…",15),"menu",RIGHT-HIGH,279,HIGH,HIGH);
-            menu.setBorder(null);menu.inset=1;Ui.tip(menu,"Gün seçenekleri");
+            menu=put(Tools.more("Gün seçenekleri",this::options),"menu",RIGHT-HIGH,279,HIGH,HIGH);
             put(chips,"topics",LEFT,279,menu.getX()-Row.GAP-LEFT,HIGH);
             hint=put(text("",12,false,SUB),"hint",LEFT,279,menu.getX()-Row.GAP-LEFT,HIGH);
             show();
@@ -261,11 +258,11 @@ final class RhythmCard extends JPanel {
         }
         void show(){
             var day=chosen();boolean present=day.date().equals(week.now()),coming=week.coming(day);
-            date.setText((present?Ui.t("Bugün")+" · ":"")+brief(day.date()));
+            date.setText((present?Ui.t("Bugün")+" · ":"")+Ui.shortDate(day.date()));
             // In one week the way back stands still, whatever the length of a date.
-            int wide=week.days().stream().mapToInt(each->date.getFontMetrics(date.getFont()).stringWidth(brief(each.date()))).max().orElse(0);
+            int wide=week.days().stream().mapToInt(each->date.getFontMetrics(date.getFont()).stringWidth(Ui.shortDate(each.date()))).max().orElse(0);
             date.setSize(present?ring.getX()-LEFT-4:wide+6,HIGH);
-            today.setVisible(!present);today.setBounds(LEFT+wide+10,13,today.getFontMetrics(today.getFont()).stringWidth(today.getText())+33,HIGH);
+            today.setVisible(!present);today.setBounds(LEFT+wide+10,13,today.getPreferredSize().width,HIGH);
             var figures=new ArrayList<Run>();
             // Its units step back, so the figures read at a glance.
             Color strong=day.net()>0?FG:SUB;
@@ -285,7 +282,8 @@ final class RhythmCard extends JPanel {
             // A chosen topic stands out as long as its name is in sight, so nothing stays dim without a way back.
             String only=labels.stream().map(share->StudyTopics.id(share.topic())).filter(id->id.equals(bright)).findFirst().orElse(null);
             plot.show(week,day.date(),currentGoal,only,hourly,note(day,coming));
-            sentence(only);
+            // An empty week has said so in its chart.
+            total.setVisible(week.days().stream().anyMatch(each->each.net()>0));sentence(only);
             String list=day.date()+" "+only;boolean other=!list.equals(listed);
             if(listed!=null&&!listed.startsWith(day.date().toString()))turned=0;
             listed=list;topics(labels,only,other);
@@ -298,13 +296,15 @@ final class RhythmCard extends JPanel {
             long left=currentGoal*60000L-day.net();
             String whole=StudyDay.amount(currentGoal*60000L),rest=StudyDay.amount(Math.max(60000,(left+59999)/60000*60000));
             var words=coming?Ui.t("Henüz başlamadı"):!day.known()?Ui.t("Bu günden kayıt yok"):action!=null?"":
-                left<=0?Ui.t("Hedef %s · tamam").formatted(whole):Ui.t("Hedef %s · %s kaldı").formatted(whole,rest);
-            if(detail.getFontMetrics(detail.getFont()).stringWidth(words)>detail.getWidth())words=Ui.t("%s kaldı").formatted(rest);
+                left<=0?Ui.t("Hedef %s · tamam").formatted(whole):Ui.t("Hedef %s").formatted(whole)+" · "+left(day,rest);
+            if(detail.getFontMetrics(detail.getFont()).stringWidth(words)>detail.getWidth())words=left(day,rest);
             detail.setText(words);detail.setVisible(action==null);link.setVisible(action!=null);
             if(action==null)return;
             link.setText(Ui.t(action));link.setForeground(goalError?WRONG:ACCENT);
             link.setSize(link.getFontMetrics(link.getFont()).stringWidth(link.getText())+4,HIGH);
         }
+        /** Nothing is left of a day that is over. What was missing stays missing. */
+        private String left(Rhythm.Day day,String rest){return Ui.t(day.date().isBefore(week.now())?"%s eksik":"%s kaldı").formatted(rest);}
         /** An empty week says so once, in the place of its bars. */
         private String note(Rhythm.Day day,boolean coming){
             if(hourly)return day.net()>0?"":Ui.t(coming?"Henüz başlamadı":"Bu gün için kayıt yok");
@@ -315,7 +315,8 @@ final class RhythmCard extends JPanel {
         private void sentence(String only){
             var sum=week.total(only);var line=new ArrayList<Run>();String name=Ui.t("Hafta");Icon dot=null;
             if(only!=null){
-                String topic=week.days().stream().flatMap(day->day.pieces().stream()).map(StudyTopics.Piece::topic).filter(each->StudyTopics.id(each).equals(only)).findFirst().orElse(null);
+                // Time without a topic can be chosen as well, and its name is null.
+                String topic=week.days().stream().flatMap(day->day.pieces().stream()).filter(piece->StudyTopics.id(piece.topic()).equals(only)).findFirst().map(StudyTopics.Piece::topic).orElse(null);
                 name=CardStyle.fit(total.getFontMetrics(face(12,false)),StudyTopics.title(topic),104);dot=new TopicInk.Dot(week.colors().slot(topic));
             }
             total.setIcon(dot);
@@ -381,11 +382,11 @@ final class RhythmCard extends JPanel {
             }
         }
         /** The same menu in the same place on every day, for what is needed rarely. */
-        private void options(){
-            var popup=new JPopupMenu();var day=chosen();
+        private JPopupMenu options(){
+            var popup=new JPopupMenu();if(host.preview||host.closed())return popup;
+            var day=chosen();
             var list=popup.add(Ui.t("Saat aralıkları"));list.addActionListener(e->intervals());list.setEnabled(!day.spans().isEmpty());
-            popup.add(Ui.t(currentGoal==0&&!goalError?"Günlük hedef koy…":"Günlük hedefi değiştir…")).addActionListener(e->open(Mode.EDIT,"menu"));
-            popup.show(menu,menu.getWidth()-popup.getPreferredSize().width,menu.getHeight()+2);
+            popup.add(Ui.t(currentGoal==0&&!goalError?"Günlük hedef koy…":"Günlük hedefi değiştir…")).addActionListener(e->open(Mode.EDIT,"menu"));return popup;
         }
     }
     /** Chips side by side. */

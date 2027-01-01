@@ -232,9 +232,10 @@ final class ToolTime {
                 g.draw(new java.awt.geom.RoundRectangle2D.Double(x-16,y-16,32,32,17,17));g.dispose();
             }
         }
-        Month days=new Month();c.add(days);c.foot(bottom);JButton[] chosen={null};
+        Month days=new Month();c.add(days);c.foot(bottom);JButton[] chosen={null},back={null};
         Runnable draw=new Runnable(){
             public void run(){
+                back[0].setVisible(!picked[0].equals(c.preview?Example.NOW.toLocalDate():LocalDate.now(Tools.time)));
                 days.removeAll();LocalDate first=picked[0].withDayOfMonth(1);
                 title.setText(first.format(Ui.pattern("MMMM uuuu")));
                 bottom.setText(Ui.date(picked[0]));
@@ -254,18 +255,19 @@ final class ToolTime {
                 days.revalidate();days.repaint();
             }
         };
-        // The arrows go on from the chosen day, also over the end of the month.
+        back[0]=today(()->{picked[0]=LocalDate.now(Tools.time);draw.run();chosen[0].requestFocusInWindow();});
+        // The keys go on from the chosen day, also over the end of the month.
         for(var way:java.util.Map.of("LEFT",-1,"RIGHT",1,"UP",-7,"DOWN",7).entrySet())c.registerKeyboardAction(e->{
             if(c.preview||CardSheet.open(c))return;
             picked[0]=picked[0].plusDays(way.getValue());draw.run();chosen[0].requestFocusInWindow();
         },KeyStroke.getKeyStroke(way.getKey()),JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
-        var previous=sign(button("",()->{picked[0]=picked[0].minusMonths(1);draw.run();}),"Önceki",14);
-        var next=sign(button("",()->{picked[0]=picked[0].plusMonths(1);draw.run();}),"Sonraki",14);
-        Ui.tip(previous,"Önceki ay");Ui.tip(next,"Sonraki ay");
-        previous.setPreferredSize(new Dimension(34,28));next.setPreferredSize(new Dimension(34,28));
-        var navigation=panel(new BorderLayout(5,0));
-        navigation.add(previous,BorderLayout.WEST);navigation.add(next,BorderLayout.EAST);
-        navigation.add(button("Bugün",()->{picked[0]=LocalDate.now(Tools.time);draw.run();}));
+        // The arrows keep their place at the edge while the month and the way back change beside them.
+        var arrows=panel(new GridLayout(1,2));
+        for(int way:new int[]{-1,1}){
+            var arrow=small(way<0?"Önceki":"Sonraki",way<0?"Önceki ay":"Sonraki ay",()->{picked[0]=picked[0].plusMonths(way);draw.run();});
+            arrow.setForeground(white);arrow.setPreferredSize(new Dimension(28,28));arrows.add(arrow);
+        }
+        var navigation=panel(new BorderLayout(4,0));navigation.add(back[0]);navigation.add(arrows,BorderLayout.EAST);
         c.top(row(title,navigation));
         Ui.on(c,draw);draw.run();LocalDate[] today={LocalDate.now(Tools.time)};
         c.tick(30000,()->{LocalDate now=LocalDate.now(Tools.time);if(now.equals(today[0]))return;

@@ -160,6 +160,7 @@ final class Ui {
         return s.indexOf('M')<s.indexOf('d');
     }
     static String date(TemporalAccessor d){return pattern(monthFirst()?"EEEE, MMMM d":"d MMMM EEEE").format(d);}
+    static String shortDate(TemporalAccessor d){return pattern(monthFirst()?"EEE, MMM d":"d MMM EEE").format(d);}
     static String monthDay(TemporalAccessor d){return pattern(monthFirst()?"MMM d":"d MMM").format(d);}
     static String clock(TemporalAccessor t){return pattern(amPm()?"h:mm a":"HH:mm").format(t);}
     static DateTimeFormatter input(boolean seconds){

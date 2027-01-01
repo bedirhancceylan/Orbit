@@ -20,6 +20,6 @@ Toplam süre en fazla 720 dakikadır. Sınıra 15 dakikadan az kaldığında yal
 
 *Orbit Design Studio · Örnek verilerle hazırlanmış macOS araç tasarımı.*
 
-**Uyku seçenekleri** kartında bir süre veya **Durdurana kadar** seçeneğini belirle. Ekranın da açık kalmasını istiyorsan **Ekran da açık kalsın**’ı aç ve **Başlat**’a tıkla. Süreyi ya da ekran tercihini değiştirmek için önce **Durdur**’u seç. Bu oturumlar çalışma sürene eklenmez.
+**Uyku seçenekleri** kartında büyük yazan süreye tıkla ve bir süre veya **Durdurana kadar** seçeneğini belirle. Ekranın da açık kalmasını istiyorsan **Ekran da açık kalsın**’ı aç ve **Başlat**’a tıkla. Çalışırken kart kalan süreyi ve ekranın uyuyup uyumayacağını yazar. Süreyi ya da ekran tercihini değiştirmek için önce **Durdur**’u seç. Bu oturumlar çalışma sürene eklenmez.
 
 [Klasik kartlar ve araçlar](Klasik.md#sistem) · [Kart kataloğu](../Catalog.md) · [Masaüstü yerleşimi](Masaustu.md)
