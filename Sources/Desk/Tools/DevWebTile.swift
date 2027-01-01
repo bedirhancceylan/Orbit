@@ -60,7 +60,7 @@ struct DevWebTile: View {
     // MARK: The page
 
     private func page(_ url: URL) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             WorkHeader(url.host ?? address, detail: status, middle: true, hint: [address, age.help(now)].filter { !$0.isEmpty }.joined(separator: "\n"), notice: $notice) {
                 WorkButton(orbitText("Yenile", "Refresh"), symbol: "arrow.clockwise", iconOnly: true, size: .regular, busy: visit.phase == .refreshing) { visit.load() }
                     .keyboardRest(visit.busy, dim: visit.phase == .refreshing ? 1 : 0.42)
@@ -71,17 +71,19 @@ struct DevWebTile: View {
                 if !visit.shown {
                     VStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text(orbitText("Yükleniyor…", "Loading…")).workType(13, WorkInk.gray)
+                        Text(orbitText("Yükleniyor…", "Loading…")).cardText(.label, WorkInk.gray)
                     }.accessibilityHidden(true).transition(.opacity)
                 }
                 if tile.isPreview {
                     if visit.shown { ExamplePage() }
                 } else if let token = visit.token {
-                    DevWebPage(url: url, zoom: Double(zoom) / 100, token: token, report: receive).takesKeys().opacity(visit.shown ? 1 : 0)
+                    // The page rises into its frame with its first content.
+                    DevWebPage(url: url, zoom: Double(zoom) / 100, token: token, report: receive).takesKeys().opacity(visit.shown ? 1 : 0).offset(y: visit.shown ? 0 : 8)
                 }
             }
-            .frame(height: 244).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)).workChange(visit.shown)
-        }
+            .frame(height: 240).clipShape(RoundedRectangle(cornerRadius: WidgetSize.radius - CardLook.inset, style: .continuous)).workChange(visit.shown)
+        // The card already leaves 16 points around its content, and the header two above its buttons.
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, CardLook.inset - WidgetSize.inset - 2).frame(maxHeight: .infinity, alignment: .top)
     }
     private var age: WorkAge {
         WorkAge(kind: .loaded, date: visit.loaded, failed: visit.problem != nil, offline: visit.problem?.offline == true, reason: visit.problem?.text, example: visit.example)
