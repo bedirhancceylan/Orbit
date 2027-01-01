@@ -10,6 +10,7 @@ import AppKit
     private weak var holder:NSWindow?
     /// The app in front, and the ways to change that. A test sets its own.
     static var front:@MainActor ()->NSRunningApplication? = {NSWorkspace.shared.frontmostApplication}
+    static var active:@MainActor ()->Bool = {NSApp.isActive}
     static var forward:@MainActor ()->Void = {NSApp.activate(ignoringOtherApps:true)}
     static var back:@MainActor (NSRunningApplication)->Void = {_=$0.activate(options:[])}
     /// It has closed and gives everything back with the next turn. What the answer opens comes first.
@@ -24,7 +25,14 @@ import AppKit
         switch DeskKeys.question(away:away,keys:holder != nil,windows:NSApp.windows.contains{$0.isVisible && $0.level == .normal && $0.canBecomeMain}) {
         case .stays:break
         case .comesForward:Self.forward()
-        case .quiet:window.styleMask.insert(.nonactivatingPanel)
+        case .quiet:
+            window.styleMask.insert(.nonactivatingPanel)
+            // A question is told so only after it was made. If it has no keys then, Return would go to the app in front,
+            // and that is worse than a catalog that comes along.
+            guard !(window is NSSavePanel) else{return}
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.2) {[weak window] in
+                if window?.isVisible==true,!Self.active() {Self.forward()}
+            }
         }
     }
     func end() {
