@@ -62,9 +62,8 @@ struct WorkCompare: View {
             HStack {
                 Text(orbitText("Metin farkı", "Text diff")).cardText(.title, WorkInk.white).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                SystemSegments([orbitText("Satır", "Lines"), orbitText("Sözcük", "Words")],
-                               selection: Binding(get: { state.words ? 1 : 0 }, set: { state.words = $0 == 1 }))
-                    .frame(width: 140)
+                CardSegments(options: [false, true], selection: state.words, title: { $0 ? orbitText("Sözcük", "Words") : orbitText("Satır", "Lines") },
+                             choose: { state.words = $0 })
             }.frame(height: 32)
             Group {
                 field(orbitText("Önce", "Before"), orbitText("Eski metni yapıştır", "Paste the old text"), $state.old)
