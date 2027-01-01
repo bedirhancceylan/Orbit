@@ -139,6 +139,19 @@ import XCTest
         XCTAssertEqual(stages(false), 2)
     }
 
+    func testTheHandsOfTheDialPointLikeThePaintedHands() throws {
+        // 08:17:42 and, for the long way of the hour hand, 23:59:00.
+        for time in [29_862.0, 86_340] {
+            let date = Calendar.current.startOfDay(for: Date(timeIntervalSinceReferenceDate: 820_497_600)) + time
+            EndlessMotion.held = .init(media: CACurrentMediaTime(), date: date.timeIntervalSinceReferenceDate)
+            let size = CGSize(width: 128, height: 128)
+            let moving = try picture(PrecisionDial(now: date, seconds: true, moving: true), size)
+            let result = distance(moving, try picture(PrecisionDial(now: date, seconds: true, moving: false), size))
+            XCTAssertLessThan(result.worst, 0.45, "\(time)")
+            XCTAssertLessThan(result.mean, 0.005, "\(time)")
+        }
+    }
+
     /// Every round has to join on to itself, or the motion would jump once in each.
     func testEveryWaveClosesItsRound() {
         for provider in [LimitProvider.codex, .claude] {
