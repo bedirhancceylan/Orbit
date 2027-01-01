@@ -35,4 +35,7 @@ final class WorkLookTests: XCTestCase {
     @MainActor func testThePhotosKeepTheirDistanceToTheEdge() throws {
         try inBothLanguages { try check(WorkPhotos(tile: Tile(Record(kind: .photos), preview: true, example: true)), "photos " + $0, .square) }
     }
+    @MainActor func testTheImageToolsKeepTheirDistanceToTheEdge() throws {
+        try inBothLanguages { try check(WorkImages(example: true), "image tools " + $0, .square) }
+    }
 }
