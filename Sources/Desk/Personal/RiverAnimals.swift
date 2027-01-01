@@ -16,9 +16,7 @@ struct RiverPose {
     func lift(_ phase: Double) -> Double { gait * max(0, cos(stride - phase)) }
     var breath: Double { sin(round(35)) }
     var tail: Double { sin(round(27)) + 0.21 * sin(round(59)) }
-    var blink: Double { Self.blink(round(21) + 1.8) }
-    /// An eye is closed at a whole turn, and open again 0.195 after it.
-    static func blink(_ turn: Double) -> Double { RiverLight.smooth((cos(turn) - 0.982) / 0.018) }
+    var blink: Double { RiverLight.smooth((cos(round(21) + 1.8) - 0.982) / 0.018) }
     var sip: Double { calm * RiverLight.smooth((cos(round(12)) + 0.64) / 1.07) }
     var neck: Double { -43 + 85 * sip + (1 - sip) * breath * 2 + gait * 3 * sin(stride * 2) }
     var head: Double { 11 + 41 * sip + (1 - sip) * sin(round(23)) * 3 }
@@ -88,9 +86,7 @@ extension RiverBrush {
                 let amplitude = (y-110)/86
                 let focus = i < 40
                 let dx = focus ? (sin(n*1.79) * (11 + amplitude*17)) : (n*57.31).truncatingRemainder(dividingBy: 336) - 200
-                // Layers stand on a square card. What never comes into it needs none.
-                let far = tape != nil && abs(x + dx - 126) > 126 + 12
-                let dry = far || (y < 128 && x + dx > 200) || (y < 167 && x + dx < 151)
+                let dry = (y < 128 && x + dx > 200) || (y < 167 && x + dx < 151)
                 let tint = focus ? light.opacity((0.55 - amplitude*0.28) * sky.lightStrength) : deep.opacity(0.22)
                 let offset = sin(wave.time * pace + n * 1.9) * (0.6 + amplitude * 3)
                 let width = (1 + Double(i%7)) * (1 + 0.54 * cos(n + wave.time * 2 * pace))
@@ -120,11 +116,12 @@ extension RiverBrush {
         let way = sky.visitor.way, pace = 0.55
         loop(RiverVisit.round, from: way.seam, steps: Self.moments, name: "ripples") { lake in
             let visit = RiverVisit(lake.time, way), touch = sip(RiverPose(time: lake.time, visit))
-            // Three rings, each a third of the way ahead of the next. After such a third all look the same again.
-            lake.at(touch.x, 166, opacity: touch.strength * visit.calm).film("rings", every: 1 / (3 * pace), grain: 0.7) { wave, share in
-                for i in 0..<3 {
-                    let phase = (Double(i) + share) / 3
-                    wave.oval(0, 0, 3+phase*21, 0.9+phase*4.2, light.opacity(0.78 * sin(.pi * phase)), width: 0.86)
+            let spot = lake.at(touch.x, 166, opacity: touch.strength * visit.calm)
+            for i in 0..<3 {
+                let start = Double(i) / 3
+                spot.loop(1 / pace, from: -start / pace, steps: 16, name: "ring \(i)") { wave in
+                    let t = wave.time * pace + start, phase = t - floor(t)
+                    wave.at(0, 0, opacity: sin(.pi * phase)).ring(0, 0, 3+phase*21, 0.9+phase*4.2, light.opacity(0.78), width: 0.86)
                 }
             }
         }
@@ -140,7 +137,7 @@ extension RiverBrush {
                 for i in 0..<3 {
                     let n = Double(i)
                     let swell = 1 + 0.2 * sin(wave.time * 3 + n)
-                    wave.at(-n * 26, n * 1.4, swell, 1).oval(0, 0, 30 + n * 9, 1.6 + n * 0.5, light.opacity(0.5 - 0.13 * n), width: 0.9)
+                    wave.ring(-n * 26, n * 1.4, (30 + n * 9) * swell, 1.6 + n * 0.5, light.opacity(0.5 - 0.13 * n), width: 0.9)
                 }
             }
         }
@@ -232,15 +229,11 @@ extension RiverBrush {
     }
 
     func eye(_ x: Double, _ y: Double, _ pose: RiverPose, _ size: Double = 1.7) {
-        // The strip begins when the eye does, and shows the open eye until the next time.
-        let turn = 2 * Double.pi, lid = 0.195, every = RiverVisit.round / 21, begin = (turn - 1.8 - lid) / turn * every
-        at(x, y).film("eye \(size)", every: every, from: time - pose.time + begin, span: 2 * lid / turn * every) { eye, share in
-            let open = 1 - RiverPose.blink(share * turn - lid) * 0.96
-            eye.oval(0, 0, size*1.2, size*open, black)
-            eye.oval(size*0.15, 0, size*0.6, size*0.74*open, light)
-            eye.oval(size*0.3, 0, size*0.26, size*0.61*open, black)
-            eye.oval(-size*0.26, -size*0.24, size*0.21, size*0.23*open, .white)
-        }
+        let open = 1 - pose.blink * 0.96
+        oval(x, y, size*1.2, size*open, black)
+        oval(x+size*0.15, y, size*0.6, size*0.74*open, light)
+        oval(x+size*0.3, y, size*0.26, size*0.61*open, black)
+        oval(x-size*0.26, y-size*0.24, size*0.21, size*0.23*open, .white)
     }
 
     private func grazer(_ pose: RiverPose, young: Bool = false) {

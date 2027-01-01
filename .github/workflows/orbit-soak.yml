@@ -1,4 +1,4 @@
-# Compares two builds of this branch on one disposable Mac. Changes nothing.
+# Compares ways to play the same motion on a disposable Mac. Changes nothing.
 name: Orbit soak
 on:
   push:
@@ -10,33 +10,16 @@ concurrency:
   group: orbit-soak-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  soak:
+  grid:
     if: github.repository == 'bedirhancceylan/Orbit'
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 30
-      - name: Build this branch and the one before
-        env:
-          ORBIT_BUILD_NUMBER: 999
-        run: |
-          bash Scripts/build.sh --stage
-          ditto .build/Staged/Orbit.app "$RUNNER_TEMP/new/Orbit.app"
-          git checkout -q "$(cat .github/measure/before.txt)"
-          bash Scripts/build.sh --stage
-          ditto .build/Staged/Orbit.app "$RUNNER_TEMP/old/Orbit.app"
-          git checkout -q -
-      - name: Measure
-        env:
-          ORBIT_MEASURE: ${{ runner.temp }}/measure
-        run: python3 -I .github/measure/soak.py "$RUNNER_TEMP/old/Orbit.app" "$RUNNER_TEMP/new/Orbit.app"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: orbit-soak
-          path: ${{ runner.temp }}/measure
-          if-no-files-found: warn
-          retention-days: 1
+      - run: |
+          swiftc -swift-version 5 -O .github/measure/desk.swift -o /tmp/desk && /tmp/desk mode
+          swiftc -swift-version 5 -O .github/measure/grid.swift -o /tmp/grid
+          sleep 20
+          /tmp/grid

@@ -59,13 +59,13 @@ extension RiverBrush {
             loop(47, from: -7, steps: 47 * 4, name: "bird \(i)") { way in
                 let p = min(1, wrap(way.time + 7, 47) / 18)
                 way.at(-26 + 330 * p - rank * 9, 64 - 12 * sin(p * 2.4) + side * rank * 4.2, opacity: p < 1 ? 1 : 0).swing(0.9, "air \(i)") { air in
-                    air.at(0, sin(air.time * 0.9 + Double(i))).film("wings", every: 2 * .pi / 8.2, from: -Double(i) * 1.1 / 8.2) { bird, share in
-                        let lift = sin(2 * .pi * share) * 2.6
+                    air.at(0, sin(air.time * 0.9 + Double(i))).swing(8.2, "wings \(i)", steps: 12) { bird in
+                        let lift = sin(bird.time * 8.2 + Double(i) * 1.1) * 2.6
                         var wings = Path()
                         wings.move(to: CGPoint(x: -4.6, y: -lift))
                         wings.addQuadCurve(to: .zero, control: CGPoint(x: -2.2, y: -1.8 - lift * 0.4))
                         wings.addQuadCurve(to: CGPoint(x: 4.6, y: -lift), control: CGPoint(x: 2.2, y: -1.8 - lift * 0.4))
-                        bird.paint(wings, ink, 1.05)
+                        bird.bend(wings, ink, 1.05)
                     }
                 }
             }
@@ -88,35 +88,23 @@ extension RiverBrush {
     private func herd() {
         let ink = tone(0x0a1b3d, 0x4c1f3c, 0x1b4a59, 0.86 * RiverLight.smooth((sky.daylight - 0.45) / 0.3))
         let tall = sky.visitor.rawValue % 3 == 0
-        // All of them keep their distance, so the herd moves as one. The first is the last to come.
-        let places: [Double] = (0..<6).map { i -> Double in
-            let n = Double(i), drift: Double = sin(n * 2.2) * 5
-            return 150 + n * 19 + drift
-        }
-        let first: Double = places.max() ?? 0
-        travel(1.7, 470, start: first, "herd") { way, x in
-            let herd = places.indices.map { i -> (n: Double, RiverBrush) in
-                let wave: Double = sin(Double(i) * 1.7), scale: Double = i == 4 ? 0.62 : 0.86 + 0.1 * wave
-                return (Double(i), way.at(x - 110 + places[i] - first, 113.5, scale, scale))
-            }
-            for (n, one) in herd {
-                one.film("legs", every: 2 * .pi / 2.4, from: -n * 1.3 / 2.4, frames: Cadence.sky) { legs, share in
+        for i in 0..<6 {
+            let n = Double(i), scale = i == 4 ? 0.62 : 0.86 + 0.1 * sin(n * 1.7)
+            travel(1.7, 470, start: n * 19 + sin(n * 2.2) * 5 + 150, "herd \(i)") { way, x in
+                let one = way.at(x - 110, 113.5, scale, scale)
+                one.swing(2.4, "legs \(i)") { legs in
                     for (j, foot) in [-3.6, -2.4, 2.4, 3.6].enumerated() {
                         // Turned and stretched, so that the foot stays on the ground.
-                        let phase: Double = 2 * .pi * share + Double(j) * 1.6, lean: Double = asin(1.1 / 4 * sin(phase))
+                        let lean = asin(1.1 / 4 * sin(legs.time * 2.4 + n * 1.3 + Double(j) * 1.6))
                         var limb = Path()
                         limb.move(to: .zero)
                         limb.addLine(to: CGPoint(x: 0, y: 4))
                         legs.at(foot, -4, 1, 1 / cos(lean), turn: -lean * 180 / .pi).paint(limb, ink, 0.9)
                     }
                 }
-            }
-            for (_, one) in herd {
                 one.oval(0, -5.6, 5, 2.3, ink)
                 one.paint(Path(CGRect(x: 3.4, y: tall ? -14.5 : -9.5, width: 1.7, height: tall ? 9 : 4.5)), ink)
-            }
-            for (n, one) in herd {
-                one.swing(0.5, "nod \(n)") { $0.oval(6, (tall ? -14 : -9.4) + sin($0.time * 0.5 + n) * 0.8, 2.1, 1.15, ink) }
+                one.swing(0.5, "nod \(i)") { $0.oval(6, (tall ? -14 : -9.4) + sin($0.time * 0.5 + n) * 0.8, 2.1, 1.15, ink) }
             }
         }
     }
@@ -151,13 +139,11 @@ extension RiverBrush {
                 let body = jump.at(20 * p, -60 * p * (1 - p), turn: atan2(-60 * (1 - 2 * p), 20) * 180 / .pi, opacity: p < 1 ? 1 : 0)
                 body.shape("-5 0 m -2 -3 3 -2.6 5.5 0 c 3 2.6 -2 3 -5 0 c h -4 0 m -8 -2.6 l -7 0 l -8 2.6 l h", tone(0x4e8fb0, 0xffc98f, 0x9fd6da))
                 body.oval(0.6, -0.7, 3, 0.7, light.opacity(0.8))
-                jump.film("splash", every: 41, from: -11, span: 3.15, frames: Cadence.sky, grain: 0.7) { water, share in
-                    for (center, begin) in [(0.0, 0.0), (20, 0.95)] {
-                        let age = min(1, max(0, 41 * share - begin) / 2.2)
-                        for ring in 0..<2 {
-                            let r = age * (13 - 5 * Double(ring))
-                            water.at(center, 0, opacity: age > 0 ? 1 - age : 0).oval(0, 0, 1 + r, 0.4 + r * 0.24, light.opacity(0.6), width: 0.8)
-                        }
+                for (center, begin) in [(0.0, 0.0), (20, 0.95)] {
+                    let age = min(1, max(0, wrap(jump.time + 11, 41) - begin) / 2.2)
+                    for ring in 0..<2 {
+                        let r = age * (13 - 5 * Double(ring))
+                        jump.at(center, 0, opacity: age > 0 ? 1 - age : 0).ring(0, 0, 1 + r, 0.4 + r * 0.24, light.opacity(0.6), width: 0.8)
                     }
                 }
             }

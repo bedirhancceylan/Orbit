@@ -61,12 +61,12 @@ struct GapCounterBars: NSViewRepresentable {
             let one = layers[i]
             one.backgroundColor = color(bar.tint)
             one.position = CGPoint(x: 6 + bar.x, y: 14)
-            EndlessMotion.play(one, "bounds.size.height", every: period, began: began, frames: Cadence.sky, steps: 16) { bar.height($0) }
+            EndlessMotion.play(one, "bounds.size.height", every: period, began: began, frames: Cadence.drift, steps: 16) { bar.height($0) }
             if let still = bar.opacity {
                 one.removeAnimation(forKey: "opacity")
                 one.opacity = Float(still)
             } else {
-                EndlessMotion.play(one, "opacity", every: period, began: began, frames: Cadence.sky, steps: 16) { Float(bar.light($0)) }
+                EndlessMotion.play(one, "opacity", every: period, began: began, frames: Cadence.drift, steps: 16) { Float(bar.light($0)) }
             }
         }
         bars = next.bars

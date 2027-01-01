@@ -201,23 +201,6 @@ struct RiverBrush {
         }))
     }
 
-    /// A short loop whose shapes change. Everything in it follows from `share`, which goes from 0
-    /// to 1 in a round. `span` is the part of a round in which it does. `grain` saves pixels
-    /// where nothing is fine, and `frames` is how many pictures a second has.
-    func film(_ name: String, every period: Double, from: Double = 0, span: Double? = nil, frames: Double = Cadence.scene, grain: Double = 1,
-              _ draw: (RiverBrush, _ share: Double) -> Void) {
-        let passed = (time - from) / period, share = passed - floor(passed)
-        guard let shelf, !shelf.frozen else { draw(self, share); return }
-        guard let tape else { assertionFailure("Only a reel can hold a film"); return }
-        guard tape.writing else { tape.note(place); return }
-        var page = page()
-        // Whole pixels for a point, so that nearly equal sizes share one strip.
-        page.zoom = max(1, (page.zoom * grain).rounded(.up))
-        tape.note(place, .film(shelf.film(name, page.zoom) { old in
-            RiverFilm(page, period: period, span: span ?? period, cells: max(1, Int(((span ?? period) * frames).rounded())), like: old, draw)
-        }, from: from))
-    }
-
     /// Nothing outside of `rect` is seen. What lies over each other inside fades as one.
     func window(_ rect: CGRect, opacity: Double = 1, _ draw: (RiverBrush) -> Void) {
         guard let shelf else {
@@ -294,12 +277,21 @@ struct RiverBrush {
         }
     }
 
+    /// A line whose outline itself changes inside a loop. Every moment keeps its own.
+    func bend(_ path: Path, _ color: RiverTint, _ width: Double) {
+        if let tape { tape.bend(place, path, color, width) } else { paint(path, color, width) }
+    }
+
     private static let disc = Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2))
 
     func oval(_ x: Double, _ y: Double, _ rx: Double, _ ry: Double, _ color: RiverTint, width: Double = 0) {
         // On a tape a filled oval is a stretched circle, so a loop can change its size.
         if tape != nil, width == 0 { at(x, y, rx, ry).paint(Self.disc, color); return }
         paint(Path(ellipseIn: CGRect(x: x-rx, y: y-ry, width: 2*rx, height: 2*ry)), color, width)
+    }
+
+    func ring(_ x: Double, _ y: Double, _ rx: Double, _ ry: Double, _ color: RiverTint, width: Double) {
+        bend(Path(ellipseIn: CGRect(x: x-rx, y: y-ry, width: 2*rx, height: 2*ry)), color, width)
     }
 
     private func band(_ top: Double, _ bottom: Double, _ colors: [RiverTint]) {
