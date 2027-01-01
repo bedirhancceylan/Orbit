@@ -82,6 +82,27 @@ import XCTest
         XCTAssertNil(CampusDayLine([entry("c",9,day:29),entry("d",8,allDay:true)],at:now,calendar:calendar))
     }
 
+    func testTheSharedHoursKeepTheirDistanceToTheEdge() throws {
+        let ink=try CardMotionTests.ink(InkOverlapFace.sample(active:false).background(InkColor.hex(CardLook.ground)))
+        XCTAssertEqual(ink.minX,CardLook.inset,accuracy:2)
+        XCTAssertEqual(WidgetSize.width-ink.maxX,CardLook.inset,accuracy:2)
+        XCTAssertEqual(WidgetSize.wide.height-ink.maxY,CardLook.inset,accuracy:2)
+    }
+
+    /// The mark is one line for a moment and has two edges for a time that was found, so it can travel between both.
+    func testTheMarkOfTheSharedHoursStandsWhereItsTimeIs() throws {
+        let moment=Date(timeIntervalSince1970:1_798_554_600),day=OverlapDay(pair:OverlapPair(),at:moment),width=Double(OverlapRibbon.size.width)
+        func ribbon(_ slot:DateInterval?) -> OverlapRibbon {
+            OverlapRibbon(day:day,date:moment,selection:slot,sample:false,pulse:0,emphasis:false,note:nil,run:1)
+        }
+        let mark=ribbon(nil)
+        XCTAssertEqual(mark.left,mark.right)
+        XCTAssertEqual(mark.left,day.fraction(moment)*width,accuracy:0.01)
+        let slot=try XCTUnwrap(day.firstSlot(length:60,now:moment)),box=ribbon(slot)
+        XCTAssertEqual(box.left,day.fraction(slot.start)*width,accuracy:0.01)
+        XCTAssertEqual(box.right-box.left,60/Double(day.minutes.count)*width,accuracy:0.01)
+    }
+
     func testTheMarkNeverLeavesItsLine() {
         XCTAssertEqual([-0.1,0,0.5,1,1.05].map {InkLastHour.place($0,in:280)},[0,0,140,280,280])
     }
