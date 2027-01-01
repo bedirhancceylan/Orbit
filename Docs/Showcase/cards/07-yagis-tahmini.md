@@ -6,7 +6,7 @@
 
 *Örnek veriler · [İngilizce görünüm](../assets/cards/07-yagis-tahmini-en.png) · [Önizleme ve test kapsamı](../../Validation.md)*
 
-Şehri seç ve iki farklı saatin sütunlarına tıkla. Örnekte 13.00 sütununda 0,4 mm, 14.00 sütununda 1,2 mm görürsün. Açık renkli sütun seçtiğin saati gösterir.
+Şehri seç ve iki farklı saatin sütunlarına tıkla. Örnekte 13.00 sütununda 0,4 mm, 14.00 sütununda 1,2 mm görürsün. Açık zemin seçtiğin saati gösterir. Altta tahminin alındığı saat ve kaynağı durur.
 
 Sütunların yüksekliği her gün aynı ölçeği kullanır: az yağış alçak, sağanak yüksek görünür. Bir saatte 2,5 mm’nin altı **Hafif**, 2,5–10 mm **Orta**, 10 mm ve üstü **Kuvvetli** sayılır. Bu sınırlar Dünya Meteoroloji Örgütü’nündür. Her bölüm üç eşit adımdır ve en küçük yağış bile bir blok gösterir. Seçtiğin saatin bölümü sağda beyaz yazar. Hareketi Azalt açıkken sütunların üstünde damla çizilmez.
 

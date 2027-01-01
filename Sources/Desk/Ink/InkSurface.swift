@@ -138,7 +138,6 @@ struct InkSurface: View {
         return false
     }
     @FocusState private var focusControl:Bool
-    @FocusState private var rainFocus:Bool
     @State private var dialStart:Double?
     private func clock(_ left:Double)->String {
         let s=max(0,Int(ceil(left)))
@@ -184,12 +183,11 @@ struct InkSurface: View {
                     InkArtwork.bloom(&ctx,in:Self.bloomRect(p),time:time,progress:p)
                 } else {d.dial(left:left,fraction:fraction,needle:animatedAt == nil)}
             case let .battery(level,charging,_):d.battery(level:level,charging:animatedAt == nil && charging && level<1)
-            case let .rain(_,values,selected,calm):d.rain(values,selected:selected,calm:calm,highlight:!transitions)
             case let .music(_,_,playing,position,_):
                 if animatedAt == nil && !showRecordLayer {InkArtwork.vinyl(&ctx,in:.init(x:10,y:16,width:136,height:136),time:time,progress:position ?? 0,playing:playing)}
                 d.waveform(position)
             case let .cpu(load,cores,_,ram,_):d.cpu(cores:cores.isEmpty ? [load]:cores,memory:ram)
-            case .shuttle,.limits:break
+            case .shuttle,.limits,.rain:break
             case .network:break
             case .empty,.today,.upcoming,.tasks,.gap,.shelf,.lens,.overlap:break
             }
@@ -220,7 +218,10 @@ struct InkSurface: View {
                     .font(.system(size:15,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.7)
                     .foregroundStyle(charging ? C.green:C.gray).frame(width:132,height:33)
                     .background(charging ? C.hex(0x102f20):C.hex(0x26282b),in:Capsule()).position(x:233,y:40)
-            case let .rain(hours,values,selected,calm):rain(hours,values,selected,calm)
+            case let .rain(hours,values,selected,calm):
+                if hours.count == values.count,values.indices.contains(selected) {
+                    RainFace(hours:hours,values:values,selected:selected,calm:calm,tile:forecastTile,action:action)
+                }
             case let .music(title,artist,playing,position,canSeek):music(title,artist,playing,position,canSeek)
             case let .cpu(load,_,ram,_,frozen):
                 label("CPU",22,31,46,17,C.violet)
@@ -243,16 +244,17 @@ struct InkSurface: View {
             case let .empty(.upcoming,message,option):
                 InkPrompt(title:message,detail:orbitText("Bugün için bir kayıt ekle.","Add an event for today."),button:option,action:action)
             case let .empty(kind,message,option):
-                VStack(alignment:.leading,spacing:9) {
-                    Text(kind.name).font(.system(size:20,weight:.semibold))
-                    Text(message).font(.system(size:14)).foregroundStyle(C.gray).lineLimit(3).minimumScaleFactor(0.78)
+                VStack(alignment:.leading,spacing:4) {
+                    Text(kind.name).cardText(.title)
+                    Text(message).font(CardLook.Role.label.font).foregroundStyle(C.gray).lineLimit(3).minimumScaleFactor(0.85)
+                    Spacer(minLength:0)
                     if let option {
                         Button {action(.configure)} label:{
-                            Label(option,systemImage:"arrow.up.right").font(.system(size:13,weight:.semibold))
-                                .padding(.horizontal,14).frame(height:32).background(.white.opacity(0.13),in:Capsule())
-                        }
+                            Text(option).font(.system(size:14,weight:.semibold)).foregroundStyle(InkColor.hex(CardLook.onAccent))
+                                .padding(.horizontal,16).frame(height:36).background(C.mint,in:RoundedRectangle(cornerRadius:12,style:.continuous))
+                        }.buttonStyle(CardPress())
                     }
-                }.frame(width:272,alignment:.leading)
+                }.cardInset().frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
             }
         }.foregroundStyle(C.white).buttonStyle(.plain).frame(width:320,height:168)
             .clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
@@ -305,62 +307,6 @@ struct InkSurface: View {
                     .accessibilityAdjustableAction{action(.setTime(min(86400,max(1,left+($0 == .increment ? 60:-60)))))}
                     .widgetInput().position(x:232,y:84)
             }
-        }
-    }
-    @ViewBuilder private func rain(_ labels:[String],_ values:[Double?],_ selected:Int,_ calm:Int?)->some View {
-        if labels.count==values.count,values.indices.contains(selected) {
-            let time=ForecastLabels.clock(labels[selected])
-            let amount=RainWindow.amount(values[selected])
-            let summary=RainWindow.summary(hours:labels,amounts:values)
-            let line=calm.flatMap {values.indices.contains($0) ? RainCalm.line(labels[$0],values[$0]):nil}
-            Image(systemName:"cloud.rain.fill").font(.system(size:24)).foregroundStyle(C.blue).position(x:34,y:24)
-                .accessibilityHidden(true)
-            label(amount,58,22,114,24)
-            ForecastInfo(tile:forecastTile).foregroundStyle(C.gray).position(x:192,y:23)
-            label(time,208,22,91,17,C.blue,.trailing)
-            // A failed refresh keeps the hours and says from when they are.
-            if let feed=forecastTile?.forecasts,!feed.error.isEmpty {label(RainWindow.failed(feed.stamp),18,47,284,12,C.gold)}
-            else if let calm,let line {
-                Button {action(.hour(calm))} label:{
-                    Text(line.text).font(.system(size:12,weight:.medium)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.92).frame(height:22).contentShape(Rectangle())
-                }.help(orbitText("Bu saati seç","Select this hour"))
-                    .accessibilityLabel(line.spoken)
-                    .widgetInput().frame(width:284,alignment:.leading).position(x:160,y:47)
-            }
-            else {label(summary,18,47,284,12,C.white)}
-            if forecastTile != nil,let source=URL(string:"https://open-meteo.com/") {
-                Link(destination:source) {
-                    HStack(spacing:4) {
-                        Text("Open-Meteo")
-                        Image(systemName:"arrow.up.right").font(.system(size:10,weight:.semibold))
-                    }.font(.system(size:12,weight:.medium)).foregroundStyle(C.gray)
-                        .frame(width:112,height:28).contentShape(Rectangle())
-                }.buttonStyle(.plain).help(orbitText("Tahmin kaynağı","Forecast source"))
-                    .accessibilityLabel(orbitText("Tahmin kaynağı, Open-Meteo","Forecast source, Open-Meteo"))
-                    .widgetInput().position(x:160,y:154)
-            }
-            let step=RainScale.step(values.count),strength=RainScale.strength(values[selected])
-            ForEach(RainScale.Strength.allCases,id:\.self){part in
-                label(part.name,RainScale.names,RainScale.middle(part),53,11,part==strength ? C.white:C.gray)
-            }.accessibilityHidden(true)
-            ForEach(values.indices,id:\.self){i in
-                let x=RainScale.center(i,of:values.count)
-                if values[i] == nil {label("–",x-10,110,20,16,C.gray,.center)}
-                if i%2==0 {
-                    label(RainWindow.tick(labels[i]),x-16,134,32,12,i==selected ? C.white:C.gray,.center)
-                }
-            }
-            Color.clear.frame(width:RainScale.width,height:82).contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance:0).onChanged{action(.hour(min(values.count-1,max(0,Int($0.location.x/step)))))})
-                .focusable().focused($rainFocus).onKeyPress(keys:[.leftArrow,.rightArrow,.home,.end]) { key in
-                    let next=key.key == .home ? 0:key.key == .end ? values.count-1:selected+(key.key == .leftArrow ? -1:1)
-                    action(.hour(max(0,min(values.count-1,next))));return .handled
-                }.accessibilityElement().accessibilityLabel(orbitText("Saatlik yağış","Hourly precipitation"))
-                .accessibilityValue([time,amount,strength?.name].compactMap{$0}.joined(separator:" · "))
-                .accessibilityHint(line?.spoken ?? summary)
-                .accessibilityAdjustableAction{action(.hour(max(0,min(values.count-1,selected+($0 == .increment ? 1:-1)))))}
-                .widgetInput().takesKeys($rainFocus).position(x:RainScale.left+RainScale.width/2,y:99)
         }
     }
     @ViewBuilder private func music(_ title:String,_ artist:String,_ playing:Bool,_ position:Double?,_ canSeek:Bool)->some View {
