@@ -137,7 +137,9 @@ struct GapEndRequest:Equatable {
         guard let run=tile.gapRun else {return tile.options["interrupted"]=="1"}
         if run.needsReview || tile.options["interrupted"]=="1" {return true}
         if let end=run.safeEnd,end<=now {return true}
-        return run.pausedAt.map{now.timeIntervalSince($0)>=GapPlan.reviewAfterPause} ?? false
+        // This is about how long somebody was away and not about how far the band reaches. After the same time the
+        // topic is forgotten too.
+        return run.pausedAt.map{now.timeIntervalSince($0)>=Tile.gapTopicRest} ?? false
     }
 
     /// The explicit check does not start work. A second user decision is required.

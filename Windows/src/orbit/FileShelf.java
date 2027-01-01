@@ -158,7 +158,7 @@ final class FileShelf {
     private void dress(JButton open,String path){
         String name=name(path);var parent=new File(path).getParentFile();String nearby=parent==null?"":parent.getName();
         // The room that is left beside a scroll bar.
-        boolean gone=icons.gone(path);var icon=icons.of(path);int room=icon==null?156:150;
+        boolean gone=icons.gone(path);var icon=icons.of(path);int room=icon==null?152:146;
         String tail="   ·   "+(gone?Ui.t("bulunamadı"):nearby);var metrics=open.getFontMetrics(open.getFont());
         if(!gone&&(nearby.isBlank()||metrics.stringWidth(name+tail)>=room))tail="";
         open.setText(fitName(metrics,name,room-metrics.stringWidth(tail))+tail);open.setForeground(gone?faint:white);
@@ -175,7 +175,7 @@ final class FileShelf {
             var open=button("",()->launch(path,false));open.putClientProperty("html.disable",true);
             open.setToolTipText(" "+path);open.setHorizontalAlignment(SwingConstants.LEADING);
             shown.put(open,path);dress(open,path);
-            var show=small("Klasör","Klasörde göster",()->launch(path,true));show.setForeground(blue);
+            var show=small("Klasör","Klasörde göster",()->launch(path,true));show.setForeground(faint);
             var remove=small("Kaldır","Raftan kaldır",()->remove(index));
             open.setPreferredSize(new Dimension(180,37));
             rows.append(row(open,grid(1,2,show,remove)),index);

@@ -21,14 +21,13 @@ struct GapLimits:Equatable {
 
 /// Start and end are absolute instants, never screen positions or clock labels.
 struct GapPlan: Equatable {
-    static let tick:TimeInterval=3600
-    static let horizon=4*tick
-    static let horizonMinutes=horizon/60
-    static let reviewAfterPause:TimeInterval=2*3600
+    /// How far Nova looks ahead. The band, its hours and every share of it follow from this one number.
+    static let horizon:TimeInterval=4*3600
+    /// From one hour under the band to the next. Five of them stand there.
+    static let mark=horizon/4
     static let lead:TimeInterval=120
     static let shortest=5
     static let longest=150
-    static let presets=[5,15,25,50,90,longest]
     enum Source {case free,agenda,loading,unavailable}
     let now:Date
     let origin:Date
@@ -220,7 +219,7 @@ private struct GapSourceObserver:View {
                 if key != nil {session.refresh(tile,force:true)}
                 if visible {changed()}
             }
-            .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in
+            .onReceive(NotificationCenter.default.orbitVisits){_ in
                 if key != nil {session.refresh(tile)}
                 if visible {changed()}
             }

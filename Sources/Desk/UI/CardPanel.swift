@@ -47,7 +47,12 @@ final class CardPanel:NSPanel {
         setFrame(next,display:true,animate:false)
     }
     func restoreCaller() {
-        guard let caller=returnWindow,caller.isVisible,NSApp.isActive,
+        // Opened with a click that left the keys in the app in front.
+        guard let caller=returnWindow else {
+            if NSApp.keyWindow==nil || NSApp.keyWindow===self || NSApp.keyWindow is DeskPanel {DeskPanel.returnKeys()}
+            return
+        }
+        guard caller.isVisible,NSApp.isActive,
               NSApp.keyWindow==nil || NSApp.keyWindow===self || NSApp.keyWindow===caller else{return}
         caller.makeKey()
         if let r=returnResponder,let view=r as? NSView,view.window===caller {caller.makeFirstResponder(r)}
@@ -86,7 +91,7 @@ extension Desktop {
                 alert.messageText=orbitText("Kart bu profilde görünmüyor","Card is hidden in this profile")
                 alert.addButton(withTitle:orbitText("Vazgeç","Cancel"))
                 alert.addButton(withTitle:orbitText("Göster","Show"))
-                if alert.runModal() == .alertSecondButtonReturn {revealStoredCard(tile.id)}
+                if alert.runInFront() == .alertSecondButtonReturn {revealStoredCard(tile.id)}
             }
             return
         }

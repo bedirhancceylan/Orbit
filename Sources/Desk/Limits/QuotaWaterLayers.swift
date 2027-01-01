@@ -43,7 +43,7 @@ struct QuotaLiquidLayers: NSViewRepresentable, Equatable {
         stage.sublayers = nil
         guard liquid.level > 0, liquid.level < 1 else { return }
         let size = QuotaWave.diameter, level = liquid.level, right = liquid.right, loop = QuotaWave.loop
-        let palette = QuotaPalette(liquid.provider), surface = QuotaWave.baseline(level)
+        let palette = QuotaPalette(liquid.provider, level: level), surface = QuotaWave.baseline(level)
         func tint(_ color: Color, _ alpha: CGFloat = 1) -> CGColor { NSColor(color).withAlphaComponent(alpha).cgColor }
         // The same clock as the painted liquid, folded into one loop of whole periods.
         let moment = EndlessMotion.moment, began = moment.media - moment.date.truncatingRemainder(dividingBy: loop)
@@ -65,7 +65,8 @@ struct QuotaLiquidLayers: NSViewRepresentable, Equatable {
             let turns = QuotaWave.phase(0, layer: layer, right: right) / (2 * .pi), rest = turns - turns.rounded(.down)
             // A growing phase shows a later part of the wave, so the outline goes to the left.
             let from = layer.period > 0 ? -rest : -(rest + 1), to = layer.period > 0 ? -(rest + 1) : -rest
-            EndlessMotion.slide(shape, from: from * size, to: to * size, every: abs(layer.period), began: began)
+            // A crest rises by less than eight points in a second, so it does with the frames of clouds.
+            EndlessMotion.slide(shape, from: from * size, to: to * size, every: abs(layer.period), began: began, frames: Cadence.sky)
             return shape
         }
         let layers = QuotaWave.layers(liquid.provider)
@@ -78,64 +79,19 @@ struct QuotaLiquidLayers: NSViewRepresentable, Equatable {
         }
         guard let front = layers.last else { return }
 
-        // The body, and in it the light that falls through the surface and wanders slowly.
-        let body = CALayer(), colors = CAGradientLayer(), glow = CAGradientLayer()
-        body.frame = square
-        body.mask = wave(front, closed: true)
-        colors.frame = CGRect(x: 0, y: surface - 5, width: size, height: size - surface + 5)
-        colors.colors = [tint(palette.crest), tint(palette.body), tint(palette.foot)]
-        colors.locations = [0, 0.42, 1]
-        body.addSublayer(colors)
-        // A crest can stand higher than the place where the colours begin.
-        let crest = CALayer()
-        crest.frame = CGRect(x: 0, y: surface - 12, width: size, height: 7.5)
-        crest.backgroundColor = tint(palette.crest)
-        body.insertSublayer(crest, below: colors)
-        glow.type = .radial
-        glow.bounds = CGRect(x: 0, y: 0, width: 80, height: 80 * 0.62)
-        glow.position = CGPoint(x: size / 2, y: surface + 13)
-        glow.startPoint = CGPoint(x: 0.5, y: 0.5)
-        glow.endPoint = CGPoint(x: 1, y: 1)
-        // Fades like the painted light, which mixes towards clear in even steps.
-        glow.colors = (0...8).map { tint(palette.edge, 0.34 * (1 - CGFloat($0) / 8)) }
-        body.addSublayer(glow)
+        // Only the surface moves. The depth under it stands still and hides no edge, so nothing needs a mask.
+        let body = wave(front, closed: true), line = wave(front, closed: false, line: 1.5)
+        body.fillColor = tint(palette.crest)
+        line.strokeColor = tint(palette.edge, 0.8)
         well.addSublayer(body)
-        func spot(_ share: Double) -> CGFloat { size * (0.5 + 0.24 * sin(2 * .pi * share + (right ? 1.9 : 0))) }
-        EndlessMotion.play(glow, "position.x", every: loop / 2, began: began, steps: 48) { spot($0) }
-
-        let depth = size - (surface + 6)
-        if depth > 16 {
-            for (index, count) in [7.0, 5, 8, 6].enumerated() {
-                let bubble = CALayer(), radius = [1.5, 1.0, 1.9, 1.2][index], start = size * [0.36, 0.62, 0.50, 0.70][index]
-                let offset = Double(index) * 0.29 + (right ? 0.13 : 0)
-                // Each round begins at the bottom, where the bubble can not be seen yet.
-                let period = loop / count, rise = began - offset * period
-                bubble.bounds = CGRect(x: 0, y: 0, width: 2 * radius, height: 2 * radius)
-                bubble.cornerRadius = radius
-                bubble.backgroundColor = tint(palette.edge)
-                EndlessMotion.play(bubble, "position", every: period, began: rise, steps: 32) { share in
-                    NSValue(point: CGPoint(x: start + 2.4 * sin(2 * .pi * (2 * share + Double(index) * 0.3)), y: size - 5 - share * (depth - 8)))
-                }
-                EndlessMotion.play(bubble, "opacity", every: period, began: rise, steps: 16) { Float(0.34 * sin(.pi * $0)) }
-                EndlessMotion.play(bubble, "transform.scale", every: period, began: rise, steps: 2) { 0.75 + 0.25 * $0 }
-                well.addSublayer(bubble)
-            }
+        let top = surface + QuotaWave.skin
+        if top < size {
+            let depth = CAGradientLayer()
+            depth.frame = CGRect(x: 0, y: top, width: size, height: size - top)
+            depth.colors = [tint(palette.body, 0), tint(palette.body), tint(palette.foot)]
+            depth.locations = [0, 0.42, 1]
+            well.addSublayer(depth)
         }
-
-        let line = wave(front, closed: false, line: 1.5)
-        line.strokeColor = tint(palette.edge)
         well.addSublayer(line)
-        let glint = CALayer(), shine = CAGradientLayer(), thin = wave(front, closed: false, line: 0.7)
-        glint.frame = square
-        thin.strokeColor = CGColor(gray: 0, alpha: 1)
-        glint.mask = thin
-        shine.bounds = CGRect(x: 0, y: 0, width: 68, height: size)
-        shine.position = CGPoint(x: size / 2, y: size / 2)
-        shine.startPoint = CGPoint(x: 0, y: 0.5)
-        shine.endPoint = CGPoint(x: 1, y: 0.5)
-        shine.colors = [CGColor(gray: 1, alpha: 0), CGColor(gray: 1, alpha: 0.55), CGColor(gray: 1, alpha: 0)]
-        EndlessMotion.play(shine, "position.x", every: loop / 2, began: began, steps: 48) { spot($0) }
-        glint.addSublayer(shine)
-        well.addSublayer(glint)
     }
 }

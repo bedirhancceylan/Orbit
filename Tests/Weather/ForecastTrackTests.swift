@@ -5,14 +5,15 @@ import XCTest
 final class ForecastTrackTests:XCTestCase {
     func testElevenHoursFitWithTheirDegreesAboveAndTheSkyBelow() {
         for degrees in [[28,29,30,30,29,30,31,30,29,27,26],Array(repeating:0,count:11),Array(stride(from:-40,through:40,by:8)),[5]] {
-            let plot=ForecastTrack.plot(degrees)
-            for point in plot.points {
-                guard let point else {return XCTFail("Every hour has a value")}
-                XCTAssertTrue((16...272).contains(point.x))
-                XCTAssertTrue((28...50).contains(point.y),"The degrees stand 14 above it, the sky begins at 59")
+            for wet in [true,false] {
+                for point in ForecastTrack.plot(degrees,wet:wet).points {
+                    guard let point else {return XCTFail("Every hour has a value")}
+                    XCTAssertTrue((10...270).contains(point.x))
+                    XCTAssertTrue((28...(wet ? 50:62)).contains(point.y),"The degrees stand 15 above it, the sky begins 7 below the lowest place")
+                }
             }
         }
-        let plot=ForecastTrack.plot(Array(0...10))
+        let plot=ForecastTrack.plot(Array(0...10),wet:true)
         XCTAssertEqual(plot.nearest(-20),0)
         XCTAssertEqual(plot.nearest(plot.x(7)+4),7)
         XCTAssertEqual(plot.nearest(400),10)
@@ -48,11 +49,11 @@ final class ForecastTrackTests:XCTestCase {
         defer {OrbitLanguage.snapshot=saved}
         OrbitLanguage.snapshot=OrbitFormat(choice:.turkish)
         XCTAssertEqual(RainWindow.hour(nil),"Yağış bilgisi yok")
-        XCTAssertEqual(RainWindow.hour(0),"Bu saatte yağış görünmüyor")
+        XCTAssertEqual(RainWindow.hour(0),"Bu saatte yağmur yok")
         XCTAssertEqual(RainWindow.hour(2.1),"Hafif yağış · 2,1 mm")
         OrbitLanguage.snapshot=OrbitFormat(choice:.english,region:Locale(identifier:"en_US"))
         XCTAssertEqual(RainWindow.hour(nil),"No rain data")
-        XCTAssertEqual(RainWindow.hour(0),"No rain forecast this hour")
+        XCTAssertEqual(RainWindow.hour(0),"No rain this hour")
         XCTAssertEqual(RainWindow.hour(12.5),"Heavy rain · 12.5 mm")
     }
 

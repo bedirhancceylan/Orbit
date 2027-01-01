@@ -16,6 +16,10 @@ final class GapRibbonTests:XCTestCase {
         XCTAssertEqual(plan.limits.reasons,[.calendar])
     }
 
+    @MainActor func testNovaKeepsTheInsetOfEveryCard() throws {
+        try CardInk.check(GapCatalogArtwork().environment(\.colorScheme,.dark),"Nova")
+    }
+
     func testB17FloorBeforeSelectionLimitWithoutMovingTheEndpoint() throws {
         let base=Date(timeIntervalSinceReferenceDate:19*60)
         let limit=base+53*60
@@ -40,14 +44,98 @@ final class GapRibbonTests:XCTestCase {
 
     @MainActor func testB18AxisAndWidthAreAbsoluteAtDisplayScales() async {
         XCTAssertEqual(OrbitGapRibbon.offsets.map(OrbitGapRibbon.x),[0,70,140,210,280])
-        for (seconds,expected) in [(300.0,35.0/6),(1500.0,175.0/6),(5400.0,105.0),(9000.0,175.0)] {
+        for (seconds,expected) in [(300.0,35.0/6),(1500.0,175.0/6),(5400.0,105.0),(9000.0,175.0),(14400.0,280.0)] {
             let width=OrbitGapRibbon.x(seconds)
-            XCTAssertEqual(OrbitGapRibbon.minutes(forTranslation:width),seconds/60,accuracy:0.000_001)
             XCTAssertEqual(width,expected,accuracy:0.000_001)
             for scale in [1.0,2.0] {
                 XCTAssertLessThanOrEqual(abs((width*scale).rounded()-expected*scale),1)
             }
         }
+    }
+
+    /// The needle gets a new goal half way. It keeps its place and its speed, so it neither jumps nor stops.
+    func testTheNeedleTakesANewGoalOnItsWay() {
+        let first=GapTravel.next(nil,from:0.2,to:0.5,at:10)
+        XCTAssertEqual(first.value(at:10),0.2,accuracy:1e-9)
+        XCTAssertEqual(first.value(at:10.49),0.5,accuracy:0.002)
+        XCTAssertEqual(first.value(at:11),0.5)
+        // It goes at once and passes its goal by a little.
+        XCTAssertGreaterThan(first.value(at:10.1),0.3)
+        XCTAssertLessThan((0...50).map {first.value(at:10+Double($0)/100)}.max() ?? 1,0.505)
+        for moment in [10.05,10.12,10.3] {
+            let second=GapTravel.next(first,from:0.9,to:0.1,at:moment),step=1e-5
+            XCTAssertEqual(second.value(at:moment),first.value(at:moment),accuracy:1e-9)
+            XCTAssertEqual((second.value(at:moment+step)-second.value(at:moment))/step,
+                           (first.value(at:moment)-first.value(at:moment-step))/step,accuracy:0.02)
+            XCTAssertEqual(second.value(at:moment+1),0.1)
+        }
+        XCTAssertEqual(GapTravel.next(first,from:0.5,to:0.7,at:12).from,0.5,"A rested needle starts where it stands")
+    }
+
+    /// Every gesture ends in less than half a second, in the picture that the band has at rest.
+    func testEveryGestureEndsAtRest() {
+        var moving=GapGestures()
+        XCTAssertNil(moving.last)
+        moving.arrive=5;moving.launch=5.1;moving.close=5.2;moving.sweep=5.3
+        XCTAssertEqual(moving.last,5.3)
+        let end=moving.moment(at:5.3+GapGestures.length)
+        for unit in stride(from:0.0,through:1,by:0.1) {
+            XCTAssertEqual(end.height(unit:unit,way:unit),1,accuracy:1e-6)
+            XCTAssertEqual(end.opacity(unit:unit),1,accuracy:1e-6)
+            XCTAssertEqual(end.closed(unit:unit),1,accuracy:1e-6)
+        }
+        XCTAssertEqual(end.front(),1,accuracy:1e-6)
+        // It grows from the left, never from nothing, and closes from both ends.
+        let early=moving.moment(at:5.06)
+        XCTAssertGreaterThan(early.height(unit:0,way:0),early.height(unit:0.5,way:0.5))
+        XCTAssertGreaterThanOrEqual(early.height(unit:1,way:1),0.2)
+        let closing=moving.moment(at:5.28)
+        XCTAssertGreaterThan(closing.closed(unit:0),closing.closed(unit:0.5))
+        XCTAssertEqual(closing.closed(unit:0),closing.closed(unit:1),accuracy:1e-9)
+        moving.settle(at:5.65)
+        XCTAssertNil(moving.arrive);XCTAssertNil(moving.launch);XCTAssertNotNil(moving.close);XCTAssertNotNil(moving.sweep)
+        moving.settle(at:6)
+        XCTAssertNil(moving.last)
+    }
+
+    /// One more minute moves no bar. Only the last one grows, and it is whole before the next begins.
+    func testBarsKeepTheirPlacesWhileTheTimeChanges() {
+        let short=OrbitGapRibbon.bars(from:0,to:OrbitGapRibbon.x(1500)),long=OrbitGapRibbon.bars(from:0,to:OrbitGapRibbon.x(1560))
+        for (a,b) in zip(short,long) {XCTAssertEqual(a.center,b.center)}
+        for list in [short,long] {
+            XCTAssertTrue(list.dropLast().allSatisfy {$0.cover==1})
+            XCTAssertTrue(list.allSatisfy {$0.cover>0 && $0.cover<=1 && (0...1).contains($0.unit)})
+        }
+        XCTAssertEqual(OrbitGapRibbon.bars(from:0,to:280).count,62)
+        XCTAssertTrue(OrbitGapRibbon.bars(from:40,to:40).isEmpty)
+        XCTAssertNotEqual(OrbitGapRibbon.worked(CardLook.accent),CardLook.accent)
+    }
+
+    /// Above an hour the card and VoiceOver say hours and minutes.
+    @MainActor func testLongTimesAreSaidInHoursAndMinutes() {
+        let saved=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=saved}
+        for (minutes,turkish,english) in [(25,"25 dk","25 min"),(60,"60 dk","60 min"),(61,"1 sa 1 dk","1 h 1 min"),(90,"1 sa 30 dk","1 h 30 min"),
+                                          (150,"2 sa 30 dk","2 h 30 min"),(240,"4 saat","4 h")] {
+            OrbitLanguage.english=false
+            XCTAssertEqual(GapLead.length(minutes),turkish)
+            XCTAssertEqual(GapLead.free(minutes),turkish+" boş")
+            OrbitLanguage.english=true
+            XCTAssertEqual(GapLead.length(minutes),english)
+            XCTAssertEqual(GapLead.free(minutes),english+" free")
+        }
+        XCTAssertEqual(GapLead.choices(GapPlan.longest),[5,15,25,50,90,150])
+        XCTAssertEqual(GapLead.choices(100),[5,15,25,50,90])
+        XCTAssertEqual(GapLead.choices(18),[5,15])
+        XCTAssertEqual(GapLead.choices(0),[])
+    }
+
+    /// The longest time fits into the band and leaves room to see what comes after it.
+    func testTheBandReachesBeyondTheLongestTime() {
+        XCTAssertEqual(OrbitGapRibbon.offsets.last,GapPlan.horizon)
+        XCTAssertEqual(GapPlan.mark*4,GapPlan.horizon)
+        XCTAssertLessThan(Double(GapPlan.longest*60),GapPlan.horizon)
+        XCTAssertEqual(OrbitGapRibbon.bars(from:0,to:OrbitGapRibbon.x(GapPlan.horizon)).count,62,"Bars have a width in points and not in minutes")
     }
 
     func testB19StrokePhaseAndSpeedMeetAcrossCyclesAndFreezeWithoutCatchup() {

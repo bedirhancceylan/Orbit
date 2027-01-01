@@ -136,7 +136,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **Nova · Metin Merceği**
 
-<img src="assets/cards/nova-catalog.png" width="320" alt="52 dakika boş. 25 dakikalık tur ve CS 310 konusu seçili."> <img src="assets/screens/katalog-ornek-m115-tr.webp" width="320" alt="47 kelime okundu. Altta Kopyala düğmesi var.">
+<img src="assets/screens/katalog-ornek-m114-tr.webp" width="320" alt="52 dakika boş. 25 dakikalık tur ve CS 310 konusu seçili."> <img src="assets/screens/katalog-ornek-m115-tr.webp" width="320" alt="47 kelime okundu. Altta Kopyala düğmesi var.">
 
 **Ortak Saat**
 
@@ -394,7 +394,7 @@ In **Nova**, 52 minutes are free. A 25-minute session is selected. **Break Remin
 
 **Nova · Text Lens**
 
-<img src="assets/cards/nova-catalog-en.png" width="320" alt="52 minutes free. A 25-minute session and the topic CS 310 are selected."> <img src="assets/screens/katalog-ornek-m115-en.webp" width="320" alt="47 words recognized. The Copy button is below.">
+<img src="assets/screens/katalog-ornek-m114-en.webp" width="320" alt="52 minutes free. A 25-minute session and the topic CS 310 are selected."> <img src="assets/screens/katalog-ornek-m115-en.webp" width="320" alt="47 words recognized. The Copy button is below.">
 
 **Shared Hours**
 

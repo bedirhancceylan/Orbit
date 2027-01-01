@@ -62,7 +62,7 @@ private struct CatalogIllustration:View {
                     .scaleEffect(ratio).frame(width:width,height:height)
             }
         }.frame(width:width,height:height)
-            .background { if !paint {shape.fill(Color.rgb(0x090b10))} }
+            .background { if !paint {shape.fill(Color.rgb(CardLook.ground))} }
             .overlay(shape.strokeBorder(selected ? style.accent:hovered ? style.muted:style.edge,
                                         lineWidth:selected ? 2.5:hovered ? 1.5:0.5))
             // A lit edge and a small lift belong to the shelf, not to the card.

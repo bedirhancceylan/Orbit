@@ -33,78 +33,95 @@ struct GapRibbon:View {
     let position:Date
     let finished:Bool
     let ready:Bool
+    /// The keyboard moves the end. What it does is never animated.
     let active:Bool
     let dragging:Bool
     let pulse:CGFloat
     var early=false
-    private struct Shift {
-        let start:Double
-        let from:Double
-        let to:Double
-        func value(at time:Double) -> Double {
-            OrbitGapRibbon.transition(from:from,to:to,progress:(time-start)/0.16)
-        }
-    }
-    @State private var shift:Shift?
+    var tint=CardLook.accent
+    private struct Stage:Equatable {let mode:Mode;let ready:Bool}
+    @State private var gestures=GapGestures()
+    @State private var former:Int?
+    /// The band has drawn itself once. It does not do so again after another window has covered it.
+    @State private var arrived=false
     @State private var wave=GapWave()
     @State private var braking=false
-    @State private var glint:Double?
-    @State private var last:Mode?
+    @State private var last:Stage?
     @State private var lowPower=false
-    private var motion:Bool {mode == .playing || (mode == .paused && braking) || (mode == .finished && glint != nil)}
     private var uptime:Double {ProcessInfo.processInfo.systemUptime}
+    /// Time only runs in a session. A band that waits for its start stands still.
+    private var breathes:Bool {mode == .playing && !ready}
+    /// The place where the needle stands, as a share of the band.
+    private var goal:Double {ready || (finished && !early) ? edge:plan.fraction(position)}
 
     var body:some View {
         Group {
             if mode == .still {
-                picture(at:0,emphasis:pulse)
-            } else if mode == .playing && shift == nil && !dragging {
-                bars(picture(at:0,emphasis:0))
-            } else if motion {
+                picture(at:0)
+            } else if mode != .hidden && (gestures.last != nil || braking) {
                 // Build calendar ranges once per model update, outside the frame callback.
-                let strip=picture(at:0,emphasis:0)
-                TimelineView(.animation(minimumInterval:Cadence.interval(Cadence.drift,saving:lowPower))) { _ in
+                let strip=picture(at:0)
+                let frames:Double=gestures.last == nil ? Cadence.drift:60
+                TimelineView(.animation(minimumInterval:Cadence.interval(frames,saving:lowPower))) { _ in
                     frame(strip,at:uptime)
                 }
                 .onAppear {lowPower=ProcessInfo.processInfo.isLowPowerModeEnabled}
                 .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange)) { _ in
                     lowPower=ProcessInfo.processInfo.isLowPowerModeEnabled
                 }
+            } else if breathes {
+                bars(picture(at:0))
             } else {
-                picture(at:wave.seconds(at:uptime),emphasis:0)
+                picture(at:wave.seconds(at:uptime))
             }
         }
         .frame(width:292,height:44)
         .onChange(of:edge) {previous,current in
-            guard mode == .playing,ready,!dragging else {shift=nil;return}
-            let t=uptime
-            let original=shift?.value(at:t) ?? previous
-            shift=Shift(start:t,from:original,to:current)
+            guard mode == .playing,ready,!dragging,!active else {gestures.end=nil;return}
+            // The clock also moves an end that is far away, by less than is seen.
+            guard gestures.end != nil || abs(current-previous)*280>0.5 else {return}
+            gestures.end=GapTravel.next(gestures.end,from:previous,to:current,at:uptime)
         }
-        .onChange(of:ready) {_,_ in shift=nil}
-        .task(id:shift?.start) {
-            guard shift != nil else {return}
-            do {try await Task.sleep(for:.milliseconds(180))} catch {return}
-            shift=nil
+        .onChange(of:tint) {previous,_ in
+            guard mode == .playing || mode == .paused else {return}
+            former=previous
+            gestures.sweep=uptime
         }
-        .onChange(of:mode,initial:true) {_,new in
-            guard new != .still || last != nil else {return}
-            let t=uptime
-            shift=nil
-            braking=last == .playing && new == .paused
-            glint=(last == .playing || last == .paused) && new == .finished ? t:nil
-            wave.drive(at:t,playing:new == .playing,brake:braking)
+        .onChange(of:Stage(mode:mode,ready:ready),initial:true) {_,new in
+            guard new.mode != .still || last != nil else {return}
+            let t=uptime,old=last
+            let seen=new.mode != .hidden && new.mode != .still
+            if !seen {gestures=GapGestures()}
+            braking=old?.mode == .playing && old?.ready == false && new.mode == .paused
+            wave.drive(at:t,playing:breathes,brake:braking)
             last=new
+            guard seen else {return}
+            if !arrived {
+                arrived=true
+                gestures.arrive=t
+            } else if let old,old.mode != .hidden,old.mode != .still {
+                if old.ready,!new.ready {gestures.launch=t}
+                else if !old.ready,new.ready {gestures.arrive=t}
+                if new.mode == .finished,old.mode != .finished {gestures.close=t}
+            }
+        }
+        .onChange(of:ready || finished) {
+            // The needle goes over from the chosen end to now, and back.
+            guard mode != .hidden,mode != .still,arrived else {return}
+            gestures.end=nil
+            gestures.needle=GapTravel.next(gestures.needle,from:ready || finished ? plan.fraction(position):edge,to:goal,at:uptime)
+        }
+        .task(id:gestures.last) {
+            guard gestures.last != nil else {return}
+            do {try await Task.sleep(for:.seconds(GapGestures.length+0.02))} catch {return}
+            gestures.settle(at:uptime)
+            if gestures.sweep == nil {former=nil}
         }
         .task(id:mode) {
-            if mode == .paused && braking {
-                do {try await Task.sleep(for:.seconds(GapWave.braking))} catch {return}
-                wave.drive(at:uptime,playing:false)
-                braking=false
-            } else if mode == .finished && glint != nil {
-                do {try await Task.sleep(for:.milliseconds(180))} catch {return}
-                glint=nil
-            }
+            guard mode == .paused && braking else {return}
+            do {try await Task.sleep(for:.seconds(GapWave.braking))} catch {return}
+            wave.drive(at:uptime,playing:false)
+            braking=false
         }
     }
 
@@ -117,7 +134,7 @@ struct GapRibbon:View {
         return ZStack(alignment:.topLeading) {
             under
             if let chosen=strip.selection {
-                OrbitGapBars(shape:.init(start:OrbitGapRibbon.x(chosen.lowerBound),end:OrbitGapRibbon.x(chosen.upperBound),ready:ready),
+                OrbitGapBars(shape:.init(start:OrbitGapRibbon.x(chosen.lowerBound),end:OrbitGapRibbon.x(chosen.upperBound),tint:tint),
                              passed:strip.spans.filter{!$0.isEmpty}.map{OrbitGapRibbon.x($0.lowerBound)..<OrbitGapRibbon.x($0.upperBound)},
                              elapsed:wave.seconds(at:t),uptime:t)
                     .frame(width:280,height:44).offset(x:6)
@@ -129,15 +146,17 @@ struct GapRibbon:View {
     private func frame(_ strip:OrbitGapRibbon,at time:Double) -> OrbitGapRibbon {
         var next=strip
         next.phase=0.07+wave.seconds(at:time)/GapWave.period
-        next.completion=glint.map{min(1,max(0,(time-$0)/0.18))} ?? 0
-        if let shift,let range=strip.selection {
-            let end=shift.value(at:time)*GapPlan.horizon
-            if end>range.lowerBound {next.selection=range.lowerBound..<end}
+        next.moment=gestures.moment(at:time)
+        if gestures.sweep != nil {next.former=former}
+        if let end=gestures.end,let range=strip.selection {
+            let place=end.value(at:time)*GapPlan.horizon
+            if place>range.lowerBound {next.selection=range.lowerBound..<place}
         }
+        next.needle=gestures.needle.map {$0.value(at:time)*GapPlan.horizon}
         return next
     }
 
-    func picture(at phase:Double,emphasis:CGFloat) -> OrbitGapRibbon {
+    func picture(at phase:Double) -> OrbitGapRibbon {
         let origin=plan.origin
         let begin=start?.timeIntervalSince(origin) ?? 0
         let end=edge*GapPlan.horizon
@@ -157,8 +176,8 @@ struct GapRibbon:View {
         let state:OrbitGapRibbon.State=ready ? .ready:finished ? .complete:mode == .paused ? .paused:.playing
         return OrbitGapRibbon(state:state,selection:selection,now:mark,busy:schedule,spans:history,
                               gaps:waits,departure:plan.limits.departure?.timeIntervalSince(origin),
-                              phase:0.07+phase/GapWave.period,active:motion,focused:active,pressed:dragging,
-                              reduceMotion:mode == .still,completion:emphasis,buffer:GapPlan.lead,
+                              phase:0.07+phase/GapWave.period,tint:tint,focused:active,pressed:dragging,
+                              reduceMotion:mode == .still,buffer:GapPlan.lead,
                               highlight:pulse,early:early)
     }
 }

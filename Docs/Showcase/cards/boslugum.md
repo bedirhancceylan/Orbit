@@ -10,20 +10,20 @@
 
 **Ders aranda ne kadar zaman var?** Nova’da uygun süreyi seç. Çalışma boyunca aynı şeritte geçen süreyi ve yaklaşan planını gör. Duraklatıp kaldığın yerden devam et.
 
-**Saatler hep görünür.** Şeritte birer saat arayla beş saat görebilirsin. Süre seçerken, aralık ayrıntılarını açtığında ve başka bir sayaç çalışırken de dört saatlik çizelge yerinde kalır. Bir molanın üstünde hangi saat yazıyorsa mola o saattedir.
+**Saatler hep görünür.** Şerit önündeki dört saati gösterir ve altında bir saat arayla beş yerel saat görebilirsin. Hızlı süre seçimi, aralık ayrıntıları ve başka bir sayaç açıkken de bu saatler aynı yerde kalır. Başka bir sayaç çalışıyorsa şerit ve saatler o sayacın başladığı andan itibaren aynı dört saati gösterir. Bir molanın üstünde hangi saat yazıyorsa mola o saattedir.
 
-## 150 dakikalık odak
+## 11.55’te başlayan uzun bir oturum
 
-<img src="../assets/cards/nova-150.png" width="320" alt="Nova’da 11.55 ile 15.55 arasında 150 dakika seçili."> <img src="../assets/cards/nova-start.png" width="320" alt="Odak 11.55’te başladı. Geri sayım ve 14.25 bitişi aynı kartta görünüyor.">
+Şeritte **11.55, 12.55, 13.55, 14.55 ve 15.55** görünür. Süreye tıklayıp **150** yaz veya hızlı seçimden seç. **2 sa 30 dk** süren oturum 14.25’te biter. Şeridin geri kalanında sonraki planlarını görürsün. Yaklaşan bir etkinlik varsa yalnızca sığan süreleri seçebilirsin.
 
-Şeridin ucunu sürükle veya dakika değerine tıklayıp **5–150** arasında bir sayı yaz. **Return** ile kaydet. Hazır sürelerden de seçebilirsin. **−** ve **+** süreyi birer dakika değiştirir.
+<img src="../assets/cards/nova-150.png" width="320" alt="11.55’te başlayan iki buçuk saatlik oturum 14.25’te bitiyor."> <img src="../assets/cards/nova-presets.png" width="320" alt="5, 15, 25, 50, 90 ve 150 dakika seçeneklerinin altında dört saatlik çizelge.">
 
-Saat **11.55**’te **150 dk** ile başlarsan turun **14.25**’te biter. Şerit **15.55**’e kadar açık kalır. Takviminde **14.20**’de bir etkinlik varsa Nova iki dakika pay bırakır ve en fazla **143 dk** seçebilirsin.
+Başka bir sayaç çalışıyorsa Nova o sayacın ilerleyişini gösterir. Kısa Pomodoro turlarında da şeridin sonuna kadar çalışma ve mola sırasını takip edebilirsin.
 
 ## İki ders arasında 25 dakika
 
 1. **Kart ekle → Ders** bölümünde **Nova** kartının yanındaki **+** düğmesine bas. Masaüstündeki takvim simgesinden bir plan ekle.
-2. Şeridin ucunu sürükleyerek veya **−** ve **+** ile **25 dk** seç. **Başlat**’a bas. Saat 14.19’da başlayan turun bitişi 14.44 olarak görünür.
+2. Şeridin ucunu sürükleyerek veya **−** ve **+** ile **25 dk** seç. Bir tur en az 5 dakika, en çok 2 saat 30 dakika sürer. Uzun bir süre için rakama tıklayıp yazabilirsin. **Başlat**’a bas. Saat 14.19’da başlayan turun bitişi 14.44 olarak görünür.
 3. On dakika sonra **Duraklat**’a bas. İki dakika ara verdiğinde sayaçta hâlâ 15 dakika kalır. **Sürdür**’e bastığında tur 14.46’da bitecek şekilde devam eder.
 
 <img src="../assets/cards/boslugum-odak.png" width="320" alt="On dakika çalışıldı. Sayaçta 15 dakika kaldı, bitiş 14.44."> <img src="../assets/cards/boslugum-duraklat.png" width="320" alt="İki dakika ara verildi. Sayaç 15 dakikada duruyor, bitiş 14.46.">
@@ -68,7 +68,7 @@ Her konunun kendi rengi var. [Bugünkü çalışma](04-bugunku-calisma.md) kart�
 
 ## Hangi sayaç çalışıyor?
 
-<img src="../assets/cards/nova-diger-tur.png" width="320" alt="Kadranlı sayaçta 90 dakikanın 36 dakikası geçti. Nova 54 dakika kaldığını ve yüzde 40 dolu bir şerit gösteriyor."> <img src="../assets/cards/nova-pomodoro.png" width="320" alt="Pomodoro’nun ikinci odak bölümünde 28 dakika kaldı. Odak ve mola süreleri şeritte sırayla görünüyor.">
+<img src="../assets/cards/nova-diger-tur.png" width="320" alt="Kadranlı sayaçta 90 dakikanın 36 dakikası geçti. Nova 54 dakika kaldığını ve yüzde 40 dolu bir şerit gösteriyor."> <img src="../assets/cards/nova-pomodoro.png" width="320" alt="Pomodoro’nun ikinci odak bölümünde 28 dakika kaldı. Üç odak ve üç mola şeritte sırayla görünüyor.">
 
 *Orbit’in macOS kartı · Örnek Kadranlı sayaç ve Pomodoro oturumları*
 
@@ -102,11 +102,7 @@ Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS do
 <details>
 <summary>Nova · English</summary>
 
-**How much time do you have?** Choose a session that fits before your next event. Pause and resume on the same timeline.
-
-<img src="../assets/cards/nova-150-en.png" width="320" alt="Nova with 150 minutes selected on the four-hour timeline."> <img src="../assets/cards/nova-start-en.png" width="320" alt="A 150-minute session starting at 11:55 ends at 14:25.">
-
-Drag the end marker or click the duration to pick a preset. To enter an exact time, type **5–150** minutes and press **Return**. The **−** and **+** buttons change the duration by one minute. Start at **11:55** and a 150-minute session ends at **14:25**. The timeline stays visible through **15:55**. An event at **14:20** leaves **143 minutes** after Nova sets aside two minutes before the event.
+**How much time do you have?** Choose a session that fits before your next event. Pause and resume on the same timeline. The ribbon shows the next four hours with a label for every hour. A session lasts from 5 minutes to 2 hours 30 minutes. Drag the end of the ribbon, use **−** and **+**, or click the number and type.
 
 <img src="../assets/cards/boslugum-en.png" width="320" alt="Nova on macOS with 52 minutes free and a 25-minute session selected.">
 

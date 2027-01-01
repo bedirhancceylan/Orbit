@@ -25,9 +25,9 @@ Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve W
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/boslugum.md"><img src="Docs/Showcase/assets/cards/nova-150.png" width="352" alt="Nova — Dört saatlik çizelgede boşluğunu bul. Takvimine göre 5–150 dakikalık bir tur başlat."></a><br>
+      <a href="Docs/Showcase/cards/boslugum.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m114.webp" width="352" alt="Nova — Takviminde boş kalan süreyi gör ve o aralığa sığan bir tur başlat."></a><br>
       <strong><a href="Docs/Showcase/cards/boslugum.md">Nova</a></strong><br>
-      Dört saatlik çizelgede boşluğunu bul. Takvimine göre 5–150 dakikalık bir tur başlat.
+      Takviminde boş kalan süreyi gör ve o aralığa sığan bir tur başlat.
     </td>
     <td width="50%" align="center" valign="top">
       <a href="Docs/Showcase/cards/02-ders-odak.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m102.webp" width="352" alt="Ders Odak — Çiçek açtıkça odak turunun ne kadarını tamamladığını gör."></a><br>

@@ -33,7 +33,8 @@ final class GapTasksTests:XCTestCase {
         XCTAssertEqual(offers(tasks,free:5).map(\.minutes),[5,5])
         XCTAssertEqual(offers(tasks,free:5).map(\.whole),[true,false])
         for free in [4,0,-1] {XCTAssertEqual(offers(tasks,free:free),[])}
-        XCTAssertEqual(offers(tasks,free:120).map(\.minutes),[5,120],"Two hours fit in a single session")
+        XCTAssertEqual(offers(tasks,free:120).map(\.minutes),[5,120])
+        XCTAssertEqual(offers(board([("Kısa","",5),("Uzun","",200)]),free:240).map(\.minutes),[5,150],"Nova never measures more than 150 minutes at once")
         XCTAssertEqual(offers(board([("Rapor","",28)]),free:28).map(\.whole),[true])
         XCTAssertEqual(offers(StudyBoard(),free:28),[])
     }

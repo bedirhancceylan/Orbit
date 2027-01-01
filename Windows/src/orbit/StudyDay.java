@@ -14,7 +14,7 @@ final class StudyDay extends JPanel {
     private static final int EDGE=24,INNER=WIDTH-2*EDGE,ROWS=204;
     /** Room at the right edge for the wider letters of a scaled screen. */
     private static final int SPARE=4;
-    private static final Color FACE=new Color(0x14181f),LINE=new Color(0x303744),WARNING=new Color(0xffc872);
+    private static final Color FACE=CardLook.GROUND,LINE=CardLook.ACTIVE,WARNING=CardLook.CAUTION;
     private final TimeHistory history;
     private final Collection<TimeModel> live;
     private final ZoneId zone;

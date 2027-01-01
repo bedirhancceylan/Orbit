@@ -22,7 +22,7 @@ extension Tile {
         panel.canChooseDirectories = false
         panel.canCreateDirectories = false
         panel.allowsMultipleSelection = true
-        if panel.runModal() == .OK { parkPersonal(panel.urls) }
+        if panel.runInFront() == .OK { parkPersonal(panel.urls) }
     }
 }
 

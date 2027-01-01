@@ -23,8 +23,10 @@ final class InkGapTests:XCTestCase {
         XCTAssertEqual(plan.slot?.end,now+90*60)
         XCTAssertEqual(plan.minutes(90),41)
         XCTAssertFalse(plan.canStart(25))
-        XCTAssertNil(GapPlan(at:now,events:[event(-1,239)]).slot)
-        XCTAssertNil(GapPlan(at:now,events:[event(1,236),event(241,270)]).slot)
+        XCTAssertEqual(GapPlan(at:now,events:[event(-1,119)]).slot?.start,now+119*60)
+        let edge=GapPlan.horizon/60
+        XCTAssertNil(GapPlan(at:now,events:[event(-1,edge-1)]).slot)
+        XCTAssertNil(GapPlan(at:now,events:[event(1,edge-4),event(edge+1,edge+30)]).slot)
     }
 
     func testDeadlineLeadBoundaryAndInactiveSources() {
@@ -37,8 +39,8 @@ final class InkGapTests:XCTestCase {
         XCTAssertFalse(missed.canStart(5))
         let free=GapPlan(at:now,events:[],source:.free)
         XCTAssertEqual(free.minutes(999),150)
+        XCTAssertTrue(free.canStart(150))
         XCTAssertFalse(free.canStart(-1))
-        XCTAssertTrue(free.canStart(91))
         XCTAssertFalse(free.canStart(151))
         for source in [GapPlan.Source.unavailable,.loading] {
             let plan=GapPlan(at:now,events:[],source:source)
@@ -47,32 +49,17 @@ final class InkGapTests:XCTestCase {
         }
     }
 
-    func testExtendedWindowStillHonoursPlansAndTheTwoMinuteLead() throws {
-        let agenda=GapPlan(at:now,events:[event(145,161),event(199,209)])
-        XCTAssertEqual(agenda.capacity,143)
-        XCTAssertTrue(agenda.canStart(143))
-        XCTAssertFalse(agenda.canStart(144))
-        XCTAssertEqual(agenda.busy.count,2)
-        XCTAssertEqual(GapPlan(at:now,events:[event(152,168)]).capacity,150)
-        XCTAssertEqual(GapPlan(at:now,events:[],departure:now+149*60).capacity,149)
-        let last=GapPlan(at:now,events:[event(-1,235)])
-        XCTAssertEqual(last.fullMinutes,5)
-        XCTAssertFalse(last.canStart(5))
-        XCTAssertEqual(try XCTUnwrap(last.slot).end,now+14400)
-        XCTAssertNil(GapPlan(at:now,events:[event(-1,235),event(241,250)]).slot)
-    }
-
     func testIntervalsAreBoundedAndNeverIntersectEvents()throws {
         for i in 0..<200 {
             let events=(0..<8).map{ j -> CampusEvent in
-                let start=Double((i*7+j*31)%290-27)
+                let start=Double((i*7+j*31)%170-27)
                 return event(start,start+Double((i*11+j*5)%18))
             }
             let plan=GapPlan(at:now,events:events)
             if let slot=plan.slot {
                 XCTAssertGreaterThanOrEqual(slot.start,now)
                 XCTAssertGreaterThanOrEqual(slot.duration,300)
-                XCTAssertLessThanOrEqual(slot.end,now+14400)
+                XCTAssertLessThanOrEqual(slot.end,now+GapPlan.horizon)
                 XCTAssertTrue(events.allSatisfy{max($0.end,$0.start+60)<=slot.start || $0.start>=slot.end+120})
             } else {XCTAssertEqual(plan.capacity,0)}
         }

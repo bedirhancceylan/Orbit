@@ -70,7 +70,7 @@ struct SensorPanel: View {
         case .activity: SensorActivity(data: data, compact: true)
         case .batteries: SensorBatteries(data: data)
         case .storage: SensorStorage(data: data, compact: true)
-        case .cpu: SensorCPU(data: data, ink: false)
+        case .cpu: SensorCPU(data: data)
         case .devices: SensorDevices(data: data, compact: true, refresh: refresh)
         default: EmptyView()
         }
@@ -113,7 +113,7 @@ struct SensorInk: View {
     var body: some View {
         Group {
             if battery { SensorBattery(source: data.powerSource ?? .init(), ink: true, live: live) }
-            else { SensorCPU(data: data, ink: true) }
+            else { ProcessorCard(data: data) }
         }
         .environment(\.colorScheme, .dark)
         .frame(width: WidgetSize.width, height: WidgetSize.wide.height)

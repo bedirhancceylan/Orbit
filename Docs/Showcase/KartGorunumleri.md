@@ -2,7 +2,7 @@
 
 **macOS ve Windows** · [Kart dizini](README.md#kartlar) · [96 Mac ayrıntısı](KatalogOrnekleri.md)
 
-<img src="assets/cards/nova-catalog.png" width="320" alt="Nova · 52 dakika boş. 25 dakikalık tur ve CS 310 konusu seçili."> <img src="assets/screens/kart-gorunumu-w01.webp" width="320" alt="Ders odağı · İlk odak turu, 11 dakika 55 saniye kaldı.">
+<img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Nova · 52 dakika boş. 25 dakikalık tur ve CS 310 konusu seçili."> <img src="assets/screens/kart-gorunumu-w01.webp" width="320" alt="Ders odağı · İlk odak turu, 11 dakika 55 saniye kaldı.">
 
 *Solda Mac’te Nova, sağda Windows’ta Ders odağı. Örnek verilerle alınan SwiftUI ve Swing katalog görüntüleri. Windows örneklerini kartların kendi kodu Windows dışında çizdi. Windows’ta yazı tipi farklı görünür.*
 
@@ -277,7 +277,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **Dosya İskelesi · Nova**
 
-<img src="assets/screens/kart-gorunumu-m113.webp" width="320" alt="Dosya İskelesi · Üç dosyanın ikincisi, Zirve.heic. Altta Önizle düğmesi var."> <img src="assets/cards/nova-catalog.png" width="320" alt="Nova · 52 dakika boş. 25 dakikalık tur ve CS 310 konusu seçili.">
+<img src="assets/screens/kart-gorunumu-m113.webp" width="320" alt="Dosya İskelesi · Üç dosyanın ikincisi, Zirve.heic. Altta Önizle düğmesi var."> <img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Nova · 52 dakika boş. 25 dakikalık tur ve CS 310 konusu seçili.">
 
 **Metin Merceği · Ortak Saat**
 
