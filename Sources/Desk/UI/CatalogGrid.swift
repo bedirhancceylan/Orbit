@@ -259,7 +259,7 @@ struct CatalogActions:View {
             desk.pin(draft)
             if desk.current.contains(draft.id), desk.saveIssue==nil {
                 accepted=UUID()
-                if !reduce,NSApp?.currentEvent?.type != .keyDown {sent()}
+                if !reduce,!CatalogPage.keyed {sent()}
             }
         } label:{
             ZStack {
