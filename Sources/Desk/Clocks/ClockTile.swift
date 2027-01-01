@@ -171,7 +171,7 @@ enum ClockInk {
     static let black=ink(CardLook.ground,CardLook.Light.onAccent),white=ink(CardLook.text,CardLook.Light.text),gray=ink(CardLook.quiet,CardLook.Light.quiet)
     static let plate=ink(CardLook.raised,CardLook.Light.raised),track=ink(CardLook.active,CardLook.Light.active),mint=ink(CardLook.accent,CardLook.Light.accent)
     static let ember=ink(CardLook.critical,CardLook.Light.critical),gold=ink(CardLook.caution,CardLook.Light.caution),ice=ink(CardLook.accent,CardLook.Light.accent)
-    static let lime=ink(0xc3ef78,0x486d09),pink=ink(0xff96be,0xb23a70)
+    static let violet=ink(0xc0a8ff,0x6b42b9),lime=ink(0xc3ef78,0x486d09),pink=ink(0xff96be,0xb23a70)
     /// Details and footers, one step behind the gray of a label.
     static let faint=ink(CardLook.faint,CardLook.Light.faint)
     static func percent(_ value:Double)->String {
