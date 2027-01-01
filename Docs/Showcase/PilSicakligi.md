@@ -6,7 +6,7 @@
 
 *Örnek ölçüm · macOS*
 
-**Sistem → Sıcaklık** kartını ekle. Üstteki **Pil**, **İşlemci** ve **GPU** seçenekleri arasında geç. Ortadaki büyük sayı seçtiğin parçanın derecesini, çizgi son beş dakikayı gösterir. Kart yalnızca Mac’inde gerçekten ölçülen parçaları listeler.
+**Sistem → Sıcaklık** kartını ekle. Üstteki **Pil**, **İşlemci** ve **GPU** seçenekleri arasında geç. Ortadaki büyük sayı seçtiğin parçanın derecesini, çizgi son beş dakikayı gösterir. Kart yalnızca Mac’inde gerçekten ölçülen parçaları listeler. Bir sensör o an yanıt vermezse **Ölçüm bekleniyor** yazar, altında son okuma ve ne kadar eski olduğu durur.
 
 Renk sıcaklığa göre değişir. Açık mavi serin, turkuaz ve yeşil normal, sarı ve turuncu sıcak demektir. Kırmızı yalnızca macOS sistemin kritik durumda olduğunu bildirdiğinde görünür. Pil ile işlemcinin sıcaklık aralıkları farklı olduğu için renk ölçekleri de ayrıdır.
 
@@ -20,7 +20,7 @@ Mac’in sıcaklık paylaşmıyorsa kart, macOS’un bildirdiği ısıl durumu d
 
 <img src="assets/cards/battery-temperature.png" width="320" alt="Example battery temperature of 32.4 °C, recent measurements and nominal system thermal state.">
 
-Add **System → Temperature** and switch between **Battery**, **CPU** and **GPU**. The large number is the current temperature and the line shows the last five minutes. The card lists only the components your Mac really measures.
+Add **System → Temperature** and switch between **Battery**, **CPU** and **GPU**. The large number is the current temperature and the line shows the last five minutes. The card lists only the components your Mac really measures. When a sensor is silent the card says **Waiting for a reading** and gives the last value with its age.
 
 Light blue is cool, turquoise and green are normal, yellow and orange are warm. Red appears only when macOS reports a critical thermal state. Select the arrow for the hottest spot, the number of sensors, fan speed, the time of the last reading and the system thermal state.
 
