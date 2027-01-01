@@ -14,10 +14,11 @@ final class BreakMomentTests: XCTestCase {
         XCTAssertFalse(ClockBreakStart.taken(once, start), "Starting over is no break")
     }
 
-    func testTheSecondBreakIsToldInWholeMinutes() {
+    func testMinutesAreEnoughAsSoonAsThereIsOne() {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }
         OrbitLanguage.snapshot = OrbitFormat(choice: .english, region: Locale(identifier: "en_US"))
         XCTAssertEqual([0, 1, 60, 61, 3000].map { ClockBreakWait.minutes($0) }, ["0 min", "1 min", "1 min", "2 min", "50 min"])
+        XCTAssertEqual([0, 42, 60, 119, 660].map { ClockBreath.span($0) }, ["0 s", "42 s", "1 min", "1 min", "11 min"])
     }
 }
