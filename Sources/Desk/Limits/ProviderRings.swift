@@ -138,7 +138,7 @@ struct PairedLimits: View {
 
     private func label(_ provider: LimitProvider) -> String {
         switch provider {
-        case .codex: return orbitText("Codex haftalık kalan hak", "Codex weekly allowance remaining")
+        case .codex: return orbitText("Chat (Codex) haftalık kalan hak", "Chat (Codex) weekly allowance remaining")
         case .claude: return orbitText("Claude haftalık kalan hak", "Claude weekly allowance remaining")
         default: return provider.name + ", " + period(provider)
         }
@@ -159,11 +159,7 @@ struct PairedLimits: View {
             .compactMap { $0 }.joined(separator: " · ")
         QuotaButton { select(provider) } label: {
             ZStack {
-                if provider.live { QuotaLegibility(heading: true).position(x: 66, y: 66) }
-                if hovered != provider || value?.remaining == nil {
-                    Text(caption).font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(soft).frame(width: 78).position(x: 66, y: 35)
-                }
+                if provider.live { QuotaLegibility().position(x: 66, y: 66) }
                 if let action = action(provider) {
                     Image(systemName: symbol(provider, action)).font(.system(size: 23, weight: .semibold))
                         .foregroundStyle(tint).position(x: 66, y: 63)
@@ -181,21 +177,22 @@ struct PairedLimits: View {
                     let clock = LimitClock.remaining(until: value?.reset, at: date)
                     Text(value?.percentage ?? "—").font(.system(size: 29, weight: .bold, design: .rounded))
                         .readingChange(value?.percentage, numbers: true)
-                        .minimumScaleFactor(0.42).frame(width: 94).position(x: 66, y: value?.remaining == nil ? 59 : 56)
+                        .minimumScaleFactor(0.42).frame(width: 94).position(x: 66, y: value?.remaining == nil ? 59 : 52)
                     if value?.remaining != nil {
-                        Text(LimitWindowDisplay.leftWord).font(.system(size: 12, weight: .semibold)).position(x: 66, y: 77)
+                        Text(LimitWindowDisplay.leftWord).font(.system(size: 12, weight: .semibold)).position(x: 66, y: 73)
                     }
                     if let text = entry?.retry ?? clock {
                         Text(text).font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(entry?.retry == nil ? InkColor.white : InkColor.hex(0xFFEDD8))
-                            .frame(width: value?.remaining == nil ? 88 : 84).position(x: 66, y: value?.remaining == nil ? 88 : 92)
+                            .frame(width: value?.remaining == nil ? 88 : 84).position(x: 66, y: 88)
                     }
                 }
-                Text(provider.name).font(.system(size: 15, weight: .bold)).position(x: 66, y: brief == nil ? 143 : 135)
-                if let brief {
-                    Text(brief).font(.system(size: 12, weight: .medium)).foregroundStyle(soft)
-                        .frame(width: 128).position(x: 66, y: 152)
-                }
+                // Under the ring first the period of the large number, then whose it is.
+                Text(caption).font(.system(size: 12, weight: .semibold)).foregroundStyle(soft).frame(width: 128).position(x: 66, y: 131)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(provider.ringName).font(.system(size: 15, weight: .bold)).layoutPriority(1)
+                    if let brief { Text(brief).font(.system(size: 11.5, weight: .medium)).foregroundStyle(soft) }
+                }.frame(width: 136).position(x: 66, y: 147)
             }
             .frame(width: 132, height: 160)
             .monospacedDigit().contentShape(Rectangle())
@@ -270,6 +267,8 @@ extension LimitProvider {
     static func ringOrder(_ values: [LimitProvider]) -> [LimitProvider] {
         values == [.claude, .codex] ? [.codex, .claude] : values
     }
+    /// Beside Claude it is the chat that people know. Codex is the program that reports it.
+    var ringName: String { self == .codex ? "Chat" : name }
 
     var ringTint:Color {
         switch self {

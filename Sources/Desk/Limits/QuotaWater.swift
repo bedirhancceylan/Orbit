@@ -367,18 +367,9 @@ private struct QuotaLiquid: View, Equatable {
 /// A soft central scrim leaves the two ends of the waterline unobscured.
 struct QuotaLegibility: View {
     var detail = false
-    var heading = false
     var body: some View {
-        ZStack {
-            RadialGradient(colors: [.black.opacity(detail ? 0.82 : 0.51), .clear],
-                           center: .center, startRadius: 35, endRadius: 70)
-            if heading {
-                RadialGradient(colors: [.black.opacity(0.65), .clear],
-                               center: .center, startRadius: 14, endRadius: 20)
-                    .frame(width: 40, height: 40).scaleEffect(x: 1.95, y: 1)
-                    .offset(y: -31)
-            }
-        }
+        RadialGradient(colors: [.black.opacity(detail ? 0.82 : 0.51), .clear],
+                       center: .center, startRadius: 35, endRadius: 70)
         .frame(width: 104, height: 104).clipShape(Circle())
         .allowsHitTesting(false)
         .accessibilityHidden(true)
