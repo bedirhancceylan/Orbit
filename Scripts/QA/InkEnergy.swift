@@ -2,6 +2,19 @@ import SwiftUI
 import AppKit
 import Darwin
 
+private struct EnergyCard:View {
+    let tile:Tile
+    @Binding var visible:Bool
+    let report:(Bool)->Void
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var body:some View {
+        Card(tile:tile)
+            .background(MeterVisibility(visible:$visible))
+            .onChange(of:reduced,initial:true){_,value in report(value)}
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
 @main @MainActor enum InkEnergy {
     static func cpu()->Double {
         var usage=rusage()
@@ -33,6 +46,103 @@ import Darwin
         if ["ready","running","shown","dial","paused","hidden"].contains(name) {precondition(frames.isEmpty)}
         if name=="reduced" {precondition((1...3).contains(frames.count) && frames.allSatisfy{$0.phase==0})}
     }
+    // Inject fixtures before constructing Card. Keep the tiles out of the
+    // layout and require an explicit source for every additional card.
+    private static func fixture(_ entry:CatalogEntry,desk:Desktop)->Tile {
+        let draft=entry.draft(in:desk)
+        precondition(entry.matches(draft) && draft.isPreview && draft.desktop == nil)
+        // The rings take their sample through InkFace and still animate with
+        // visibility. The desktop variant would attach to shared account sessions.
+        if entry == .ink(.limits) {return draft}
+        let tile=Tile(draft.record)
+        switch entry {
+        case .ink(.gap):
+            let now=desk.focus.now()
+            tile.options["gapManualOnly"]="1"
+            var agenda=CampusAgenda()
+            agenda.setBusy(from:now+3600,to:now+5400,zone:.gmt,editing:nil)
+            tile.campusAgenda=agenda
+            tile.timer.tone = .silent
+            tile.timer.start(minutes:25,at:now)
+            tile.desktop=desk
+        case .ink(.battery),.ink(.cpu),.ink(.network):
+            let sample=SystemPreview.sample
+            tile.meterSession=MeterSession(sample:{_,_ in sample})
+        case .ink(.music),.panel(.music),.tool(.music):
+            let sample=MusicPresentation.sample
+            tile.musicSession=PersonalMusicSession(tile:tile) {source,command,ask in
+                precondition(command == .info && !ask)
+                return .success(.init(source:source,title:sample.title,artist:sample.artist,
+                                      playing:true,elapsed:sample.elapsed,duration:sample.duration))
+            }
+            tile.options["pMusicSource"]=sample.identity.source.rawValue
+        case .ink(.rain),.panel(.weather):
+            tile.forecasts.provider=ForecastSampleProvider()
+            tile.connectForecast(name:ForecastExamples.weather.place,latitude:47.57,longitude:10.29)
+        default:preconditionFailure("Missing energy fixture")
+        }
+        precondition(entry.matches(tile) && !tile.isPreview)
+        return tile
+    }
+
+    // Each window stays mounted while hidden. Check both the actual occlusion
+    // and the signal the cards use to suspend their subscriptions.
+    private static func measureCards(_ window:NSPanel,desk:Desktop) {
+        let cards:[(String,CatalogEntry)]=[
+            ("nova",.ink(.gap)),("battery",.ink(.battery)),("cpu",.ink(.cpu)),
+            ("network",.ink(.network)),("ai-rings-example",.ink(.limits)),
+            ("music",.ink(.music)),("record",.panel(.music)),("cassette",.tool(.music)),
+            ("rain",.ink(.rain)),("weather",.panel(.weather))
+        ]
+        let origin=window.frame.origin
+        window.contentView=nil
+        for (name,entry) in cards {
+            for reduced in [false,true] {
+                let tile=fixture(entry,desk:desk)
+                var visible=false,changes=0
+                var observed:Bool?
+                let probe=Binding(get:{visible},set:{visible=$0;changes+=1})
+                // Only override the hosting tree. Confirm the public value seen
+                // by the card without changing macOS accessibility preferences.
+                let view=EnergyCard(tile:tile,visible:probe,report:{observed=$0})
+                    .environment(\._accessibilityReduceMotion,reduced)
+                window.setContentSize(tile.size)
+                window.setFrameOrigin(origin)
+                window.contentView=NSHostingView(rootView:view)
+                defer {window.orderOut(nil);window.contentView=nil}
+                for shown in [true,false] {
+                    let label="card-\(name)-\(reduced ? "reduced":"normal")-\(shown ? "visible":"hidden")"
+                    if shown {window.orderFrontRegardless()} else {window.orderOut(nil)}
+                    pump(shown ? 0.9:0.35)
+                    let baseline=changes
+                    @MainActor func check() {
+                        precondition(window.isVisible==shown && window.occlusionState.contains(.visible)==shown &&
+                                     visible==shown && changes==baseline && observed==reduced,label)
+                        switch entry {
+                        case .ink(.battery),.ink(.cpu),.ink(.network):
+                            precondition(tile.meterSession.running==shown && (tile.meterSession.snapshot != nil)==shown,label)
+                        case .ink(.music),.panel(.music),.tool(.music):
+                            precondition(tile.musicSession.link == (shown ? .playing:.reconnecting),label)
+                        case .ink(.rain),.panel(.weather):
+                            precondition(tile.forecasts.value != nil && tile.forecasts.listeners == (shown ? 1:0),label)
+                        case .ink(.gap):
+                            precondition(tile.timer.running && tile.desktop === desk && !desk.isDesktopIdle &&
+                                         !desk.preferences.hidden && tile.campusAgenda.calendarID == nil,label)
+                        default:break
+                        }
+                    }
+                    check()
+                    let start=ProcessInfo.processInfo.systemUptime,cost=cpu()
+                    pump(2)
+                    let elapsed=ProcessInfo.processInfo.systemUptime-start,used=cpu()-cost
+                    check()
+                    print(label,String(format:"%.2fs  %.2f%% CPU",elapsed,100*used/elapsed))
+                }
+            }
+        }
+        print("PASS · \(cards.count) Card fixtures, normal and reduced motion, visible and hidden")
+    }
+
     static func main() throws {
         setbuf(stdout,nil)
         let env=ProcessInfo.processInfo.environment
@@ -104,5 +214,6 @@ import Darwin
         }
         window.orderOut(nil)
         print("PASS · visible → hidden → visible, same clock, paused time unchanged, reduced-motion gate")
+        if env["ORBIT_QA_CARD_ENERGY"]=="1" {measureCards(window,desk:desk)}
     }
 }
