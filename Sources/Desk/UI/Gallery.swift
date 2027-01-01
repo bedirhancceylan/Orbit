@@ -82,7 +82,7 @@ struct Library:View {
                     else if let note=desk.message {banner(note).transition(AnyTransition.offset(y:-8).combined(with:.opacity))}
                     browser(width:min(width-44,664))
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
-                    .animation(CardLook.motion(.arrive,reduced:reduce),value:desk.message==nil)
+                    .animation(CatalogPage.keyed ? nil:CardLook.motion(.arrive,reduced:reduce),value:desk.message==nil)
             }
             .background(MeterVisibility(visible:$exposed))
             .environment(\.catalogConductor,conductor)
