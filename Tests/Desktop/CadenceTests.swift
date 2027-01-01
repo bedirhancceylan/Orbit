@@ -44,6 +44,7 @@ final class NetworkTraceShapeTests: XCTestCase {
         XCTAssertEqual(shape.curves.count, 2)
         for curve in shape.curves {
             XCTAssertEqual(curve.last.x, plot.maxX, accuracy: 1e-6)
+            XCTAssertEqual(curve.fill != nil, curve.incoming, "Only the received line stands on a fill")
             // It starts where the last frame of the reading before stood and ends on this one.
             let rate = curve.incoming ? 6.0 : 2, target = curve.incoming ? 3.0 : 1
             XCTAssertEqual(try XCTUnwrap(curve.ends.first), plot.maxY - plot.height * frame.previousScale.fraction(rate), accuracy: 1e-6)
