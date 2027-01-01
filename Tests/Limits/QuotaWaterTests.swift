@@ -1,6 +1,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import QuartzCore
 @testable import Desk
 
 final class QuotaWaterTests: XCTestCase {
@@ -83,6 +84,55 @@ final class QuotaWaterTests: XCTestCase {
                 XCTAssertEqual(points(0) == points(0.5), level == 0 || level == 1)
             }
         }
+    }
+
+    /// The first reading fills both wells from the bottom. A missing one stays as it is.
+    func testTheFirstReadingFillsTheWells() throws {
+        func rings(_ a: Double?, _ b: Double?) -> [QuotaRing] {
+            [a, b].enumerated().map { QuotaRing(provider: .codex, fraction: $1, slot: $0, name: "weekly", reset: now) }
+        }
+        XCTAssertNil(QuotaLevelChange(filling: rings(nil, nil), at: 1))
+        XCTAssertNil(QuotaLevelChange(filling: rings(0, nil), at: 1))
+        let first = try XCTUnwrap(QuotaLevelChange(filling: rings(0.42, nil), at: 1))
+        XCTAssertEqual(first.value(0, target: 0.42, at: 1), 0)
+        XCTAssertEqual(first.value(1, target: 0, at: 1), 0)
+        XCTAssertGreaterThan(first.value(0, target: 0.42, at: 1.2), 0.1)
+        XCTAssertEqual(first.value(0, target: 0.42, at: 1 + QuotaWave.duration), 0.42)
+        XCTAssertTrue(first.finished(at: 1 + QuotaWave.rest))
+    }
+
+    /// Amber is a little left and red is nearly nothing. Both are the same for every provider, and enough is no colour.
+    func testOnlyALowLevelWarns() {
+        for level in [nil, 0.15, 0.42, 1] { XCTAssertNil(QuotaPalette.alarm(level)) }
+        for level in [0.149, 0.05] { XCTAssertEqual(QuotaPalette.alarm(level), CardLook.caution) }
+        for level in [0.049, 0] { XCTAssertEqual(QuotaPalette.alarm(level), CardLook.critical) }
+    }
+
+    /// The water asks for the frames of clouds, and nothing in it lies under a moving mask.
+    @MainActor func testTheWaterTakesFewFramesAndNoMask() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        for (provider, level) in [(LimitProvider.codex, 0.42), (.claude, 0.03)] {
+            let stage = QuotaLiquidStage(frame: CGRect(x: 0, y: 0, width: 104, height: 104))
+            stage.show(QuotaLiquidLayers(provider: provider, level: level, right: false))
+            func all(_ layer: CALayer) -> [CALayer] { [layer] + (layer.sublayers ?? []).flatMap(all) }
+            let layers = all(try XCTUnwrap(stage.layer)), motions = layers.flatMap { layer in (layer.animationKeys() ?? []).compactMap(layer.animation) }
+            XCTAssertTrue(layers.allSatisfy { $0.mask == nil })
+            XCTAssertEqual(motions.count, 6, "Three surfaces and their lines")
+            XCTAssertTrue(motions.allSatisfy { $0.preferredFrameRateRange.maximum == 15 && $0.repeatCount == .infinity })
+        }
+    }
+
+    /// Every side of the two vessels keeps the inset of all cards, and the last line ends on it.
+    @MainActor func testTheVesselsKeepTheInsetOfEveryCard() throws {
+        let data = LimitRingData(weekly: report().weekly(at: now), session: report().session(at: now), measured: now)
+        let card = PairedLimits(providers: [.codex, .claude], data: [.codex: data, .claude: data], live: false, select: { _ in }, date: now)
+        let ink = try CardInk.bounds(card.environment(\.colorScheme, .dark))
+        XCTAssertEqual(ink.minY, CardLook.inset, accuracy: 1.5)
+        XCTAssertEqual(WidgetSize.wide.height - ink.maxY, CardLook.inset, accuracy: 1.5)
+        XCTAssertGreaterThanOrEqual(ink.minX, CardLook.inset - 1)
+        XCTAssertLessThanOrEqual(ink.maxX, WidgetSize.width - CardLook.inset + 1)
+        XCTAssertEqual(ink.midX, WidgetSize.width / 2, accuracy: 4)
     }
 
     func testARequestKeepsTheLevelAndOnlyAddsALight() {
