@@ -94,7 +94,7 @@ struct DeskPicture {
     func choose() {
         guard !inUse else { return }
         guard let host, host.occlusionState.contains(.visible) else {
-            message = orbitText("Önce masaüstündeki Desk kartını görünür yap.","Reveal Desk on your desktop first.")
+            message = orbitText("Önce masaüstündeki Desk kartını görünür yapın.","Reveal Desk on your desktop first.")
             return
         }
         guard Self.owner == nil else {
