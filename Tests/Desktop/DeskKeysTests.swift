@@ -18,6 +18,12 @@ final class DeskKeysTests:XCTestCase {
         XCTAssertFalse(DeskKeys.giveBack(navigation:false,key:true,active:false),"A field keeps them as before")
     }
 
+    func testAMovedCardGivesThemBackWithoutEsc() {
+        XCTAssertTrue(DeskKeys.giveBack(borrowed:true,key:true,active:false))
+        XCTAssertFalse(DeskKeys.giveBack(borrowed:false,key:true,active:false),"Somebody had come to this card before")
+        XCTAssertFalse(DeskKeys.giveBack(borrowed:true,key:true,active:true))
+        XCTAssertFalse(DeskKeys.giveBack(borrowed:true,key:false,active:false))
+    }
     func testNoControlIsOfferedBeforeSomebodyComes() {
         XCTAssertTrue(DeskKeys.refuse(navigation:true,visited:false))
         XCTAssertFalse(DeskKeys.refuse(navigation:true,visited:true))

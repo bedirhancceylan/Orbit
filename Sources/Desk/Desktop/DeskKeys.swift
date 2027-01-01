@@ -11,6 +11,8 @@ enum DeskKeys {
     static func refuse(navigation:Bool,visited:Bool)->Bool {navigation && !visited}
     /// While Orbit is in front itself, there is no other app to give them to.
     static func giveBack(navigation:Bool,key:Bool,active:Bool)->Bool {navigation && key && !active}
+    /// A card that was only moved lets somebody type on in the other app.
+    static func giveBack(borrowed:Bool,key:Bool,active:Bool)->Bool {borrowed && key && !active}
 }
 
 /// An empty panel that takes the keys over and goes at once. macOS then gives them to the app in front. The card
