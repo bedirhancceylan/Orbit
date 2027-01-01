@@ -12,7 +12,7 @@ final class SpeedDialTests: XCTestCase {
         XCTAssertEqual(SpeedScale.steps, 3 * SpeedScale.decade)
     }
 
-    func testTheMarksLightUpOneAfterTheOther() {
+    @MainActor func testTheMarksLightUpOneAfterTheOther() {
         func marks(_ share: Double, run: Double = 1) -> Int {
             var count = 0
             SpeedTicks(share: share, run: run).path(in: CGRect(x: 0, y: 0, width: 100, height: 100)).forEach { if case .move = $0 { count += 1 } }
