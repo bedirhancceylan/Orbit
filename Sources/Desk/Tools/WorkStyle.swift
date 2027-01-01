@@ -66,8 +66,12 @@ struct WorkButton:View {
     let hint:String?
     let action:()->Void
     @State private var over=false
+    @State private var slow=false
     @Environment(\.workStill) private var still
+    @Environment(\.cardIsLive) private var live
     @Environment(\.accessibilityReduceMotion) private var reduced
+    /// A short refresh changes nothing on the button, so nothing flashes. Pictures show the work at once.
+    private var waits:Bool {busy && (slow || !live)}
     init(_ title:String,_ color:Color?=nil,symbol:String?=nil,iconOnly:Bool=false,size:Size = .classic,
          quiet:Bool=false,plate:Color=WorkInk.plate,busy:Bool=false,automatic:Bool=false,hint:String?=nil,action:@escaping ()->Void) {
         self.title=title
@@ -95,7 +99,7 @@ struct WorkButton:View {
         let shape=CardLook.corner(size.drawn)
         Button {if !busy {action()}} label:{
             HStack(spacing:5) {
-                if busy {ProgressView().controlSize(size == .small ? .mini:.small).frame(width:16,height:16)}
+                if waits {ProgressView().controlSize(size == .small ? .mini:.small).frame(width:16,height:16)}
                 else if let symbol {
                     Image(systemName:symbol).font(.system(size:iconOnly ? size.symbol:13,weight:.medium))
                         .offset(x:iconOnly && symbol=="play.fill" ? 1:0)
@@ -112,7 +116,8 @@ struct WorkButton:View {
                 }
                 .frame(minWidth:size.side,minHeight:size.side).contentShape(Rectangle())
                 .animation(CardLook.motion(.press,reduced:still || reduced),value:over)
-        }.buttonStyle(ClockPressure()).keyboardRest(busy).accessibilityLabel(title)
+                .animation(CardLook.motion(.change,reduced:still || reduced),value:waits)
+        }.buttonStyle(ClockPressure()).keyboardRest(waits).accessibilityLabel(title).workSlow(busy,$slow)
             .help(hint ?? (automatic ? title+" · "+orbitText("15 dakikada bir","every 15 minutes"):title))
             .onHover {over=$0}
     }
