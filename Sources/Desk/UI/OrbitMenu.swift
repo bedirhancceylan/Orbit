@@ -423,7 +423,10 @@ extension Desktop {
     }
     /// Up to build 130 a tool kept the scale it was added with and stayed behind when the
     /// group changed. One that still stands on the general value has never chosen another.
+    /// Asked only once: later the general value can come to stand on one that a card chose.
     private func joinDefaults() {
+        guard preferences.toolsJoined != true else{return}
+        preferences.toolsJoined=true
         for p in current.placements {
             guard let t=item(p.id),t.panel==nil else{continue}
             if !t.followsStyle && t.finish==defaultStyle {t.followsStyle=true}
