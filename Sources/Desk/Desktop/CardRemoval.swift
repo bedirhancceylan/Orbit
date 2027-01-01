@@ -68,7 +68,10 @@ extension Desktop {
             guard alert.runInFront() == .alertSecondButtonReturn,
                   board.active==profile,token==tile.timer.runID,active==tile.hasOpenGap else{return}
         }
-        _=commitRemoval(tile,everywhere:everywhere,ending:active ? token:nil)
+        let place=panels[tile.id].flatMap{$0.isVisible ? $0.frame:nil}
+        let removed=commitRemoval(tile,everywhere:everywhere,ending:active ? token:nil)
+        // While the desk is arranged, its own bar takes back everything at once.
+        if removed,!everywhere,!arranging,let place {ReturnLine.offer(at:place,on:self)}
     }
 
     /// Persist the proposed board, records and study spans in one file change.

@@ -187,7 +187,12 @@ extension Desktop {
             undo.placements[i].locked=true
         }
         board.current=undo;board.undo=nil
+        let before=panels.mapValues(\.frame)
         applyProfile();save()
+        // A card that is back arrives like a new one. One that has gone back to its place settles there.
+        for (id,panel) in panels {
+            if let old=before[id] {if old.origin != panel.frame.origin {panel.settle()}} else {panel.arrive()}
+        }
     }
     func toggleFavorite(_ id:PanelID) {
         guard writable else{return}

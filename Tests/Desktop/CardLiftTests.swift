@@ -75,4 +75,34 @@ final class CardLiftTests: XCTestCase {
         XCTAssertFalse(panel.isVisible)
         XCTAssertNil(panel.contentView)
     }
+
+    /// The line takes back the removal that it belongs to and goes as soon as another change has its own step back.
+    @MainActor func testTheLineOfARemovedCardBringsItBackAndEndsWithTheNextChange() throws {
+        _ = NSApplication.shared
+        guard NSScreen.main != nil else { throw XCTSkip("Mac ekranı gerekli") }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        let desk = Desktop(file: LayoutFile(url: root.appendingPathComponent("layout.json")))
+        desk.restore()
+        defer {
+            desk.panels.values.forEach { $0.dispose() }
+            desk.flush()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let tile = Tile(PanelID.batteries.record(style: .dusk)), place = desk.install(tile).frame
+        for taken in [true, false] {
+            desk.flush()
+            XCTAssertTrue(desk.commitRemoval(tile, everywhere: false, ending: nil))
+            ReturnLine.offer(at: place, on: desk)
+            XCTAssertNotNil(ReturnLine.shown)
+            if taken {
+                desk.undoLayout()
+                XCTAssertEqual(desk.panels[tile.id]?.frame, place)
+            } else {
+                desk.rememberLayout()
+                XCTAssertNil(desk.panels[tile.id])
+            }
+            XCTAssertNil(ReturnLine.shown)
+        }
+    }
 }
