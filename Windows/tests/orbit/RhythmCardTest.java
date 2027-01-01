@@ -177,7 +177,9 @@ public final class RhythmCardTest {
         host.dispose();
         // Sunday is still to come. Where the week begins with it, it belongs to a week that stays closed.
         card=Shown.of(weeks(),0,at(DAY,14,0));card.press("day6");same("3 Oca Paz",card.says("date"),"a day to come");
-        Ui.activate(Ui.Mode.EN);Cards.layout(card.shell);
+        // English alone does not imply Sunday. Exercise the US case even when the host uses en-GB or en-TR.
+        Ui.apply(new Ui.Profile(java.util.Locale.ENGLISH,java.util.Locale.US,true,java.time.DayOfWeek.SUNDAY));
+        Cards.layout(card.shell);
         check(card.says("date").startsWith("Today")&&card.says("span").equals("Dec 27 – Jan 2"),"another first weekday "+card.says("date")+" "+card.says("span"));
         card.host.dispose();Ui.activate(Ui.Mode.TR);
         // The clock stood a month ahead and was set right.
