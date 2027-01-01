@@ -33,7 +33,7 @@ struct InkReadingBackdrop:View {
 
     @ViewBuilder private var content:some View {
         switch state {
-        case let .rain(_,values,selected) where live && values.indices.contains(selected):
+        case let .rain(_,values,selected,_) where live && values.indices.contains(selected):
             let step=RainScale.step(values.count)
             RoundedRectangle(cornerRadius:7,style:.continuous)
                 .fill(InkColor.hex(0x12283f))

@@ -163,6 +163,28 @@ final class CardStateTests: XCTestCase {
         }
     }
 
+    /// Rain that falls now, rain that is still to come, and hours that name none as the calmest.
+    @MainActor func testRainStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        func card(_ amounts: [Double?], from hour: Int = 10, selected: Int = 0) -> AnyView {
+            let hours = amounts.indices.map { String(format: "%02d:00", (hour + $0) % 24) }
+            return AnyView(InkSurface(state: .rain(hours, amounts, selected: selected, calm: RainCalm.hour(amounts))))
+        }
+        let wet: [Double?] = [1.2, 2.1, 3.2, 1.8, 1.1, 0.5, 0, 0, 0.4, 1.4, 0.2]
+        for english in [false, true] {
+            OrbitLanguage.snapshot = OrbitFormat(choice: english ? .english : .turkish, region: Locale(identifier: "en_US"))
+            try export("rain-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
+                ("Rain now", card(wet)),
+                ("Calmest hour chosen", card(wet, selected: 6)),
+                ("No dry hour, over midnight", card([22, 16, 13, 15, 18, 12.25, 18, 13, 12.5, 21, 60], from: 18)),
+                ("Dry now", card([0, 0, 0, 0.4, 1.2, 2.1, 3.2, 1.8, 1.1, 0.5, 0.2], selected: 4)),
+                ("An hour missing", card([1.2, 2, nil, 0, 0, 1, 2, 0, 0, 0, 0])),
+                ("Dry", card(Array(repeating: 0, count: 11)))
+            ])
+        }
+    }
+
     /// Nova from the first look to the end of a session, with and without a topic.
     @MainActor func testNovaTopicStates() throws {
         let previous = OrbitLanguage.snapshot
