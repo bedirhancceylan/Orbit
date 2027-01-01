@@ -29,46 +29,42 @@ struct ForecastAtmosphere:View {
     @Binding var page:AirPage
     @State var selected:Int?
     static let amount="µg/m³"
-    private var tint:Color {
-        switch model.index {
-        case ...20:return .rgb(0x56d2cc)
-        case 21...40:return .rgb(0x79d978)
-        case 41...60:return .rgb(0xf4ce54)
-        case 61...80:return .orange
-        default:return .red
-        }
-    }
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body:some View {
+        Arriving(ready:true) {run in card(run)}.allowsHitTesting(live)
+            .onChange(of:model.hours.map(\.hour)) {_,_ in selected=nil}
+            .onChange(of:page) {_,_ in selected=nil}
+    }
+    private func card(_ run:Double)->some View {
         VStack(alignment:.leading,spacing:0) {
-            index.frame(height:88).padding(.top,4)
+            index(run).frame(height:88).padding(.top,4)
             CardSwitch(names:AirPage.allCases.map(\.name),
                        chosen:Binding(get:{AirPage.allCases.firstIndex(of:page) ?? 0},set:{page=AirPage.allCases[$0]}))
                 .padding(.top,6)
             ZStack(alignment:.top) {
                 switch page {
-                case .hours:AirTrack(model:model,live:live,selected:$selected).transition(.opacity)
+                case .hours:AirTrack(model:model,live:live,run:run,selected:$selected).transition(.opacity)
                 case .substances:AirRows(rows:substances).transition(.opacity)
                 case .season:AirRows(rows:season).transition(.opacity)
                 }
             }.frame(width:WidgetSize.square.content.width,height:AirTrack.height,alignment:.top).padding(.top,8)
-        }.allowsHitTesting(live)
-            .onChange(of:model.hours.map(\.hour)) {_,_ in selected=nil}
-            .onChange(of:page) {_,_ in selected=nil}
+        }
     }
 
-    private var index:some View {
-        HStack(spacing:16) {
+    private func index(_ run:Double)->some View {
+        let value=Double(model.index),line=StrokeStyle(lineWidth:7,lineCap:.round)
+        return HStack(spacing:16) {
             ZStack {
-                Circle().trim(from:0,to:0.75).stroke(WorkInk.white.opacity(0.14),style:StrokeStyle(lineWidth:7,lineCap:.round))
-                Circle().trim(from:0,to:0.75*min(1,Double(model.index)/100))
-                    .stroke(tint,style:StrokeStyle(lineWidth:7,lineCap:.round)).workChange(model.index)
-            }.frame(width:77,height:77).rotationEffect(.degrees(135))
-                .overlay {Text(String(model.index)).clockType(32,WorkInk.white,.bold,minimum:0.5).workReading(model.index).frame(width:60)}
+                AirGauge(share:1).stroke(WorkInk.white.opacity(0.14),style:line)
+                AirGauge(share:min(1,value/100),run:run).stroke(AirTone.steps[AirScale.level(value)],style:line)
+                    .animation(CardLook.travel(reduced:reduced),value:model.index)
+            }.frame(width:77,height:77)
+                .overlay {CardNumber(run:run,value:value,role:.figure,color:WorkInk.white) {OrbitFormat.current.number($0)}}
                 .frame(width:84,height:88)
-            VStack(alignment:.leading,spacing:2) {
-                Text(ForecastLabels.quality(model.description)).clockType(26,tint,.bold,minimum:0.6)
-                Text(orbitText("Avrupa hava endeksi","European air index")).workType(13,WorkInk.gray)
+            VStack(alignment:.leading,spacing:4) {
+                Text(ForecastLabels.quality(model.description)).cardText(.figure,AirTone.word(value),minimum:0.6)
+                Text(orbitText("Avrupa hava endeksi","European air index")).cardText(.label,WorkInk.gray)
             }.frame(maxWidth:.infinity,alignment:.leading)
         }.accessibilityElement(children:.ignore)
             .accessibilityLabel(orbitText("Avrupa hava kalitesi endeksi","European air quality index"))
@@ -87,11 +83,46 @@ struct ForecastAtmosphere:View {
     }
 }
 
+/// Three quarters of a ring, open at the bottom. Its end runs to the value once and travels to every new one.
+private struct AirGauge:Shape {
+    var share:Double
+    var run=1.0
+    var animatableData:AnimatablePair<Double,Double> {
+        get {.init(share,run)}
+        set {
+            share=newValue.first
+            run=newValue.second
+        }
+    }
+    func path(in rect:CGRect)->Path {
+        let sweep=270*max(0,min(1,share*CardArrival.share(run)))
+        var path=Path()
+        path.addArc(center:CGPoint(x:rect.midX,y:rect.midY),radius:min(rect.width,rect.height)/2,
+                    startAngle:.degrees(135),endAngle:.degrees(135+sweep),clockwise:false)
+        return path
+    }
+}
+
+/// One hour. It grows from the ground with its neighbours while the card arrives.
+private struct AirColumn:View,Animatable {
+    let high:CGFloat
+    let color:Color
+    let index:Int,count:Int
+    var run:Double
+    var animatableData:Double {get{run} set{run=newValue}}
+    var body:some View {
+        RoundedRectangle(cornerRadius:2,style:.continuous).fill(color)
+            .frame(width:8,height:high*CGFloat(CardArrival.share(run,index,of:count)))
+    }
+}
+
 /// Fine dust for the next day, one column for each hour. A click or the arrow keys pick one.
 struct AirTrack:View {
     static let height:CGFloat=112,step:CGFloat=12,tall:CGFloat=70
     let model:AtmosphereReading
     let live:Bool
+    /// Where the arrival of the card stands.
+    var run=1.0
     @Binding var selected:Int?
     /// Only the keyboard brings the ring. A panel gives its first control the focus by itself.
     @State private var ring=false
@@ -119,13 +150,13 @@ struct AirTrack:View {
     var body:some View {
         VStack(spacing:0) {
             HStack(spacing:8) {
-                Text(verbatim:PollutantSeries.Substance.fine.symbol).workType(13,WorkInk.gray,.semibold)
-                Text(verbatim:reading).workType(13,WorkInk.white,.semibold).workReading(reading)
+                Text(verbatim:PollutantSeries.Substance.fine.symbol).cardText(.label,WorkInk.gray)
+                Text(verbatim:reading).cardText(.label,WorkInk.white).workReading(reading)
                 Spacer(minLength:4)
                 if most>0 {
-                    Text(orbitText("En yüksek ","Peak ")+SourceFormatting.number(most,format:.current)).workType(13,WorkInk.gray)
+                    Text(orbitText("En yüksek ","Peak ")+SourceFormatting.number(most,format:.current)).cardText(.label,WorkInk.gray)
                 }
-            }.monospacedDigit().frame(height:20).accessibilityHidden(true)
+            }.frame(height:20).accessibilityHidden(true)
             if model.hours.isEmpty {
                 Text(orbitText("Saatlik tahmin yok","No hourly forecast")).workType(13,WorkInk.gray).frame(maxHeight:.infinity)
             } else if live {control} else {drawing}
@@ -182,8 +213,8 @@ struct AirTrack:View {
     @ViewBuilder private func column(_ hour:Int)->some View {
         ZStack(alignment:.bottom) {
             if let high=Self.column(model.hours[hour].particles,limit:most) {
-                RoundedRectangle(cornerRadius:2,style:.continuous).fill(picked == hour ? WorkInk.white:Color.rgb(0x56d2cc).opacity(0.86))
-                    .frame(width:8,height:high)
+                // The first hour is now and has the accent. Dust has no good or bad colour of its own here.
+                AirColumn(high:high,color:picked == hour ? WorkInk.white:hour==0 ? WorkInk.ice:WorkInk.gray,index:hour,count:model.hours.count,run:run)
             } else {Text(verbatim:"–").workType(11,WorkInk.gray)}
         }.frame(width:Self.step,height:Self.tall,alignment:.bottom)
     }
@@ -200,11 +231,11 @@ struct AirRows:View {
             ForEach(rows.indices,id:\.self) {index in
                 let row=rows[index],known=row.value != "–"
                 HStack(alignment:.firstTextBaseline,spacing:7) {
-                    Text(verbatim:row.name).workType(14,WorkInk.white,.semibold)
-                    Text(verbatim:row.mark).workType(12,WorkInk.gray)
+                    Text(verbatim:row.name).cardText(.label,WorkInk.white)
+                    Text(verbatim:row.mark).cardText(.note,WorkInk.gray)
                     Spacer(minLength:6)
-                    Text(verbatim:row.value).workType(15,known ? WorkInk.white:WorkInk.gray,.semibold)
-                    if known {Text(verbatim:row.unit).workType(12,WorkInk.gray)}
+                    Text(verbatim:row.value).cardText(.title,known ? WorkInk.white:WorkInk.gray)
+                    if known {Text(verbatim:row.unit).cardText(.note,WorkInk.gray)}
                 }.monospacedDigit().frame(height:27)
                     .overlay(alignment:.bottom) {if index<rows.count-1 {Rectangle().fill(WorkInk.track).frame(height:1)}}
                     .accessibilityElement(children:.combine)
