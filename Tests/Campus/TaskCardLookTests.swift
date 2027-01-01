@@ -30,7 +30,8 @@ import XCTest
 
     func testTheBooksKeepTheirDistanceToTheEdge() throws {
         try inBothLanguages {
-            let ink=try CardMotionTests.ink(InkSurface(state:InkDesign.tasks.sample))
+            // The corners outside of the card are clear, which the measure would take for ink.
+            let ink=try CardMotionTests.ink(InkSurface(state:InkDesign.tasks.sample).background(InkColor.hex(CardLook.ground)))
             XCTAssertEqual(ink.minX,CardLook.inset,accuracy:2)
             XCTAssertEqual(WidgetSize.width-ink.maxX,CardLook.inset,accuracy:2)
         }
