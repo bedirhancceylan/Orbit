@@ -536,7 +536,7 @@ struct InkGapFace:View {
                         InkGapSettings(tile:tile,close:{plans=false;refresh()})
                     }
             }.layoutPriority(2)
-        }.animation(CardLook.motion(.change,reduced:reduced),value:ready)
+        }.animation(CardLook.motion(.change,reduced:reduced || keyed),value:ready)
     }
     /// Another time, in the place and the size of the old one.
     private var amount:some View {
@@ -743,7 +743,9 @@ struct InkGapFace:View {
             }
         }.keyboardPass($ending,when:decision==nil) {$0 == .end && decision != nil ? .cancel:$0 == .cancel && decision==nil ? .end:nil}
     }
-    private func places(_ side:CGFloat,_ stage:Int=0)->GapPlaces {.init(stage:stage,side:side,moves:visible && !reduced)}
+    /// What a key did is there at once.
+    private var keyed:Bool {NSApp?.currentEvent?.type == .keyDown}
+    private func places(_ side:CGFloat,_ stage:Int=0)->GapPlaces {.init(stage:stage,side:side,moves:visible && !reduced && !keyed)}
     /// The topic keeps its place from the first look to the end of a session.
     private var about:some View {
         Button {if naming {naming=false} else {name()}} label:{
