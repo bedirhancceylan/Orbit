@@ -236,4 +236,20 @@ extension CardStateTests {
                     ("Longest, hidden", face(String(repeating: "x", count: 32), 32)), ("Longest, shown", face(String(repeating: "example-", count: 4), 32, shown: true))]
         }
     }
+
+    /// The lease of these cards answers by itself. No Mac is kept awake.
+    @MainActor func testSleepControlStates() throws {
+        try sheet("sleep", columns: 2, .wide) { _ in
+            func face(_ minutes: Int, display: Bool = false, start: Bool = false, denied: Bool = false) -> AnyView {
+                let driver = IdleSleepDriver(acquire: { _, _ in denied ? nil : 1 }, release: { _ in })
+                let assertion = WorkAssertion(lease: IdleSleepLease(driver: driver, center: NotificationCenter()))
+                assertion.minutes = minutes
+                assertion.display = display
+                if start { assertion.start() }
+                return AnyView(WorkAwake(assertion: assertion).padding(WidgetSize.inset))
+            }
+            return [("Ready", face(30)), ("Until stopped, display on", face(0, display: true)), ("Running", face(300, start: true)),
+                    ("Running until stopped", face(0, display: true, start: true)), ("Refused", face(120, start: true, denied: true))]
+        }
+    }
 }
