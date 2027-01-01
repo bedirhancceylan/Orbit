@@ -1,0 +1,33 @@
+# Tries how a card opens a question with the keys and how they go back. No build. Changes nothing.
+name: Orbit soak
+on:
+  push:
+    branches: ['check/**']
+    paths: ['.github/measure/**']
+permissions:
+  contents: read
+concurrency:
+  group: orbit-soak-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  keys:
+    if: github.repository == 'bedirhancceylan/Orbit'
+    runs-on: macos-26
+    continue-on-error: true
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: How does a question get the keys?
+        timeout-minutes: 14
+        env:
+          ORBIT_MEASURE: ${{ runner.temp }}/measure
+        run: python3 -I .github/measure/ask.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: orbit-ask
+          path: ${{ runner.temp }}/measure
+          if-no-files-found: warn
+          retention-days: 1
