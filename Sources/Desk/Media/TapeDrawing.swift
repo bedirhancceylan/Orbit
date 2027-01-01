@@ -254,8 +254,8 @@ struct TapeRail: View, Animatable {
         func mark(_ rim:Double) -> Path {
             Path(roundedRect:CGRect(x:x-wide/2-rim,y:y-high/2-rim,width:wide+2*rim,height:high+2*rim),cornerRadius:wide/2+rim)
         }
-        c.fill(mark(1.6),with:.color(light ? .rgb(0xfcfdfd):.rgb(CardLook.ground)))
-        c.fill(mark(0),with:.color(light ? .rgb(0x151920):.rgb(CardLook.text)))
+        c.fill(mark(1.6),with:.color(.rgb(light ? CardLook.Light.ground:CardLook.ground)))
+        c.fill(mark(0),with:.color(.rgb(light ? CardLook.Light.text:CardLook.text)))
     }
 }
 

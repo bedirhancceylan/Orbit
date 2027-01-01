@@ -246,7 +246,7 @@ struct TapeDeck: View {
                 .accessibilityValue(frame.seconds.map(PlaybackPosition.clock) ?? orbitText("Bilinmiyor","Unknown"))
             Spacer(minLength:0)
             if let notice {
-                Text(notice).cardText(.note,scheme == .light ? Color.rgb(0x8a4b00):InkColor.hex(CardLook.caution)).help(notice)
+                Text(notice).cardText(.note,WorkInk.gold).help(notice)
                     .transition(.opacity)
                 Spacer(minLength:0)
             }

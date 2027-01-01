@@ -328,12 +328,12 @@ private struct DeckSource:View {
     let source:PersonalMusicSource?
     @Environment(\.colorScheme) private var scheme
     var body:some View {
-        let ink=source == nil ? InkColor.hex(CardLook.onAccent):TapeLabelLayout.quiet(scheme)
+        let ink=source == nil ? WorkInk.black:TapeLabelLayout.quiet(scheme)
         HStack(spacing:4) {
             Text(source?.rawValue ?? orbitText("Bağlan","Connect")).cardText(.label,ink)
             Image(systemName:"chevron.down").font(.system(size:8,weight:.semibold)).foregroundStyle(ink ?? InkColor.hex(CardLook.faint))
         }.padding(.horizontal,source == nil ? 12:Self.room).frame(height:28)
-            .background(source == nil ? InkColor.hex(CardLook.accent):Color.clear,in:RoundedRectangle(cornerRadius:9,style:.continuous))
+            .background(source == nil ? WorkInk.ice:Color.clear,in:RoundedRectangle(cornerRadius:9,style:.continuous))
             .contentShape(Rectangle())
     }
 }
@@ -341,8 +341,8 @@ private struct DeckSource:View {
 /// The one step that brings a player back.
 private struct DeckAction:ButtonStyle {
     func makeBody(configuration:Configuration)->some View {
-        configuration.label.cardText(.label,InkColor.hex(CardLook.onAccent)).padding(.horizontal,12).frame(height:28)
-            .background(InkColor.hex(CardLook.accent),in:RoundedRectangle(cornerRadius:9,style:.continuous))
+        configuration.label.cardText(.label,WorkInk.black).padding(.horizontal,12).frame(height:28)
+            .background(WorkInk.ice,in:RoundedRectangle(cornerRadius:9,style:.continuous))
             .modifier(DeckTouch(pressed:configuration.isPressed))
     }
 }
