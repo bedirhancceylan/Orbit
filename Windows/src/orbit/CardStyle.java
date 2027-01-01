@@ -2,6 +2,7 @@ package orbit;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
+import java.awt.font.TextAttribute;
 import java.text.BreakIterator;
 import java.util.Locale;
 import java.util.Map;
@@ -21,7 +22,9 @@ final class CardStyle {
     private static final Font[] words={face(WINDOWS?"Segoe UI":Font.DIALOG,Font.PLAIN),strong(WINDOWS?"Segoe UI Semibold":"Inter Medium"),strong(WINDOWS?"Segoe UI Semibold":"Inter SemiBold")};
     private static Font strong(String family){
         var font=face(family,Font.PLAIN);
-        return font.getFamily(Locale.ROOT).startsWith("Dialog")?face(WINDOWS?"Segoe UI":Font.DIALOG,Font.BOLD):font;
+        if(!font.getFamily(Locale.ROOT).startsWith("Dialog"))return font;
+        return face(WINDOWS?"Segoe UI":Font.SANS_SERIF,Font.PLAIN)
+            .deriveFont(Map.of(TextAttribute.WEIGHT,TextAttribute.WEIGHT_SEMIBOLD));
     }
     private static final Font code=face(WINDOWS?"Consolas":Font.MONOSPACED,Font.PLAIN);
     /** A font from a style context knows where to find the letters it does not have
