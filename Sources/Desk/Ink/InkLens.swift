@@ -223,16 +223,23 @@ struct InkLens:View {
     @State private var target=false
     @State private var expanded=false
     @State private var feedback:Task<Void,Never>?
-    private let rose=Color.rgb(0xffafbb)
+    /// How far the text that was found has marked itself and its words have been counted, from 0 to 1.
+    @State private var found=0.0
+    @State private var way=PageWay()
     private var busy:Bool {job != nil}
     private var words:Int {sample ? 47:(current?.words ?? 0)}
-    private var headline:String {
+    private var marked:Double {sample || reduce ? (words>0 ? 1:0):found}
+    private var title:String {
         if target{return orbitText("Buraya bırak","Drop here")}
         if busy{return orbitText("Taranıyor…","Scanning…")}
         if let failure{return failure}
-        if words>0{return orbitText("\(words) kelime",words==1 ? "1 word":"\(words) words")}
         if current != nil{return orbitText("Metin bulunamadı","No text found")}
         return orbitText("Görsel veya PDF","Image or PDF")
+    }
+    /// Which file it is about, or what to do first.
+    private var note:String {
+        if target{return orbitText("Görsel veya PDF","Image or PDF")}
+        return source?.lastPathComponent ?? orbitText("Buraya bırak ya da seç","Drop it here or choose")
     }
 
     var body:some View {
@@ -245,87 +252,114 @@ struct InkLens:View {
                 },isTargeted:{target=$0})
                 .modifier(ShelfPrivacy(clear:clear))
                 .onDisappear {clear()}
+                // The text is there first, then it marks itself.
+                .onChange(of:current) {_,page in
+                    guard page != nil else{return}
+                    withAnimation(.linear(duration:CardArrival.length)) {found=1}
+                }
             }
         }.frame(width:320,height:168).clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
     }
     private var face:some View {
-        ZStack {
+        ZStack(alignment:.topLeading) {
             InkColor.black
-            LensArtwork(moving:live && !reduce && (busy || target || sample))
-                .frame(width:112,height:132).position(x:70,y:84)
-                .scaleEffect(target && !reduce ? 1.035:1)
-                .animation(reduce ? nil:.smooth(duration:0.16),value:target)
+            LensArtwork(found:marked,page:position?.page ?? 1,reading:busy,moving:live && !reduce,open:target,way:way)
+                .scaleEffect(target && !reduce ? 1.03:1).offset(x:20,y:20)
                 .accessibilityHidden(true).allowsHitTesting(false)
-            HStack(spacing:6){
-                Text(orbitText("Metin Merceği","Text Lens")).foregroundStyle(rose)
-                    .font(.system(size:15,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                Spacer(minLength:0)
-                if !sample && (source != nil || busy || failure != nil){
-                    icon("xmark",orbitText("Temizle","Clear")){clear()}
-                }
-            }.frame(width:164).position(x:218,y:31)
-            Text(headline).font(.system(size:26,weight:.semibold)).tracking(-0.85)
-                .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.58)
-                .frame(width:164,alignment:.leading).position(x:218,y:67)
-            if let p=position,p.count>1 {
-                HStack(spacing:8){
-                    icon("chevron.left",orbitText("Önceki sayfa","Previous page")){turn(-1)}.keyboardRest(p.page<=1)
-                    Text("\(p.page) / \(p.count)").font(.system(size:13,weight:.medium)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.6).frame(width:80)
-                    icon("chevron.right",orbitText("Sonraki sayfa","Next page")){turn(1)}.keyboardRest(p.page>=p.count)
-                }.foregroundStyle(.white).position(x:214,y:97)
-            }
-            HStack(spacing:7){
-                if sample {
-                    chipLabel("doc.on.doc",orbitText("Kopyala","Copy"))
-                    eye
-                } else if words>0 && !busy {
-                    chip(copied ? "checkmark":"doc.on.doc",copied ? orbitText("Kopyalandı","Copied"):orbitText("Kopyala","Copy")){copy()}
-                    Button {expanded=true} label:{eye}
-                        .help(orbitText("Metni incele","Review text"))
-                        .accessibilityLabel(orbitText("Metni incele","Review text"))
-                        .popover(isPresented:$expanded){
-                            if let result=current {
-                                let token=revision
-                                LensReview(page:result,pdf:source?.pathExtension.lowercased()=="pdf",
-                                    active:{expanded && token==revision && current==result},
-                                    copy:{text in write(text)},close:{expanded=false})
-                                    .id(token)
-                            }
-                        }
-                }else if busy{
-                    chip("stop.fill",orbitText("Durdur","Stop")){clear()}
-                }else{
-                    chip("folder.fill",source==nil ? orbitText("Dosya seç","Choose file"):
-                        orbitText("Yeniden seç","Choose again")){choose()}
-                }
-            }.buttonStyle(.plain).foregroundStyle(.white)
-             .frame(width:164,alignment:.leading).position(x:218,y:position?.count ?? 1 > 1 ? 132:120)
+            column.frame(width:160,height:131,alignment:.topLeading).offset(x:140,y:17)
         }.frame(width:320,height:168).clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
+            .animation(CardLook.travel(reduced:reduce),value:target)
     }
-    private func icon(_ symbol:String,_ label:String,_ run:@escaping ()->Void)->some View {
-        Button(action:run){Image(systemName:symbol).font(.system(size:12,weight:.bold))
-            .frame(width:26,height:26).background(.white.opacity(0.12),in:Circle())}
-        .buttonStyle(.plain).foregroundStyle(.white).help(label).accessibilityLabel(label)
+    private var column:some View {
+        VStack(alignment:.leading,spacing:0) {
+            HStack(spacing:6) {
+                Text(orbitText("Metin Merceği","Text Lens")).cardText(.label)
+                Spacer(minLength:0)
+                if !sample && (source != nil || busy || failure != nil) {
+                    icon("xmark",orbitText("Temizle","Clear")) {follow {clear()}}.transition(.opacity)
+                }
+            }.frame(height:18)
+            ZStack(alignment:.topLeading) {headline}.padding(.top,4)
+            if let p=position,p.count>1 {pager(p.page,p.count).transition(.opacity)}
+            Spacer(minLength:0)
+            buttons.frame(height:36)
+        }
     }
-    private var eye:some View {
-        Image(systemName:"eye.fill").frame(width:36,height:36).background(Color.white.opacity(0.12),in:Circle())
+    /// The number of words leads. Without one the card says what it waits for, what it does or what went wrong.
+    @ViewBuilder private var headline:some View {
+        if words>0 && !busy && !target {
+            CardNumber(run:marked,value:Double(words),unit:orbitText("kelime",words==1 ? "word":"words"),
+                       role:words<1000 ? .hero:.figure) {OrbitFormat.current.number($0.rounded(),grouping:true)}
+                .frame(height:44).transition(.opacity)
+        } else {
+            let failed=failure != nil && !busy && !target
+            VStack(alignment:.leading,spacing:4) {
+                Text(title).font(CardLook.Role.title.font).foregroundStyle(InkColor.hex(failed ? CardLook.critical:CardLook.text))
+                    .lineLimit(position == nil ? 2:1).minimumScaleFactor(0.8)
+                Text(verbatim:note).cardText(.note).truncationMode(.middle).help(note)
+            }.padding(.top,position == nil ? 6:0).transition(.opacity)
+        }
     }
-    private func chipLabel(_ symbol:String,_ title:String)->some View {
-        HStack(spacing:6){
-            Image(systemName:symbol).font(.system(size:13,weight:.bold))
-            Text(title).font(.system(size:15,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.69)
-        }.padding(.horizontal,9).frame(width:words>0 ? 119:145,height:36)
-            .foregroundStyle(InkColor.black).background(rose,in:Capsule())
+    private func pager(_ page:Int,_ count:Int)->some View {
+        HStack(spacing:8) {
+            icon("chevron.left",orbitText("Önceki sayfa","Previous page"),rest:page<=1) {turn(-1)}
+            HStack(spacing:0) {
+                RollingDigits(text:String(page),height:16,down:way.side<0,still:reduce)
+                Text(verbatim:" / \(count)")
+            }.cardText(.label)
+            icon("chevron.right",orbitText("Sonraki sayfa","Next page"),rest:page>=count) {turn(1)}
+        }.frame(height:24)
     }
-    private func chip(_ symbol:String,_ title:String,_ run:@escaping ()->Void)->some View {
-        Button(action:run) {chipLabel(symbol,title)}
+    private var buttons:some View {
+        HStack(spacing:8) {
+            if sample || (words>0 && !busy) {
+                Button {follow {copy()}} label:{copyLabel}.buttonStyle(PlateButton(main:true,height:36))
+                Button {expanded=true} label:{Image(systemName:"eye").font(.system(size:14,weight:.medium)).frame(width:14)}
+                    .buttonStyle(PlateButton(height:36)).help(orbitText("Metni incele","Review text"))
+                    .accessibilityLabel(orbitText("Metni incele","Review text"))
+                    .popover(isPresented:$expanded) {
+                        if let result=current {
+                            let token=revision
+                            LensReview(page:result,pdf:source?.pathExtension.lowercased()=="pdf",
+                                active:{expanded && token==revision && current==result},
+                                copy:{text in write(text)},close:{expanded=false})
+                                .id(token)
+                        }
+                    }
+            } else if busy {
+                Button(orbitText("Durdur","Stop")) {follow {clear()}}.buttonStyle(PlateButton(height:36))
+            } else {
+                Button(source==nil ? orbitText("Dosya seç","Choose file"):orbitText("Yeniden seç","Choose again")) {choose()}
+                    .buttonStyle(PlateButton(main:true,height:36))
+            }
+        }
+    }
+    private var copyLabel:some View {
+        HStack(spacing:6) {
+            ZStack {
+                if copied {WorkCheck(color:InkColor.hex(CardLook.onAccent)).transition(.opacity)}
+                else {Image(systemName:"doc.on.doc").font(.system(size:13,weight:.medium)).transition(.opacity)}
+            }.frame(width:14)
+            Text(copied ? orbitText("Kopyalandı","Copied"):orbitText("Kopyala","Copy"))
+        }
+    }
+    private func icon(_ symbol:String,_ label:String,rest:Bool=false,_ run:@escaping ()->Void)->some View {
+        Button(action:run) {
+            Image(systemName:symbol).font(.system(size:12,weight:.medium)).foregroundStyle(InkColor.white.opacity(rest ? 0.42:1))
+                .frame(width:24,height:24).background(Color.white.opacity(0.07),in:CardLook.corner(24)).contentShape(Rectangle())
+        }.buttonStyle(CardPress()).keyboardRest(rest,dim:1).help(label).accessibilityLabel(label)
+    }
+    /// The eye follows what a click did. A key is answered at once.
+    private func follow(_ change:()->Void) {
+        withTransaction(PagePassage.change(still:reduce,after:NSApp?.currentEvent?.type)) {change()}
     }
     private func clear(){
         revision=UUID();position=nil
         picker?.cancel(nil);picker=nil
         job?.cancel();job=nil;source=nil;current=nil;expanded=false;failure=nil
         feedback?.cancel();feedback=nil;copied=false
+        // The next page begins without marks. They do not go back one by one.
+        withTransaction(Transaction(animation:nil)) {found=0}
     }
     private func choose(){
         guard !sample,picker==nil else{return}
@@ -344,7 +378,9 @@ struct InkLens:View {
     }
     private func turn(_ offset:Int){
         guard let url=source,let page=position,(1...page.count).contains(page.page+offset) else{return}
-        scan(url,page.page+offset)
+        // The next page comes from the right, the one before from the left.
+        way.side=offset>0 ? 1:-1
+        follow {scan(url,page.page+offset)}
     }
     private func scan(_ url:URL,_ page:Int){
         guard !sample else{return}
@@ -356,21 +392,23 @@ struct InkLens:View {
             let worker=Task.detached(priority:.userInitiated){try LensPage.read(url,page:page)}
             let outcome=await withTaskCancellationHandler(operation:{await worker.result},onCancel:{worker.cancel()})
             guard !Task.isCancelled,token==revision else{return}
-            switch outcome {
-            case .success(let result):
-                position=(result.page,result.count)
-                current=result
-                #if ORBIT_INK_QA
-                Self.finished?(result)
-                #endif
-            case .failure(LensPage.Problem.tooLarge):
-                failure=url.pathExtension.lowercased()=="pdf" ? orbitText("PDF · En çok 64 MiB","PDF · 64 MiB max"):orbitText("Dosya çok büyük","File too large")
-            case .failure(LensPage.Problem.locked):failure=orbitText("Korumalı belge","Protected document")
-            case .failure(LensPage.Problem.copyRestricted):failure=orbitText("Kopyalamaya izin yok","Copying isn’t allowed")
-            case .failure(LensPage.Problem.longText):failure=orbitText("Sayfa metni · En çok 512 KiB","Page text · 512 KiB max")
-            case .failure:failure=orbitText("Okunamadı","Cannot read")
+            withAnimation(CardLook.motion(.change,reduced:reduce)) {
+                switch outcome {
+                case .success(let result):
+                    position=(result.page,result.count)
+                    current=result
+                    #if ORBIT_INK_QA
+                    Self.finished?(result)
+                    #endif
+                case .failure(LensPage.Problem.tooLarge):
+                    failure=url.pathExtension.lowercased()=="pdf" ? orbitText("PDF · En çok 64 MiB","PDF · 64 MiB max"):orbitText("Dosya çok büyük","File too large")
+                case .failure(LensPage.Problem.locked):failure=orbitText("Korumalı belge","Protected document")
+                case .failure(LensPage.Problem.copyRestricted):failure=orbitText("Kopyalamaya izin yok","Copying isn’t allowed")
+                case .failure(LensPage.Problem.longText):failure=orbitText("Sayfa metni · En çok 512 KiB","Page text · 512 KiB max")
+                case .failure:failure=orbitText("Okunamadı","Cannot read")
+                }
+                job=nil
             }
-            job=nil
         }
     }
     private func copy(){
@@ -385,68 +423,106 @@ struct InkLens:View {
         copied=true;feedback?.cancel()
         feedback=Task{@MainActor in
             try? await Task.sleep(for:.milliseconds(1350))
-            if !Task.isCancelled {copied=false}
+            if !Task.isCancelled {withAnimation(CardLook.motion(.change,reduced:reduce)) {copied=false}}
         }
         return true
     }
 }
 
-private struct LensArtwork:View {
+/// The page that is read, between the four corners of the lens. A line goes over it while Orbit reads, and every line of
+/// text that was found marks itself, the first one first.
+private struct LensArtwork:View,Animatable {
+    /// How much of the text is marked, from 0 to 1.
+    var found:Double
+    let page:Int
+    let reading:Bool
     let moving:Bool
-    @State private var sweep=false
-    private var center:CGFloat {moving ? (sweep ? 109:24):83}
-    private let light=Color.rgb(0xff829d)
+    /// A file hangs over the card.
+    let open:Bool
+    let way:PageWay
+    private static let lines:[CGFloat]=[34,52,48,36,52,44,28]
+    var animatableData:Double { get {found} set {found=newValue} }
+
     var body:some View {
         ZStack {
-            RoundedRectangle(cornerRadius:11)
-                .fill(LinearGradient(colors:[Color.rgb(0xf66284),Color.rgb(0x803764),Color.rgb(0x310f39)],
-                                     startPoint:.topLeading,endPoint:.bottomTrailing))
-                .frame(width:76,height:95).rotationEffect(.degrees(-13)).offset(x:-3,y:3)
-            RoundedRectangle(cornerRadius:10)
-                .fill(LinearGradient(colors:[Color.rgb(0xfff9ed),Color.rgb(0xffd8ca),Color.rgb(0xcf637b)],
-                                     startPoint:.topLeading,endPoint:.bottomTrailing))
-                .overlay(alignment:.topLeading){
-                    VStack(alignment:.leading,spacing:6){
-                        HStack(alignment:.top,spacing:6){
-                            Text("Aa").font(.system(size:21,weight:.bold,design:.serif)).tracking(-1)
-                            VStack(alignment:.leading,spacing:4){
-                                Capsule().frame(width:19,height:3)
-                                Capsule().frame(width:16,height:3)
-                            }.padding(.top,7)
-                        }
-                        ForEach(0..<6,id:\.self){index in
-                            Capsule().frame(width:[53,49,36,53,46,31][index],height:3.3)
-                        }
-                    }.foregroundStyle(Color.rgb(0x542335)).padding(11)
-                }
-                .frame(width:77,height:104)
-                .shadow(color:.black.opacity(0.34),radius:5,y:3).rotationEffect(.degrees(7)).offset(x:4)
-            Canvas{ctx,size in
-                for i in [0,1] { for j in [0,1] {
-                    var corner=ctx
-                    corner.translateBy(x:i==0 ? 3:109,y:j==0 ? 4:128)
-                    corner.scaleBy(x:i==0 ? 1:-1,y:j==0 ? 1:-1)
-                    var p=Path();p.move(to:CGPoint(x:0,y:15))
-                    p.addLine(to:CGPoint(x:0,y:7))
-                    p.addQuadCurve(to:CGPoint(x:7,y:0),control:CGPoint.zero)
-                    p.addLine(to:CGPoint(x:15,y:0))
-                    corner.stroke(p,with:.color(light),style:StrokeStyle(lineWidth:3,lineCap:.round))
-                }}
+            sheet.id(page).transition(PagePassage(way:way))
+            if reading {LensScan(moving:moving).frame(width:90,height:100).transition(.opacity)}
+            LensCorners().stroke(InkColor.hex(open ? CardLook.accent:CardLook.quiet),style:StrokeStyle(lineWidth:2.5,lineCap:.round,lineJoin:.round))
+                .padding(1.25)
+        }.frame(width:106,height:128)
+    }
+    private var sheet:some View {
+        VStack(alignment:.leading,spacing:8) {
+            ForEach(Self.lines.indices,id:\.self) {index in line(index)}
+        }.frame(width:52,alignment:.leading).frame(width:76,height:100)
+            .background(InkColor.hex(CardLook.active),in:RoundedRectangle(cornerRadius:8,style:.continuous))
+    }
+    private func line(_ index:Int)->some View {
+        let share=CardArrival.share(found,index,of:Self.lines.count)
+        return ZStack {
+            Capsule().fill(InkColor.hex(0x5C6068))
+            Capsule().fill(InkColor.white).mask {PartShape(share:share).fill(.black)}
+        }.frame(width:Self.lines[index],height:index==0 ? 7:4)
+    }
+}
+
+private struct LensCorners:Shape {
+    func path(in rect:CGRect)->Path {
+        var path=Path()
+        for right in [false,true] {
+            for below in [false,true] {
+                let x=right ? rect.maxX:rect.minX,y=below ? rect.maxY:rect.minY
+                let dx:CGFloat=right ? -1:1,dy:CGFloat=below ? -1:1
+                path.move(to:CGPoint(x:x,y:y+15*dy))
+                path.addLine(to:CGPoint(x:x,y:y+8*dy))
+                path.addQuadCurve(to:CGPoint(x:x+8*dx,y:y),control:CGPoint(x:x,y:y))
+                path.addLine(to:CGPoint(x:x+15*dx,y:y))
             }
-            ZStack {
-                LinearGradient(colors:[.clear,light.opacity(0.68),.clear],startPoint:.top,endPoint:.bottom)
-                    .frame(width:116,height:32)
-                    .mask(LinearGradient(colors:[.clear,.white,.white,.white,.clear],startPoint:.leading,endPoint:.trailing))
-                    .blendMode(.plusLighter)
-                Capsule().fill(.white).frame(width:105,height:2)
-                    .shadow(color:.red,radius:2).shadow(color:light,radius:6)
-                Circle().fill(.white).frame(width:5).offset(x:-51)
-            }.position(x:56,y:center)
-        }.frame(width:112,height:132)
-        .onChange(of:moving,initial:true){_,active in
-            if active {
-                withAnimation(.easeInOut(duration:1.5).repeatForever(autoreverses:true)){sweep=true}
-            } else {sweep=false}
         }
+        return path
+    }
+}
+
+/// The line over the page. Core Animation moves it, so the card itself rests. With less motion it stands still.
+private struct LensScan:NSViewRepresentable {
+    let moving:Bool
+    func makeNSView(context:Context)->LensScanStage {LensScanStage(frame:.zero)}
+    func updateNSView(_ view:LensScanStage,context:Context) {view.show(moving)}
+}
+
+@MainActor final class LensScanStage:LayerStage {
+    private var moving=false,began=0.0,room=CGSize.zero
+
+    func show(_ next:Bool) {
+        guard next != moving else{return}
+        if next {began=EndlessMotion.moment.media}
+        moving=next
+        rebuild()
+    }
+    override func layout() {
+        super.layout()
+        if room != bounds.size {rebuild()}
+    }
+    /// Down the page and up again, slower at both ends. A share of its height for a share of the round.
+    nonisolated static func place(_ share:Double)->Double {0.06+0.44*(1-cos(2*Double.pi*share))}
+
+    override func compose() {
+        guard let stage=layer,bounds.width>0 else{return}
+        room=bounds.size
+        stage.sublayers=nil
+        let height=bounds.height,mark=CALayer(),line=CALayer(),dot=CALayer()
+        mark.bounds=CGRect(x:0,y:0,width:bounds.width,height:8)
+        mark.position=CGPoint(x:bounds.midX,y:bounds.midY)
+        line.frame=CGRect(x:0,y:3,width:bounds.width,height:2)
+        line.backgroundColor=NSColor(InkColor.mint).cgColor
+        line.cornerRadius=1
+        dot.frame=CGRect(x:0,y:0,width:8,height:8)
+        dot.backgroundColor=NSColor(InkColor.mint).cgColor
+        dot.cornerRadius=4
+        mark.addSublayer(line)
+        mark.addSublayer(dot)
+        stage.addSublayer(mark)
+        guard moving else{return}
+        EndlessMotion.play(mark,"position.y",every:2.4,began:began,steps:32) {share in CGFloat(Self.place(share))*height}
     }
 }

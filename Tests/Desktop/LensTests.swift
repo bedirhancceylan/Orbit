@@ -4,6 +4,21 @@ import PDFKit
 @testable import Desk
 
 final class LensTests:XCTestCase {
+    /// The line goes down the page and comes back to where it began, so no round starts with a jump.
+    func testTheLineStaysOnThePage() {
+        let way=(0...40).map {LensScanStage.place(Double($0)/40)}
+        XCTAssertEqual(way[0],0.06,accuracy:1e-9)
+        XCTAssertEqual(way[20],0.94,accuracy:1e-9)
+        XCTAssertEqual(way[40],way[0],accuracy:1e-9)
+        XCTAssertTrue(way.allSatisfy {$0>=0.06-1e-9 && $0<=0.94+1e-9})
+    }
+
+    @MainActor func testTheLensKeepsItsDistanceToTheEdge() throws {
+        let ink=try CardMotionTests.ink(InkLens(live:false,sample:true).background(InkColor.hex(CardLook.ground)))
+        XCTAssertEqual(ink.minX,CardLook.inset,accuracy:2)
+        XCTAssertEqual(WidgetSize.wide.size.height-ink.maxY,CardLook.inset,accuracy:2)
+    }
+
     @MainActor func testIdentityAndSearch() throws {
         let dir=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer{try? FileManager.default.removeItem(at:dir)}
