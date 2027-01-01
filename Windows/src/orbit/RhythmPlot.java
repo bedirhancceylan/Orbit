@@ -16,8 +16,8 @@ final class RhythmPlot extends JPanel {
     private static final int GROUND=84,TALLEST=66,STEP=34,DAYS=7*STEP,BAR=20;
     /** The values of the lines stand right of the days, so the bars begin at the edge of the text. */
     private static final int GUTTER=WIDTH-DAYS-4;
-    private static final Color FG=CardStyle.FG,SUB=CardStyle.SUB,LINE=new Color(0x495162),ICE=new Color(0x96daff),
-        GOAL=CardStyle.VIOLET,NIGHT=new Color(0x10141b),FAR=new Color(0x7f8896);
+    private static final Color FG=CardStyle.FG,SUB=CardStyle.SUB,LINE=CardLook.ACTIVE,ICE=new Color(0x96daff),
+        GOAL=new Color(0xc0a8ff),NIGHT=CardLook.GROUND,FAR=CardLook.FAINT;
     private static final long MINUTE=60_000L;
     private final Consumer<LocalDate> choose;
     private final List<Column> columns=new ArrayList<>();
@@ -291,6 +291,6 @@ final class RhythmPlot extends JPanel {
         }
         // The letters of a scaled screen are a little wider.
         @Override public Dimension getPreferredSize(){var size=getLayout().preferredLayoutSize(this);size.width+=12;return size;}
-        @Override protected void paintComponent(Graphics g){g.setColor(new Color(0x1b212b));g.fillRect(0,0,getWidth(),getHeight());}
+        @Override protected void paintComponent(Graphics g){g.setColor(CardLook.RAISED);g.fillRect(0,0,getWidth(),getHeight());}
     }
 }

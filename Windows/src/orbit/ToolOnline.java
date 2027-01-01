@@ -119,6 +119,7 @@ final class ToolOnline {
         return value.replace("Rüzgâr",Ui.t("Rüzgâr")).replace("km/sa",Ui.t("km/sa"));
     }
     static void build(Card c){
+        c.setBorder(BorderFactory.createEmptyBorder(14,18,14,18));
         JLabel title=text("",15,white),caption=text("",12,faint);
         JButton action=button("",()->{}),reload=button("Yenile",()->{});
         JPanel body=grid(1,1);
@@ -184,12 +185,12 @@ final class ToolOnline {
                             now.add(text(degrees,size,white));
                             now.setPreferredSize(new Dimension(106,72));overview.add(now,BorderLayout.WEST);
                             strip=new ForecastStrip(c,hours);strip.select(point);overview.add(strip);body.add(overview);
-                        }else body.add(grid(1,2,center(number(c.get("temp","")),33,white),grid(2,1,text(humidity(c.get("humidity","")),13,blue),text(wind(c.get("wind","")),13,faint))));
-                    }else body.add(center("Tahmin için bir şehir seç",17,blue));
+                        }else body.add(grid(1,2,center(number(c.get("temp","")),33,white),grid(2,1,text(humidity(c.get("humidity","")),13,faint),text(wind(c.get("wind","")),13,faint))));
+                    }else body.add(center("Tahmin için bir şehir seç",17,white));
                 }else{
                     title.setText(Ui.t("1 EUR karşılığı"));action.setText(ready?Ui.t("Kurları yenile"):Ui.t("Kurları getir"));
                     if(!ready){
-                        body.add(center("TRY  ·  USD  ·  GBP",18,blue));
+                        body.add(center("TRY  ·  USD  ·  GBP",18,faint));
                         body.revalidate();body.repaint();return;
                     }
                     JPanel cols=grid(1,3);ratesShown.clear();
@@ -197,7 +198,7 @@ final class ToolOnline {
                         String value=number(c.get(code,"—"));
                         int size=22;while(size>12&&title.getFontMetrics(font(size)).stringWidth(value)>90)size--;
                         var rate=result(value,size,white);rate.setHorizontalAlignment(SwingConstants.CENTER);
-                        ratesShown.add(rate);cols.add(grid(2,1,center(code,13,blue),rate));
+                        ratesShown.add(rate);cols.add(grid(2,1,center(code,13,faint),rate));
                     }
                     body.add(cols);
                 }

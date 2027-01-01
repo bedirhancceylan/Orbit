@@ -15,7 +15,7 @@ final class Spending {
     private final Card card;
     private final Supplier<YearMonth> clock;
     private final RowList rows=new RowList(31,3);
-    private final JLabel month=text("",14,white),total=result("",30,CardStyle.GOLD),status=text("",12,faint);
+    private final JLabel month=text("",14,white),total=result("",30,white),status=text("",12,faint);
     final JTextField amount=input("","Tutar (₺)"),note=input("","Açıklama");
     final JButton undo=button("Geri al",this::undo),save=button("Ekle",this::add);
     private final JButton before=arrow("Önceki","Önceki ay",-1),after=arrow("Sonraki","Sonraki ay",1);
@@ -173,9 +173,9 @@ final class Spending {
         if(count()==0)rows.empty("Finans",earlier()?"Harcama kaydı yok":"Bu ay henüz harcama yok",earlier()?"Yazdığın harcama gösterilen aya eklenir.":"Tutarı yaz ve ekle.");
         undo.setVisible(last.containsKey(selected));
         String all=readable?currency(sum):"—";
-        int size=30;while(size>18&&total.getFontMetrics(font(size)).stringWidth(all)>280)size--;
+        int size=30;while(size>18&&total.getFontMetrics(font(size)).stringWidth(all)>CardLook.ROOM)size--;
         total.setFont(font(size));total.setText(all);month.setText(selected.format(Ui.pattern("LLLL uuuu")));
-        after.setEnabled(earlier());after.setForeground(earlier()?white:new Color(0x495162));back.setVisible(earlier());
+        after.setEnabled(earlier());after.setForeground(earlier()?white:CardLook.ACTIVE);back.setVisible(earlier());
         // The month is said with everything that belongs to it.
         for(var part:new JComponent[]{before,after,amount,note,save,undo})part.getAccessibleContext().setAccessibleDescription(month.getText());
         say();rows.show(scroll);card.revalidate();card.repaint();

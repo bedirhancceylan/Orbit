@@ -11,7 +11,7 @@ import static orbit.PeerWire.*;
 final class NearbyCard extends JPanel {
     private static final Set<NearbyCard> visible=Collections.newSetFromMap(new WeakHashMap<>());
     private static Nearby current;
-    private static final Color mint=new Color(0x82f2cb), amber=new Color(0xffc274);
+    private static final Color mint=CardLook.ACCENT, amber=CardLook.DATA;
     private final boolean preview;
     private final JButton open;
     private final List<Peers.Person> sample=List.of(
@@ -79,7 +79,7 @@ final class NearbyCard extends JPanel {
         for(int i=0;i<list.size();i++){
             var p=list.get(i);double t=preview||i>=changes.length?0:changes[i].rest();
             int y=106+(2*i-list.size()+1)*18;
-            if(i>0){g.setColor(new Color(0x303640));g.drawLine(18,y-18,302,y-18);}
+            if(i>0){g.setColor(CardLook.TRACK);g.drawLine(18,y-18,302,y-18);}
             Color shade=p.state()==WORK?mint:p.state()==BREAK?amber:Cards.muted;
             g.setStroke(new BasicStroke((float)(2+t),BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.setColor(shade);
             if(t>0)g.draw(new Ellipse2D.Double(24-3*t,y-11-3*t,22+6*t,22+6*t));
