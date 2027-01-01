@@ -3,28 +3,52 @@ import AppKit
 /// Every question and every file panel that Orbit opens as a window of its own goes through here. Somebody has asked for
 /// it, and Return or Esc must never end up in the app in front instead. A window like that has the keys for certain only
 /// while Orbit is in front, so Orbit comes there for it, and afterwards the app that was there before gets everything back.
-@MainActor struct DeskQuestion {
+@MainActor final class DeskQuestion {
     /// The app that was in front. Nil while that was Orbit itself, then nothing is given back.
     private let former:NSRunningApplication?
     /// The window of Orbit that had the keys, for example a card or a popover.
     private weak var holder:NSWindow?
+    /// The app in front, and the ways to change that. A test sets its own.
+    static var front:@MainActor ()->NSRunningApplication? = {NSWorkspace.shared.frontmostApplication}
+    static var active:@MainActor ()->Bool = {NSApp.isActive}
+    static var forward:@MainActor ()->Void = {NSApp.activate(ignoringOtherApps:true)}
+    static var back:@MainActor (NSRunningApplication)->Void = {_=$0.activate(options:[])}
+    /// It has closed and gives everything back with the next turn. What the answer opens comes first.
+    private static var due:DeskQuestion?
 
     init(_ window:NSWindow) {
-        let front=NSWorkspace.shared.frontmostApplication
-        former=DeskKeys.returns(front:front?.processIdentifier,own:Self.own) ? front:nil
-        holder=NSApp.keyWindow
-        switch DeskKeys.question(away:former != nil,keys:holder != nil,windows:NSApp.windows.contains{$0.isVisible && $0.level == .normal && $0.canBecomeMain}) {
+        let front=Self.front(),away=DeskKeys.returns(front:front?.processIdentifier,own:Self.own)
+        // A question that follows another one gives back what the first one has found.
+        former=away ? front:Self.due?.former
+        holder=Self.due?.holder ?? NSApp.keyWindow
+        Self.due=nil
+        switch DeskKeys.question(away:away,keys:holder != nil,windows:NSApp.windows.contains{$0.isVisible && $0.level == .normal && $0.canBecomeMain}) {
         case .stays:break
-        case .comesForward:NSApp.activate(ignoringOtherApps:true)
-        case .quiet:window.styleMask.insert(.nonactivatingPanel)
+        case .comesForward:Self.forward()
+        case .quiet:
+            window.styleMask.insert(.nonactivatingPanel)
+            // A question is told so only after it was made. If it has no keys then, Return would go to the app in front,
+            // and that is worse than a catalog that comes along.
+            guard !(window is NSSavePanel) else{return}
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.2) {[weak window] in
+                if window?.isVisible==true,!Self.active() {Self.forward()}
+            }
         }
     }
     func end() {
-        let front=NSWorkspace.shared.frontmostApplication?.processIdentifier
+        Self.due=self
+        DispatchQueue.main.async {self.giveBack()}
+    }
+    /// The answer has opened the catalog. Orbit stays in front with it.
+    static func stays() {due=nil}
+    private func giveBack() {
+        guard Self.due===self else{return}
+        Self.due=nil
+        let front=Self.front()?.processIdentifier
         let held=holder.flatMap{$0.isVisible ? $0:nil}
         switch DeskKeys.answered(front:front,own:Self.own,former:former?.processIdentifier,keys:held != nil) {
         case .nothing:break
-        case .formerApp:former?.activate(options:[])
+        case .formerApp:if let former {Self.back(former)}
         case .window:held?.makeKey()
         case .release:DeskPanel.release()
         }
@@ -37,8 +61,13 @@ import AppKit
     }
 }
 extension NSAlert {
-    @MainActor @discardableResult func runInFront()->NSApplication.ModalResponse {DeskQuestion.run(window) {runModal()}}
+    /// Some callers only know by themselves that they stand on the main thread. Any other one ends here.
+    @discardableResult nonisolated func runInFront()->NSApplication.ModalResponse {
+        .init(rawValue:MainActor.assumeIsolated {DeskQuestion.run(window) {runModal()}.rawValue})
+    }
 }
 extension NSSavePanel {
-    @MainActor func runInFront()->NSApplication.ModalResponse {DeskQuestion.run(self) {runModal()}}
+    nonisolated func runInFront()->NSApplication.ModalResponse {
+        .init(rawValue:MainActor.assumeIsolated {DeskQuestion.run(self) {runModal()}.rawValue})
+    }
 }
