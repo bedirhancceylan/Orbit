@@ -17,8 +17,8 @@ enum CatalogSpeech {
             return orbitText("Bluetooth kulaklık. Ses düzeyi yüzde 62.",
                              "Bluetooth headphones. Volume 62 percent.")
         case "13":
-            return orbitText("Rettenberg, 28 derece. İlk yağış tahmini saat 13.00’te 0,4 milimetre.",
-                             "Rettenberg, 28 degrees Celsius. First rain expected at 1 PM, 0.4 millimeters.")
+            return orbitText("Rettenberg, 28 derece, kapalı. Hissedilen 26 derece. İlk yağış 13.00’te, 0,4 milimetre.",
+                             "Rettenberg, 28 degrees Celsius, overcast. Feels like 26. First rain at 1 PM, 0.4 millimeters.")
         case "17":
             return orbitText("Örnek bir şehrin çizilmiş yağış görüntüsü. Son kare seçili.",
                              "Drawn rainfall over an example city. The latest frame is selected.")
@@ -71,8 +71,8 @@ enum CatalogSpeech {
             return orbitText("Pile 21,5 watt güç aktarılıyor.",
                              "21.5 watts flowing into the battery.")
         case "tool.temperature":
-            return orbitText("Pil sıcaklığı 32,4 derece. Sistem durumu normal.",
-                             "Battery temperature, 32.4 degrees Celsius. System status nominal.")
+            return orbitText("Pil sıcaklığı 32,4 derece. Sistem durumu normal. Üstteki düğmeler CPU ve GPU sıcaklığına geçer.",
+                             "Battery temperature, 32.4 degrees Celsius. System status nominal. The switch above goes to CPU and GPU.")
         case "tool.cameraMic":
             return orbitText("Kamera kullanılmıyor. Mikrofon 2 dakika 14 saniyedir kullanımda.",
                              "Camera not in use. Microphone in use for 2 minutes and 14 seconds.")
@@ -83,8 +83,8 @@ enum CatalogSpeech {
             return orbitText("Mac 30 dakika uyanık kalır. Ekran uyuyabilir. Başlatılmadı.",
                              "The Mac stays awake for 30 minutes. The display can sleep. Not started.")
         case "tool.music":
-            return orbitText("Mira West, Sunlit. Toplam 3 dakika 29 saniyenin 1 dakika 16 saniyesi geçti.",
-                             "Sunlit by Mira West. 1 minute and 16 seconds into a 3-minute, 29-second track.")
+            return orbitText("Mira West, Sunlit. Toplam 3 dakika 29 saniyenin 1 dakika 16 saniyesi geçti. İki makaralı bir bantta çalıyor.",
+                             "Sunlit by Mira West. 1 minute and 16 seconds into a 3-minute, 29-second track. It plays from a tape with two reels.")
         case "tool.concert":
             return orbitText("Mira West’in Sunlit parçası, iki hoparlörlü sahne.",
                              "Sunlit by Mira West, shown with two speakers.")
@@ -113,8 +113,8 @@ enum CatalogSpeech {
             return orbitText("Üç dosyadan ikincisi, Zirve.heic.",
                              "File 2 of 3, Summit.heic.")
         case "ink.gap":
-            return orbitText("Boş zamanın için 25 dakikalık odak önerisi.",
-                             "A 25-minute focus session for your free time.")
+            return orbitText("25 dakikalık odak, 14.44’e kadar. Konu CS 310. 54 dakika boş.",
+                             "25 minutes of focus until 2:44 PM. Topic, CS 310. 54 minutes free.")
         case "ink.lens":
             return orbitText("Metin Merceği 47 kelime okudu. Metni kopyalayabilirsin.",
                              "Text Lens recognized 47 words. The text is ready to copy.")
@@ -197,17 +197,17 @@ enum CatalogSpeech {
             return orbitText("Fizik dersi saat 14.30’da. 30 dakika kaldı.",
                              "Physics at 2:30 PM. 30 minutes left.")
         case "ink.today":
-            return orbitText("Net ders süresi 1 saat 35 dakika. Tüm sayaçlarda 2 saat 5 dakika.",
-                             "1 hour and 35 minutes of study. 2 hours and 5 minutes across all timers.")
+            return orbitText("Bugün 1 saat 35 dakika net ders, günlük hedef tamam. Tüm sayaçlarla 2 saat 5 dakika. Bu hafta 9 saat 20 dakika.",
+                             "1 hour and 35 minutes of study today, daily goal reached. 2 hours and 5 minutes with all timers. 9 hours and 20 minutes this week.")
         case "ink.rain":
-            return orbitText("İlk yağış tahmini 13.00’te 0,4 milimetre. Saat 14.00’te 1,2 milimetre bekleniyor.",
-                             "First rain expected at 1 PM, 0.4 millimeters. 1.2 millimeters expected at 2 PM.")
+            return orbitText("Saat 14.00’te 1,2 milimetre yağış. İlk yağış 13.00’te, 0,4 milimetre.",
+                             "1.2 millimeters of rain at 2 PM. First rain at 1 PM, 0.4 millimeters.")
         case "9":
             return orbitText("İşlemci yükü yüzde 76.",
                              "CPU load is 76 percent.")
         case "15":
-            return orbitText("Saniyede 1 megabayt alınıyor, 0,3 megabayt gönderiliyor.",
-                             "Receiving 1 megabyte per second and sending 0.3 megabytes per second.")
+            return orbitText("Saniyede 1 megabayt alınıyor, 0,3 megabayt gönderiliyor. Grafikte alınan çizginin üstünde, gönderilen altında.",
+                             "Receiving 1 megabyte per second and sending 0.3 megabytes per second. Received stands above the line of the chart, sent below it.")
         case "16":
             return orbitText("Masada bir dizüstü bilgisayar ve bir fincan kahve.",
                              "A laptop and a cup of coffee on a desk.")
@@ -244,8 +244,8 @@ enum CatalogSpeech {
             return orbitText("İşlemci yükü yüzde 76. 16 gibibayt belleğin 9,8 gibibaytı kullanımda.",
                              "CPU load 76 percent. Using 9.8 of 16 gibibytes of memory.")
         case "ink.network":
-            return orbitText("Saniyede 8 megabit alınıyor, 2 megabit gönderiliyor.",
-                             "Receiving 8 megabits per second and sending 2 megabits per second.")
+            return orbitText("Saniyede 8 megabit alınıyor, 2 megabit gönderiliyor. Grafikte alınan çizginin üstünde, gönderilen altında.",
+                             "Receiving 8 megabits per second and sending 2 megabits per second. Received stands above the line of the chart, sent below it.")
         case "1":
             return orbitText("Rettenberg’de hava kalitesi makul. Avrupa endeksi 34.",
                              "Air quality in Rettenberg is fair. European air quality index 34.")
@@ -353,14 +353,14 @@ enum CatalogSpeech {
             return orbitText("Gece gökyüzünde yıldızlar.",
                              "Stars in the night sky.")
         case "ink.battery":
-            return orbitText("Pil yüzde 87 ve şarj oluyor.",
-                             "Battery at 87 percent and charging.")
+            return orbitText("Pil yüzde 87 ve şarj oluyor. Yirmi hücrenin 17’si dolu.",
+                             "Battery at 87 percent and charging. 17 of 20 cells are full.")
         case "ink.shuttle":
             return orbitText("Tarifeye göre Kadıköy servisi için çıkışa 12 dakika kaldı.",
                              "Scheduled time to leave for the Kadıköy shuttle is in 12 minutes.")
         case "ink.limits":
-            return orbitText("Codex’te beş saatlik hakkın yüzde 68’i, haftalık hakkın yüzde 42’si kaldı.",
-                             "Codex has 68 percent of the five-hour allowance and 42 percent of the weekly allowance left.")
+            return orbitText("Codex’te beş saatlik hakkın yüzde 68’i, haftalık hakkın yüzde 42’si kaldı. İki kaptaki su bu payları gösterir.",
+                             "Codex has 68 percent of the five-hour allowance and 42 percent of the weekly allowance left. The water in two vessels shows both.")
         default:return ""
         }
     }
