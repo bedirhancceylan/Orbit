@@ -83,4 +83,42 @@ final class DiskReaderTests: XCTestCase {
         let found = await reader.read("/yok")
         XCTAssertEqual(found, .some(nil))
     }
+    /// The one photo of a card. Nothing else would ask for it again.
+    func testWhatWasOutOfReachComesBackWithTheAnswerOfTheDisk() async {
+        let disk = Disk(), reader = await DiskReader(patience: 0.1) { disk.read($0) }, share = share, late = await Late()
+        let photo = Task { await reader.readWhenBack(share, late: { late.count += 1 }, empty: { $0 == nil }) }
+        for _ in 0..<500 where await late.count == 0 { try? await Task.sleep(for: .milliseconds(10)) }
+        try? await Task.sleep(for: .milliseconds(300))
+        let said = await late.count
+        XCTAssertEqual(said, 1)
+        XCTAssertEqual(disk.reads, [share], "One read waits and no clock asks again")
+        disk.answer()
+        let found = await photo.value
+        XCTAssertEqual(found, share + " 1")
+    }
+    /// macOS gives up on a share after a while. The next read finds out whether it is back.
+    func testADiskThatLetsGoWithNothingIsAskedAgain() async {
+        let tries = Tries(), reader = await DiskReader(patience: 0.05) { _ in tries.next() }
+        let found = await reader.readWhenBack("/Volumes/Okul/Kapak.jpg", late: {}, empty: { $0 == nil })
+        XCTAssertEqual(found, "3", "Held twice, then there")
+        XCTAssertEqual(tries.count, 3)
+        // A quick no is a no.
+        let gone = await reader.readWhenBack("/yok", late: {}, empty: { $0 == nil })
+        XCTAssertEqual(gone, .some(nil))
+        XCTAssertEqual(tries.count, 4)
+    }
+    @MainActor private final class Late { var count = 0 }
+    private final class Tries: @unchecked Sendable {
+        private let lock = NSLock()
+        private var number = 0
+        var count: Int { lock.withLock { number } }
+        func next() -> String? {
+            let now = lock.withLock { () -> Int in
+                number += 1
+                return number
+            }
+            if now < 3 { Thread.sleep(forTimeInterval: 0.1) }
+            return now == 3 ? "3" : nil
+        }
+    }
 }

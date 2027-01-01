@@ -10,6 +10,8 @@ import Foundation
     private final class Round {
         let place: String, began = ProcessInfo.processInfo.systemUptime
         var value: Value?
+        /// How long the disk took in the end.
+        var took: TimeInterval = 0
         var waiting = [UUID: CheckedContinuation<Void, Never>]()
         init(_ place: String) { self.place = place }
         /// The time that the Mac sleeps does not count.
@@ -17,17 +19,38 @@ import Foundation
     }
     private let queue = DispatchQueue(label: "Orbit.reader", qos: .utility, attributes: .concurrent)
     private let reader: @Sendable (_ place: String) -> Value
+    private let patience: TimeInterval
     private var rounds = [String: Round]()
 
-    init(_ reader: @escaping @Sendable (_ place: String) -> Value) { self.reader = reader }
+    /// A disk that sleeps needs some seconds to wake up. After that it counts as out of reach.
+    init(patience: TimeInterval = 10, _ reader: @escaping @Sendable (_ place: String) -> Value) {
+        self.patience = patience
+        self.reader = reader
+    }
 
     /// What lies at this place, or nil when nobody waits for it any more.
-    func read(_ place: String) async -> Value? {
+    func read(_ place: String) async -> Value? { await look(place, late: {})?.value }
+    /// The same for something that was there before. `late` comes when the disk holds the read for too long. The read
+    /// goes on waiting, so its answer is also the sign that the disk is back. When it held the read and then had
+    /// nothing, it may have come back only now and is asked again. No clock asks a disk that is gone.
+    func readWhenBack(_ place: String, late: @escaping @MainActor () -> Void, empty: (Value) -> Bool) async -> Value? {
+        while let round = await look(place, late: late), let value = round.value {
+            if round.took < patience || !empty(value) { return value }
+        }
+        return nil
+    }
+    private func look(_ place: String, late: @escaping @MainActor () -> Void) async -> Round? {
         let disk = FileReach.disk(place)
         while !Task.isCancelled {
-            let round = rounds[disk] ?? start(place, on: disk)
+            let round = rounds[disk] ?? start(place, on: disk), rest = patience - round.age
+            let alarm = Task {
+                try await Task.sleep(for: .seconds(max(0, rest)))
+                try Task.checkCancellation()
+                late()
+            }
             await wait(round)
-            if !Task.isCancelled, round.place == place { return round.value }
+            alarm.cancel()
+            if !Task.isCancelled, round.place == place { return round }
         }
         return nil
     }
@@ -43,6 +66,7 @@ import Foundation
     private func finish(_ disk: String, _ value: Value) {
         guard let round = rounds.removeValue(forKey: disk) else { return }
         round.value = value
+        round.took = round.age
         let waiting = round.waiting.values
         round.waiting = [:]
         waiting.forEach { $0.resume() }
