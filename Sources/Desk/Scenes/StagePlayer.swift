@@ -5,27 +5,48 @@ import SceneKit
 /// drawing. Playback changes only the diffuse light behind the cabinets.
 struct StageWorld: NSViewRepresentable {
     let angle: Double
-    func makeCoordinator() -> StageRig { StageRig() }
+    var lean = SceneLean()
+    /// The stage comes to the desktop and builds itself. Only a new view asks for it.
+    var arrives = false
+    final class Coordinator {
+        let rig = StageRig()
+        var curtain: SceneCurtain?
+    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context:Context) -> SCNView {
         let view = SCNView()
-        view.scene = context.coordinator.scene
-        view.pointOfView = context.coordinator.camera
+        let rig = context.coordinator.rig
+        view.scene = rig.scene
+        view.pointOfView = rig.camera
         view.antialiasingMode = .multisampling4X
         view.backgroundColor = .clear
         view.isPlaying = false
         view.rendersContinuously = false
+        if arrives { context.coordinator.curtain = SceneCurtain(rig.scene,in:view) { SceneBuild.play(rig.parts) } }
         return view
     }
     func updateNSView(_ view:SCNView,context:Context) {
-        let root = context.coordinator
-        guard root.yaw != angle else { return }
-        root.rotate(to:angle)
+        let rig = context.coordinator.rig
+        guard rig.yaw != angle || rig.lean != lean else { return }
+        rig.rotate(to:angle,lean:lean)
         view.needsDisplay = true
     }
-    static func dismantleNSView(_ view: SCNView, coordinator: StageRig) {
+    static func dismantleNSView(_ view: SCNView, coordinator: Coordinator) {
         view.isPlaying = false
         view.scene = nil
     }
+}
+
+/// Hands the lean to the stage picture by picture, so the spring can get a new goal on its way.
+private struct LeaningStage: View, Animatable {
+    let angle: Double
+    var lean: SceneLean
+    let arrives: Bool
+    var animatableData: AnimatablePair<Double, Double> {
+        get { .init(lean.x, lean.y) }
+        set { (lean.x, lean.y) = (newValue.first, newValue.second) }
+    }
+    var body: some View { StageWorld(angle:angle,lean:lean,arrives:arrives) }
 }
 
 struct StagePlayer: View {
@@ -95,6 +116,7 @@ struct StagePlayer: View {
         } rotation: {
             StageRotation(angle:$angle,hidden:legacy || !SceneMotion.supports3D)
         }
+        .modifier(SceneLeaning(room:WidgetSize.square.content))
         .allowsHitTesting(!preview)
         .background { if !preview { MeterVisibility(visible:$visible) } }
         .onChange(of:status.playing,initial:true) { _,playing in
@@ -116,12 +138,15 @@ struct StagePlayer: View {
 struct StudioWorld: View {
     let legacy: Bool
     let angle: Double
+    @Environment(\.sceneLean) private var lean
+    @Environment(\.workStill) private var still
+    @Environment(\.cardIsLive) private var live
     var body: some View {
         if legacy {
             PlayerSleeve().frame(width:186,height:186)
                 .clipShape(RoundedRectangle(cornerRadius:20,style:.continuous))
                 .shadow(color:.black.opacity(0.3),radius:8,y:6)
-        } else if SceneMotion.supports3D { StageWorld(angle:angle) }
+        } else if SceneMotion.supports3D { LeaningStage(angle:angle,lean:lean,arrives:live && !still) }
         else { SceneStill(kind:.concert) }
     }
 }

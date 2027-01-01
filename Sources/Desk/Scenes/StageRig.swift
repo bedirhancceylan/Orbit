@@ -1,13 +1,14 @@
 import SceneKit
 import AppKit
 
-/// Static stereo pair. Music never drives geometry, random bars, equalizer
+/// Static stereo pair. It builds itself once and leans towards the pointer. Music never drives geometry, random bars, equalizer
 /// data or a microphone. The only playback response lives in StageLight.
 final class StageRig {
     let scene = SCNScene()
     let camera = SCNNode()
     private let deck = SCNNode()
     private(set) var yaw:Double = StageRig.initialYaw
+    private(set) var lean = SceneLean()
     static let initialYaw = -0.22
 
     init() {
@@ -152,10 +153,14 @@ final class StageRig {
         lens.scale.y=0.6
     }
 
-    func rotate(to angle:Double) {
+    /// What arrives when the stage builds itself.
+    var parts:[SCNNode] { deck.childNodes }
+
+    func rotate(to angle:Double,lean:SceneLean = .init()) {
         let yaw = angle.isFinite ? angle : Self.initialYaw
         self.yaw = yaw
-        deck.eulerAngles.y = yaw
+        self.lean = lean
+        deck.eulerAngles = SCNVector3(CGFloat(lean.y*SceneLean.tip),CGFloat(yaw+lean.x*SceneLean.turn),0)
         camera.camera?.orthographicScale = 2.16 + 0.36 * abs(sin(yaw))
     }
 }

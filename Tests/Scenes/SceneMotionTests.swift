@@ -37,6 +37,18 @@ final class SceneMotionTests: XCTestCase {
         }
     }
 
+    @MainActor func testTheMusicStageLeansAndKeepsTheTurnOfItsSlider() {
+        let rig = StageRig(), parts = rig.parts, before = parts.map { Double($0.position.y) }
+        XCTAssertEqual(parts.count, 6, "The platform with its edge, the ribbon and the two speakers")
+        rig.rotate(to: 0.5, lean: SceneLean(.init(x: 0, y: 0), in: room))
+        XCTAssertEqual(rig.yaw, 0.5, "The slider does not move with the pointer")
+        rig.rotate(to: .nan)
+        XCTAssertEqual(rig.yaw, StageRig.initialYaw)
+        XCTAssertEqual(rig.lean, SceneLean())
+        SceneBuild.play(parts)
+        XCTAssertEqual(parts.map { Double($0.position.y) }, before)
+    }
+
     @MainActor func testThePointerLeansTheModelAndNothingElse() {
         for kind in [Kind.mac, .landscape, .hourglass] {
             let model = IslandModel(kind: kind, tint: .systemBlue)

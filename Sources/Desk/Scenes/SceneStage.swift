@@ -156,18 +156,16 @@ extension EnvironmentValues {
     }
 }
 
-/// Watches the pointer for the sliders and for the scene, which leans towards it and comes back when it leaves.
-private struct SceneRoom: ViewModifier {
-    @Binding var over: Bool
+/// Leans the scene of a card towards the pointer. It comes back when the pointer leaves.
+struct SceneLeaning: ViewModifier {
+    let room: CGSize
     @State private var lean = SceneLean()
     @Environment(\.workStill) private var still
     @Environment(\.cardIsLive) private var live
 
     func body(content: Content) -> some View {
-        let room = WidgetSize.square.content
         content.environment(\.sceneLean, lean)
-            .frame(width: room.width, height: room.height, alignment: .topLeading)
-            .contentShape(Rectangle()).onHover { over = $0 }
+            .contentShape(Rectangle())
             .onContinuousHover { phase in
                 var next = SceneLean()
                 if case .active(let point) = phase, live, !still { next = SceneLean(point, in: room) }
@@ -178,8 +176,11 @@ private struct SceneRoom: ViewModifier {
 }
 
 extension View {
-    /// The content room of a scene. The pointer anywhere on it shows the sliders.
-    func sceneRoom(_ over: Binding<Bool>) -> some View { modifier(SceneRoom(over: over)) }
+    /// The content room of a scene. The pointer anywhere on it shows the sliders and leans the scene.
+    func sceneRoom(_ over: Binding<Bool>) -> some View {
+        frame(width: WidgetSize.square.content.width, height: WidgetSize.square.content.height, alignment: .topLeading)
+            .modifier(SceneLeaning(room: WidgetSize.square.content)).onHover { over.wrappedValue = $0 }
+    }
 }
 
 extension OrbitFormat {
