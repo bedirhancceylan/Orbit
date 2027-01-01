@@ -176,11 +176,11 @@ struct MarketFace: View {
 }
 
 /// The line of the prices and its two marks: now, and the sample under the pointer.
-private struct MarketTrace: View {
+struct MarketTrace: View {
     let plot: MarketPlot
     /// The dot of now has the colour of the change.
     let color: Color
-    let chosen: Int?
+    var chosen: Int?
     /// Where the arrival of the card stands.
     let run: Double
     /// Heights of the line that was there before the last refresh.
@@ -264,7 +264,9 @@ private struct MarketDrawing: View, Animatable {
             line.addLines(piece.points)
             pen.stroke(line, with: .color(WorkInk.gray.opacity(piece.quiet ? 0.45 : 1)), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         }
-        for point in plot.alone { pen.fill(disc(point, 2), with: .color(WorkInk.gray)) }
+        // Many dots beside each other stay dots and never look like a line.
+        let radius = min(2, max(0.8, size.width / CGFloat(max(1, plot.points.count)) * 0.38))
+        for point in plot.alone { pen.fill(disc(point, radius), with: .color(WorkInk.gray)) }
         if let start = plot.start {
             pen.fill(disc(plot.points[start], 4), with: .color(WorkInk.black))
             pen.stroke(disc(plot.points[start], 3), with: .color(WorkInk.gray), lineWidth: 2)

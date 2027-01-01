@@ -56,6 +56,19 @@ struct MarketPlot {
         start = crypto && data.marketChange != nil ? data.comparisonTime.flatMap { time in data.ticks.firstIndex { $0.date == time } } : nil
     }
 
+    /// A line whose places are already known. It moves like the others.
+    init(_ runs: [[CGPoint]], size: CGSize) {
+        self.size = size
+        samples = runs.enumerated().flatMap { segment, run in run.map { PriceSample(id: segment, segment: segment, price: Double($0.y), date: nil) } }
+        points = runs.flatMap { $0 }
+        places = points.map { Double($0.x) }
+        start = nil
+        reference = nil
+        previous = nil
+        dated = false
+        reach = 0
+    }
+
     /// Samples that belong together. A gap stays a gap.
     var runs: [Range<Int>] {
         var runs = [Range<Int>]()

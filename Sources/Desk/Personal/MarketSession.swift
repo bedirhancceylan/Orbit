@@ -169,7 +169,8 @@ struct MarketCard<Content: View>: View {
         Group {
             if tile.isPreview || session.hasData { face } else { intro }
         }
-        .padding(WidgetSize.inset)
+        // Lines of text begin three points below their box and end six points above it.
+        .padding(.horizontal, CardLook.inset).padding(.top, CardLook.inset - 3).padding(.bottom, CardLook.inset - 6)
         .frame(width: WidgetSize.wide.size.width, height: WidgetSize.wide.size.height)
         .background {
             // Glass lets the desktop through, so it needs a darker ground.
@@ -201,6 +202,8 @@ struct MarketCard<Content: View>: View {
             let linked = session.connected || tile.isPreview
             WorkButton(linked ? orbitText("Yenile", "Refresh") : orbitText("Otomatik bağlan", "Connect automatically"), symbol: linked ? "arrow.clockwise" : "link",
                        iconOnly: true, size: .small, busy: session.loading) { session.connect(recurring: true) }
+                // The plate is drawn two points inside of its room and ends with the letters beside it.
+                .offset(x: 2, y: -4)
         }
     }
     private func note(_ now: Date) -> MoneyNote {
@@ -218,7 +221,7 @@ struct MarketCard<Content: View>: View {
             HStack(spacing: 8) {
                 Image(systemName: session.problem == nil ? (session.currency ? "eurosign" : "chart.line.uptrend.xyaxis") : session.problem?.isOffline == true ? "wifi.slash" : "exclamationmark.triangle")
                     .font(.system(size: 20, weight: .medium)).foregroundStyle(session.problem == nil ? tile.tint : WorkInk.ember).frame(width: 28).accessibilityHidden(true)
-                Text(verbatim: session.currency ? orbitText("Döviz kurları", "Exchange rates") : session.code).workType(17, WorkInk.white, .semibold, minimum: 0.9)
+                Text(verbatim: session.currency ? orbitText("Döviz kurları", "Exchange rates") : session.code).cardText(.title, WorkInk.white, minimum: 0.9)
                     .truncationMode(.middle).help(session.code).accessibilityAddTraits(.isHeader)
             }.frame(height: 26)
             Text(verbatim: session.problem?.line(session.currency ? .currencies : .stocks) ?? disclosure)
@@ -231,7 +234,7 @@ struct MarketCard<Content: View>: View {
                 WorkButton(session.loading ? orbitText("Alınıyor", "Loading") : session.problem == nil ? orbitText("Bağlan", "Connect") : orbitText("Tekrar dene", "Retry"),
                            WorkInk.ice, size: .regular, busy: session.loading) { session.connect(recurring: true) }
             }
-        }
+        }.padding(.bottom, 6)
     }
     private var disclosure: String {
         session.currency ? orbitText("Günlük ECB referans kurları. 6 saatte bir kontrol edilir.", "Daily ECB reference rates. Checked every 6 hours.")
