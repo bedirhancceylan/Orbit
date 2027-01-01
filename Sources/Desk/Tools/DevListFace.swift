@@ -93,15 +93,18 @@ struct DevListFace: View {
     private var name: DevListName { DevListName(kind, source: state.source, feed: state.session.result?.feedTitle) }
 
     private var opened: some View {
-        VStack(spacing: 8) {
-            header
-            switch kind {
-            case .github: RepositoryFace(state: state, now: now) { act(.open($0)) }
-            case .pulls: PullsFace(state: state) { act(.open($0)) }
-            default: NewsFace(entries: state.entries, now: now) { act(.open($0)) }
+        Arriving(ready: true) { run in
+            VStack(spacing: 6) {
+                header
+                switch kind {
+                case .github: RepositoryFace(state: state, now: now, run: run) { act(.open($0)) }
+                case .pulls: PullsFace(state: state, run: run) { act(.open($0)) }
+                default: NewsFace(entries: state.entries, now: now, run: run) { act(.open($0)) }
+                }
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).workArrival()
+        // The card already leaves 16 points around its content, and the header two above its buttons.
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, CardLook.inset - WidgetSize.inset - 2)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
     private var header: some View {
         let age = state.age(example: example, now: now)
@@ -132,7 +135,7 @@ private struct DevListGap: View {
     let reason: String
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: title).workType(15, WorkInk.white, .semibold)
+            Text(verbatim: title).cardText(.title, WorkInk.white)
             Text(verbatim: reason).font(.system(size: 12, weight: .medium)).foregroundStyle(WorkInk.ember).lineLimit(2).multilineTextAlignment(.leading)
         }.frame(maxWidth: .infinity, alignment: .leading).help(reason).accessibilityElement(children: .combine)
     }
@@ -144,24 +147,34 @@ private struct DevListLine: View {
 
 // MARK: News
 
-/// A front page: the first headline large, the next ones below it with their day.
+/// A front page: the first headline large, the next ones below it with their day. A new headline comes from above and
+/// pushes the others down.
 private struct NewsFace: View {
     let entries: [DevEntry]
     let now: Date
+    /// Where the arrival of the card stands.
+    let run: Double
     let open: (DevEntry) -> Void
     @State private var over = false
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
-        let layout = DevListLayout.news(entries.count)
+        let layout = DevListLayout.news(entries.count), rows = DevListRow.all(entries)
         VStack(spacing: 0) {
-            if let first = entries.first { lead(first, layout).frame(height: layout.top) }
+            if let first = rows.first {
+                ZStack {
+                    lead(first.entry, layout).id(first.id)
+                        .transition(.asymmetric(insertion: .offset(y: -12).combined(with: .opacity), removal: .opacity))
+                }.frame(height: layout.top).sourceArrival(run, 0, of: layout.rows + 1)
+            }
             if layout.rows > 0 {
                 DevListLine().padding(.vertical, 4)
-                WorkRows(items: Array(DevListRow.all(entries).dropFirst()), height: layout.row, visible: layout.rows, lined: true) { row in
-                    NewsRow(entry: row.entry, day: day(row.entry)) { open(row.entry) }
+                WorkRows(items: Array(rows.dropFirst()), height: layout.row, visible: layout.rows, lined: true) { row in
+                    NewsRow(entry: row.entry, day: day(row.entry)) { open(row.entry) }.sourceArrival(run, row.place, of: layout.rows + 1)
                 }
             }
-        }.workReading(entries, numeric: false)
+        }.animation(CardLook.travel(reduced: still || reduced), value: entries)
     }
     private func day(_ entry: DevEntry) -> String? { entry.publicationDate.map { DevListText.day($0, now: now) } }
 
@@ -181,10 +194,10 @@ private struct NewsFace: View {
         return VStack(alignment: .leading, spacing: 2) {
             if day != nil || more {
                 HStack(spacing: 8) {
-                    Text(verbatim: day.map { orbitText("Yayın", "Published") + " · " + $0 } ?? "").workType(13, WorkInk.gray)
+                    Text(verbatim: day.map { orbitText("Yayın", "Published") + " · " + $0 } ?? "").cardText(.label, WorkInk.gray)
                     Spacer(minLength: 0)
-                    if more { Text(verbatim: orbitText("\(entries.count) başlık", "\(entries.count) headlines")).workType(12, WorkInk.gray).fixedSize() }
-                }.monospacedDigit().frame(height: 16)
+                    if more { Text(verbatim: orbitText("\(entries.count) başlık", "\(entries.count) headlines")).cardText(.note, WorkInk.gray).fixedSize() }
+                }.frame(height: 16)
             }
             ViewThatFits(in: .vertical) {
                 story(entry.title, 28).fixedSize(horizontal: false, vertical: true)
@@ -193,7 +206,7 @@ private struct NewsFace: View {
         }
     }
     private func story(_ title: String, _ size: CGFloat) -> some View {
-        Text(verbatim: title).font(.system(size: size, weight: .bold, design: .serif)).foregroundStyle(WorkInk.white).multilineTextAlignment(.leading)
+        Text(verbatim: title).font(.system(size: size, weight: .semibold, design: .serif)).foregroundStyle(WorkInk.white).multilineTextAlignment(.leading)
     }
 }
 
@@ -214,7 +227,7 @@ private struct NewsRow: View {
         HStack(spacing: 10) {
             Text(verbatim: entry.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(WorkInk.white)
                 .lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-            if let day { Text(verbatim: day).workType(12, WorkInk.gray).monospacedDigit().fixedSize() }
+            if let day { Text(verbatim: day).cardText(.note, WorkInk.gray).fixedSize() }
         }
         .frame(height: 44).contentShape(Rectangle()).help(DevListFace.help(entry))
         .accessibilityElement(children: .ignore).accessibilityLabel([entry.title, day].compactMap { $0 }.joined(separator: ", "))
@@ -237,21 +250,25 @@ extension DevListFace {
 private struct RepositoryFace: View {
     let state: DevListState
     let now: Date
+    /// Where the arrival of the card stands.
+    let run: Double
     let open: (DevEntry) -> Void
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         let layout = DevListLayout.repository(state.entries.count)
         let full = state.session.result?.pageFull == true
         VStack(spacing: 0) {
-            summary(layout).frame(height: layout.top)
+            summary.frame(height: layout.top)
             if layout.rows > 0 {
                 DevListLine().padding(.top, 4).padding(.bottom, 3)
                 HStack {
                     Text(orbitText("Açık issue’lar", "Open issues"))
                     Spacer(minLength: 8)
-                    Text(verbatim: DevListText.count(state.entries.count, full: full)).monospacedDigit()
+                    Text(verbatim: DevListText.count(state.entries.count, full: full))
                 }
-                .workType(13, WorkInk.gray, .semibold).frame(height: 16).accessibilityElement(children: .combine)
+                .cardText(.label, WorkInk.gray).frame(height: 16).accessibilityElement(children: .combine)
                 .help(full ? orbitText("İlk 30 kayıt okundu.", "The first 30 records were read.") : "")
                 .padding(.bottom, 4)
                 rows(layout)
@@ -261,15 +278,16 @@ private struct RepositoryFace: View {
             }
         }
     }
-    @ViewBuilder private func summary(_ layout: DevListLayout) -> some View {
+    @ViewBuilder private var summary: some View {
         if let repo = state.repo {
-            let stars = OrbitFormat.current.number(Double(repo.stargazers_count), grouping: true), forks = DevListText.forks(repo.forks_count)
+            let forks = DevListText.forks(repo.forks_count)
             let words = DevListText.stars(repo.stargazers_count)
             HStack(spacing: 8) {
-                Image(systemName: "star.fill").font(.system(size: 22)).foregroundStyle(WorkInk.gold).frame(width: 24)
-                // With few issues below there is room for the largest size.
-                Text(verbatim: stars).clockType(layout.rows == 3 ? 40 : 56, WorkInk.white, .semibold, minimum: layout.rows == 3 ? 0.7 : 0.5)
-                    .workReading(repo.stargazers_count)
+                Image(systemName: "star.fill").font(.system(size: 17, weight: .medium)).foregroundStyle(WorkInk.gray).frame(width: 24)
+                // Six digits need the smaller one of the two sizes beside the forks.
+                CardNumber(run: run, value: Double(repo.stargazers_count), role: repo.stargazers_count > 99_999 ? .figure : .hero, color: WorkInk.white) {
+                    OrbitFormat.current.number($0, grouping: true)
+                }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 4) {
                     detail("tuningfork", forks).workReading(repo.forks_count)
@@ -287,7 +305,7 @@ private struct RepositoryFace: View {
         HStack(spacing: 4) {
             Image(systemName: symbol).font(.system(size: 11, weight: .medium))
             Text(verbatim: text).truncationMode(.middle)
-        }.workType(13, WorkInk.gray, minimum: 0.86).monospacedDigit()
+        }.cardText(.label, WorkInk.gray, minimum: 0.86)
     }
     private func rows(_ layout: DevListLayout) -> some View {
         let added = state.session.comparison.added
@@ -295,13 +313,13 @@ private struct RepositoryFace: View {
             let entry = row.entry
             let fresh = entry.stableID.map { added.contains($0) } ?? false
             WorkRow(title: entry.title, lines: 2, detail: entry.caption, fresh: fresh, height: layout.row, help: DevListFace.help(entry, fresh: fresh),
-                    action: (orbitText("Tarayıcıda aç", "Open in browser"), { open(entry) })) { IssueMark() }
-                .truncationMode(.middle)
-        }.workReading(state.entries, numeric: false)
+                    action: (orbitText("Tarayıcıda aç", "Open in browser"), { open(entry) })) { IssueMark(fresh: fresh) }
+                .truncationMode(.middle).sourceArrival(run, row.place + 1, of: layout.rows + 1)
+        }.animation(CardLook.travel(reduced: still || reduced), value: state.entries)
     }
     @ViewBuilder private var rest: some View {
         if state.listed {
-            Text(verbatim: DevListText.none(full: state.session.result?.pageFull == true)).workType(15, WorkInk.gray)
+            Text(verbatim: DevListText.none(full: state.session.result?.pageFull == true)).cardText(.label, WorkInk.gray)
         } else {
             DevListGap(title: orbitText("Liste alınamadı", "List unavailable"), reason: reason(state.session.result?.listError))
         }
@@ -309,12 +327,14 @@ private struct RepositoryFace: View {
     private func reason(_ failure: DevFailure?) -> String { failure?.sentence(.github, now: now) ?? "" }
 }
 
-/// The familiar sign of an open issue.
+/// The familiar sign of an open issue. Only one that was added since the last check is lit.
 private struct IssueMark: View {
+    let fresh: Bool
     var body: some View {
+        let color = fresh ? WorkInk.mint : WorkInk.gray
         ZStack {
-            Circle().strokeBorder(WorkInk.mint, lineWidth: 2).frame(width: 12, height: 12)
-            Circle().fill(WorkInk.mint).frame(width: 4, height: 4)
+            Circle().strokeBorder(color, lineWidth: 2).frame(width: 12, height: 12)
+            Circle().fill(color).frame(width: 4, height: 4)
         }.frame(width: 16, height: 16).accessibilityHidden(true)
     }
 }
@@ -325,7 +345,11 @@ private struct IssueMark: View {
 /// on a branch.
 private struct PullsFace: View {
     let state: DevListState
+    /// Where the arrival of the card stands.
+    let run: Double
     let open: (DevEntry) -> Void
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         let entries = state.entries, added = state.session.comparison.added
@@ -338,20 +362,20 @@ private struct PullsFace: View {
                 let fresh = entry.stableID.map { added.contains($0) } ?? false
                 WorkRow(title: entry.title, lines: 2, detail: entry.caption, fresh: fresh, height: layout.row, help: DevListFace.help(entry, fresh: fresh),
                         action: (orbitText("Tarayıcıda aç", "Open in browser"), { open(entry) })) {
-                    PullMark(draft: entry.draft, line: DevListLayout.branch(row.id, of: entries.count), height: layout.row)
-                }.truncationMode(.middle)
-            }.workReading(entries, numeric: false)
+                    PullMark(draft: entry.draft, line: DevListLayout.branch(row.place, of: entries.count), height: layout.row)
+                }.truncationMode(.middle).sourceArrival(run, row.place + 1, of: layout.rows + 1)
+            }.animation(CardLook.travel(reduced: still || reduced), value: entries)
         }
     }
     private func count(_ tally: DevListTally) -> some View {
         HStack(spacing: 12) {
-            Text(verbatim: tally.total).clockType(tally.full ? 40 : 56, WorkInk.white, .semibold, minimum: 1).fixedSize().workReading(tally.total)
+            CardNumber(run: run, value: Double(tally.ready + tally.drafts), color: WorkInk.white) { OrbitFormat.current.number($0) + (tally.full ? "+" : "") }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(verbatim: tally.name).workType(17, WorkInk.white, .semibold)
-                    if let added = tally.added { Text(verbatim: "· " + added).workType(12, WorkInk.mint, .semibold).fixedSize() }
+                    Text(verbatim: tally.name).cardText(.title, WorkInk.white)
+                    if let added = tally.added { Text(verbatim: "· " + added).cardText(.label, WorkInk.mint).fixedSize() }
                 }
-                Text(verbatim: tally.detail).workType(13, WorkInk.gray, minimum: 0.86).monospacedDigit()
+                Text(verbatim: tally.detail).cardText(.label, WorkInk.gray, minimum: 0.86)
             }
             Spacer(minLength: 0)
         }
@@ -361,18 +385,19 @@ private struct PullsFace: View {
     }
 }
 
-/// A station of the branch: full when it is ready, an open ring for a draft. The
-/// line leaves a gap around it, so a ring stays empty on every finish.
+/// A station of the branch: full when it is ready, an open ring for a draft. The ring closes when a draft gets ready.
+/// The line leaves a gap around it, so a ring stays empty on every finish.
 private struct PullMark: View {
     let draft: Bool
     let line: (up: Bool, down: Bool)
     let height: CGFloat
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
         VStack(spacing: 3) {
             Rectangle().fill(line.up ? WorkInk.track : .clear).frame(width: 2)
-            ZStack {
-                if draft { Circle().strokeBorder(WorkInk.violet, lineWidth: 2) } else { Circle().fill(WorkInk.violet) }
-            }.frame(width: 12, height: 12)
+            Circle().strokeBorder(draft ? WorkInk.gray : WorkInk.white, lineWidth: draft ? 2 : 6).frame(width: 12, height: 12)
+                .animation(CardLook.motion(.arrive, reduced: still || reduced), value: draft)
             Rectangle().fill(line.down ? WorkInk.track : .clear).frame(width: 2)
         }.frame(width: 16, height: height).accessibilityHidden(true)
     }
