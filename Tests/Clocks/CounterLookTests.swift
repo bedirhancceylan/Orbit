@@ -1,3 +1,4 @@
+import Engine
 import SwiftUI
 import XCTest
 @testable import Desk
@@ -60,5 +61,31 @@ final class CounterLookTests: XCTestCase {
             XCTAssertEqual(SecondBeat.size(beat), 1, accuracy: 1e-9)
             XCTAssertEqual(SecondBeat.size(beat - 0.5), 1.06, accuracy: 1e-9)
         }
+    }
+
+    // MARK: Timer
+
+    /// A panel is drawn on its sheet and shown larger, like on the desktop.
+    @MainActor private func timer(_ seconds: Int, label: String = "") -> some View {
+        let tile = Tile(PanelID.timer.record(), preview: true)
+        tile.timer.configure(seconds: seconds)
+        tile.label = label
+        return Dial(tile: tile).scaleEffect(WidgetSize.sheetZoom).frame(width: WidgetSize.width, height: WidgetSize.wide.height)
+            .foregroundStyle(Metrics.white).background(InkColor.hex(CardLook.ground))
+    }
+    @MainActor func testTheTimerKeepsItsDistanceToTheEdge() throws {
+        try inBothLanguages { language in
+            for seconds in [300, 1500, 86_400] { CardMotionTests.check(try CardMotionTests.ink(timer(seconds)), "timer \(seconds) \(language)") }
+            CardMotionTests.check(try CardMotionTests.ink(timer(5400, label: "Algoritma analizi ve dinamik programlama")), "timer with a name \(language)")
+        }
+    }
+    @MainActor func testTheControlsOfTheTimerStandOnTheSameEdges() {
+        let zoom = WidgetSize.sheetZoom, last = DialLayout.preset(Countdown.presets.count - 1)
+        XCTAssertEqual(DialLayout.preset(0).minX * zoom, CardLook.inset, accuracy: 0.01)
+        XCTAssertEqual(last.maxX * zoom, WidgetSize.width - CardLook.inset, accuracy: 0.01)
+        XCTAssertEqual((last.midY + DialLayout.control / 2) * zoom, WidgetSize.wide.height - CardLook.inset, accuracy: 0.01)
+        XCTAssertEqual((DialLayout.reset.midX + DialLayout.control / 2) * zoom, WidgetSize.width - CardLook.inset, accuracy: 0.01)
+        XCTAssertEqual((DialLayout.transport.midX - DialLayout.ring / 2) * zoom, CardLook.inset, accuracy: 0.01)
+        XCTAssertEqual(DialLayout.reset.midY, DialLayout.transport.midY, accuracy: 0.01)
     }
 }
