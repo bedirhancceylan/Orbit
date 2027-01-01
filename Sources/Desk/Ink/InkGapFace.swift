@@ -57,11 +57,13 @@ struct GapHourRow:View {
                 // The AM/PM suffix may appear twice when crossing noon or midnight.
                 let period=ticks[i].contains(" ")
                 let edge=i==0 || i==ticks.count-1
+                // The outer hours end exactly at the inset of the card, and clear of their neighbours.
+                let width:CGFloat=edge ? (period ? 44:46):50
                 let x=OrbitGapRibbon.x(offset)
                 Text(verbatim:ticks[i]).cardText(.note,here ? colors.text:nil,minimum:0.78)
                     .fontWidth(period ? .condensed:.standard)
-                    .frame(width:edge ? 46:50,alignment:edge ? (i==0 ? .leading:.trailing):.center)
-                    .position(x:edge ? x+(i==0 ? 1:-1)*(period ? 19:23):x,y:8)
+                    .frame(width:width,alignment:edge ? (i==0 ? .leading:.trailing):.center)
+                    .position(x:edge ? x+(i==0 ? 1:-1)*width/2:x,y:8)
             }
         }.frame(width:280,height:16).allowsHitTesting(false)
             .accessibilityElement(children:.ignore)
