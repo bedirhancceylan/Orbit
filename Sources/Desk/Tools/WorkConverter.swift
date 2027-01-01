@@ -13,8 +13,9 @@ struct WorkUnit {
     }
     /// Subtracting 273.15 costs a small temperature its last digits. −20 °C
     /// must read −4 °F and not −3.999999999999998, also after a swap.
+    /// What is left of a tiny negative number is a plain zero, never −0.
     static func degrees(_ value: Double) -> Double {
-        abs(value) < 9000 ? (value * 1e12).rounded() / 1e12 : value
+        abs(value) < 9000 ? (value * 1e12).rounded() / 1e12 + 0 : value
     }
 
     static let sets: [(String,[Self])] = [
