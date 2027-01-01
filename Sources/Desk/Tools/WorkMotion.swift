@@ -11,6 +11,12 @@ extension EnvironmentValues {
     }
 }
 
+/// What a key did is there at once, because keys come one after the other. The eye follows only what the pointer did and
+/// what came by itself.
+@MainActor enum WorkKeys {
+    static var pressed: Bool { NSApp?.currentEvent?.type == .keyDown }
+}
+
 private struct WorkMotion: ViewModifier {
     let tile: Tile
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -29,7 +35,7 @@ private struct WorkChange<Value: Equatable>: ViewModifier {
     @Environment(\.workStill) private var still
     @Environment(\.accessibilityReduceMotion) private var reduced
     func body(content: Content) -> some View {
-        content.animation(still || reduced ? nil : .easeOut(duration: 0.18), value: value)
+        content.animation(CardLook.motion(.change, reduced: still || reduced), value: value)
     }
 }
 
@@ -43,7 +49,7 @@ private struct WorkHover: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             RoundedRectangle(cornerRadius: radius, style: .continuous).fill(WorkInk.white.opacity(over ? 0.06 : 0)).padding(.horizontal, -inset)
-                .animation(still || reduced ? nil : .easeOut(duration: 0.12), value: over)
+                .animation(CardLook.motion(.press, reduced: still || reduced), value: over)
         }.onHover { over = $0 }
     }
 }
@@ -72,7 +78,7 @@ private struct WorkEdgeFade: ViewModifier {
 extension View {
     /// Once around the face of a card. Everything inside asks `workStill`.
     func workMotion(_ tile: Tile) -> some View { modifier(WorkMotion(tile: tile)) }
-    /// A change of content: 0.18 s, or at once.
+    /// A change of content: 0.22 s, or at once.
     func workChange<Value: Equatable>(_ value: Value) -> some View { modifier(WorkChange(value: value)) }
     func workHover(_ over: Binding<Bool>, inset: CGFloat = 6, radius: CGFloat = 10) -> some View {
         modifier(WorkHover(inset: inset, radius: radius, over: over))
