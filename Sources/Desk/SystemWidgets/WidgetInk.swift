@@ -77,7 +77,8 @@ struct WidgetTone: ShapeStyle, Equatable {
         environment.widgetRenderingMode == .accented ? .white.opacity(strength) : Color.rgb(hex)
     }
 
-    static let ground = WidgetTone(hex: 0x0C0D0F, strength: 0), active = WidgetTone(hex: 0x2C2E32, strength: 0.2), track = WidgetTone(hex: 0x1F2124, strength: 0.16)
+    static let ground = WidgetTone(hex: 0x0C0D0F, strength: 0), raised = WidgetTone(hex: 0x1A1B1E, strength: 0.14)
+    static let active = WidgetTone(hex: 0x2C2E32, strength: 0.2), track = WidgetTone(hex: 0x1F2124, strength: 0.16)
     static let text = WidgetTone(hex: 0xEDEEF0, strength: 1), quiet = WidgetTone(hex: 0xA3A6AD, strength: 0.7), faint = WidgetTone(hex: 0x858991, strength: 0.58)
     static let accent = WidgetTone(hex: 0x7DF1D5, strength: 1), onAccent = WidgetTone(hex: 0x0C0D0F, strength: 1)
     static let caution = WidgetTone(hex: 0xFFB36B, strength: 1), critical = WidgetTone(hex: 0xFF7A66, strength: 1)
