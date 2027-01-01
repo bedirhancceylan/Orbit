@@ -108,11 +108,10 @@ struct InkLayers:NSViewRepresentable {
                 }
             } else {
                 let hand=CALayer()
-                hand.position=CGPoint(x:232,y:84)
-                for (x,w,color) in [(-11.0,60.0,0xf8f9fa),(43,12,0xff923d)] {
-                    hand.addSublayer(bar(CGRect(x:x,y:-1.3,width:w,height:2.6),color,1.3))
-                }
-                hand.addSublayer(bar(CGRect(x:-6,y:-6,width:12,height:12),0xff923d,6))
+                hand.position=InkDrawing.dial
+                // A line with round ends, as long as the painted one.
+                hand.addSublayer(bar(CGRect(x:-11.2,y:-1.2,width:58.4,height:2.4),CardLook.text,1.2))
+                hand.addSublayer(bar(CGRect(x:-5,y:-5,width:10,height:10),CardLook.text,5))
                 hand.addSublayer(bar(CGRect(x:-2,y:-2,width:4,height:4),CardLook.ground,2))
                 scene.addSublayer(hand)
                 moving=[hand]
@@ -205,7 +204,7 @@ struct InkLayers:NSViewRepresentable {
     }
     static let breath=6.0
     /// Points in a second, at most, for the end of the hand and for the edge of the open flower.
-    static let sweep=2 * Double.pi*55/60,sway=7.4
+    static let sweep=2 * Double.pi*47/60,sway=7.4
     /// Place of one ring of petals. The flower opens with the progress of the session.
     static func petal(_ ring:Int,progress p:Double,wave:Double)->CGAffineTransform {
         func smooth(_ x:Double)->Double {let t=min(1,max(0,x));return t*t*(3-2*t)}

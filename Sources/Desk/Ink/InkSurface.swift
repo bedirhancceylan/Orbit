@@ -117,6 +117,14 @@ enum InkAction {
     case toggle, reset, configure, previous, next, setTime(Double), seek(Double), hour(Int), freeze, route
 }
 
+/// Draws again for every step of an arrival.
+private struct InkArrivingArt<Art:View>:View,Animatable {
+    var run:Double
+    @ViewBuilder let art:(Double)->Art
+    var animatableData:Double {get {run} set {run=newValue}}
+    var body:some View {art(run)}
+}
+
 struct InkSurface: View {
     #if ORBIT_INK_QA
     static var painted:((Double,Double)->Void)?
@@ -169,11 +177,15 @@ struct InkSurface: View {
         let scale=(0.78+0.22*p)/radius
         return CGRect(x:230-73*scale,y:84-75*scale,width:146*scale,height:150*scale)
     }
-    private var art:some View {
+    /// The dial and the flower are drawn up to their value once, when the card comes to the desktop.
+    @ViewBuilder private var art:some View {
+        if case .timer=state {Arriving(ready:true) {run in InkArrivingArt(run:run) {drawing($0)}}} else {drawing(1)}
+    }
+    private func drawing(_ run:Double)->some View {
         Canvas { ctx,_ in
             let d=InkDrawing(ctx:ctx,time:time)
             switch state {
-            case let .timer(left,total,_,_,study,rest,_):
+            case let .timer(left,total,running,_,study,rest,_):
                 #if ORBIT_INK_QA
                 if animatedAt == nil {Self.painted?(left,time)}
                 #endif
@@ -182,7 +194,7 @@ struct InkSurface: View {
                     guard animatedAt == nil else{return}
                     let p=rest ? 1:1-fraction
                     InkArtwork.bloom(&ctx,in:Self.bloomRect(p),time:time,progress:p)
-                } else {d.dial(left:left,fraction:fraction,needle:animatedAt == nil)}
+                } else {d.dial(left:left,fraction:fraction*CardArrival.share(run),running:running,needle:animatedAt == nil)}
             case let .battery(level,charging,_):d.battery(level:level,charging:animatedAt == nil && charging && level<1)
             case let .rain(_,values,selected,calm):d.rain(values,selected:selected,calm:calm,highlight:!transitions)
             case let .music(_,_,playing,position,_):
@@ -262,11 +274,9 @@ struct InkSurface: View {
         // Keep the subject or initial duration visible when the clock stops.
         // Neither a ready interval nor a finished alarm is a paused run.
         let paused = !running && !canSet && left > 0
-        let x:Double=study ? 21:49
-        let width:Double=study ? 138:108
-        label(caption,x,paused ? 23:31,width,17,study ? C.lime:C.orange)
-        if paused {label(orbitText("Duraklatıldı","Paused"),x,42,width,13,C.white)}
         if study {
+            label(caption,21,paused ? 23:31,138,17,C.lime)
+            if paused {label(orbitText("Duraklatıldı","Paused"),21,42,138,13,C.white)}
             label(clock(left),18,77,142,48)
             Button {action(.toggle)} label:{
                 Text(title).font(.system(size:16,weight:.semibold)).foregroundStyle(C.black)
@@ -290,10 +300,12 @@ struct InkSurface: View {
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width:34,height:38).inkMenuIcon()
                 .accessibilityLabel(orbitText("Odak seçenekleri","Focus options")).widgetInput().position(x:137,y:129)
         } else {
-            Image(systemName:"stopwatch").font(.system(size:19,weight:.semibold)).foregroundStyle(C.orange).position(x:31,y:30)
-            label(clock(left),19,77,137,46)
-            control(running ? "pause.fill":left==0 ? "checkmark":"play.fill",title,52,130,63,C.black,C.orange,.toggle)
-            control("arrow.counterclockwise",orbitText("Sıfırla","Reset"),118,130,52,C.white,C.hex(0x27282b),.reset)
+            column(left,title,caption,paused) {
+                Button {action(.reset)} label:{
+                    Image(systemName:"arrow.counterclockwise").font(.system(size:14,weight:.medium)).foregroundStyle(C.gray)
+                        .frame(width:36,height:36).modifier(GapPlate(fill:C.hex(CardLook.raised)))
+                }.buttonStyle(CardPress()).keyboardRest(resting).accessibilityLabel(orbitText("Sıfırla","Reset")).help(orbitText("Sıfırla","Reset"))
+            }
             if canSet {
                 Color.clear.frame(width:138,height:138).contentShape(Circle())
                     .gesture(DragGesture(minimumDistance:3).onChanged{v in
@@ -303,9 +315,24 @@ struct InkSurface: View {
                     }.onEnded{_ in dialStart=nil})
                     .accessibilityElement().accessibilityLabel(orbitText("Süre","Duration")).accessibilityValue(clock(left))
                     .accessibilityAdjustableAction{action(.setTime(min(86400,max(1,left+($0 == .increment ? 60:-60)))))}
-                    .widgetInput().position(x:232,y:84)
+                    .widgetInput().position(InkDrawing.dial)
             }
         }
+    }
+    /// The left side of a counter: what it is, its one large time, and the next step with one other control beside it.
+    @ViewBuilder private func column<Other:View>(_ left:Double,_ title:String,_ caption:String,_ paused:Bool,@ViewBuilder other:()->Other)->some View {
+        Text(paused ? caption+" · "+orbitText("Duraklatıldı","Paused"):caption).cardText(.label,minimum:0.7)
+            .frame(width:146,height:16,alignment:.leading).position(x:93,y:25)
+        Text(clock(left)).cardText(.hero,minimum:0.57).frame(width:146,height:44,alignment:.leading).position(x:93,y:70)
+        HStack(spacing:8) {
+            Button {action(.toggle)} label:{
+                Text(title).cardText(.title,C.hex(CardLook.onAccent)).padding(.horizontal,8).frame(width:104,height:36).modifier(GapPlate(fill:C.mint))
+            }.buttonStyle(CardPress()).keyboardRest(resting).focused($focusControl)
+                .onReceive(NotificationCenter.default.publisher(for:.inkFocusControl)){note in
+                    if let tile=note.object as? Tile,tile.id==focusID {focusControl=true}
+                }
+            other()
+        }.frame(width:160,height:36,alignment:.leading).position(x:100,y:130)
     }
     @ViewBuilder private func rain(_ labels:[String],_ values:[Double?],_ selected:Int,_ calm:Int?)->some View {
         if labels.count==values.count,values.indices.contains(selected) {

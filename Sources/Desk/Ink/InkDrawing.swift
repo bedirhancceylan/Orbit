@@ -46,19 +46,21 @@ struct InkDrawing {
     }
     func random(_ i:Double)->Double {Self.noise(i)}
     private static func noise(_ i:Double)->Double {let v=sin(i*43.871+52.31)*8274.23; return v-floor(v)}
-    func dial(left: Double, fraction: Double,needle:Bool=true) {
+    /// The dial ends at the inset of the card on the right, above and below.
+    static let dial=CGPoint(x:236,y:84)
+    /// What is left of the time is lit. It has the accent only while it runs.
+    func dial(left: Double, fraction: Double,running:Bool,needle:Bool=true) {
+        let u=Self.dial.x,v=Self.dial.y
         for i in 0..<60 {
-            let a=Double(i)*tau/60-Double.pi/2, r=i%5==0 ? 50.0:56.0
+            let a=Double(i)*tau/60-Double.pi/2, r=i%5==0 ? 47.0:53.0
             let x=cos(a),y=sin(a)
-            line(232+r*x,84+r*y,232+67*x,84+67*y,Double(i)<fraction*60 ? C.orange:C.hex(0x434345),i%5==0 ? 3.5:2.7)
-            dot(232+44*x,84+44*y,0.8,C.hex(0x565657))
+            line(u+r*x,v+r*y,u+62.5*x,v+62.5*y,Double(i)<fraction*60 ? running ? C.mint:C.hex(LimitGauge.plain):C.hex(CardLook.active),i%5==0 ? 3.2:2.5)
         }
-        dot(232,84,35.5,C.hex(0x26272a));dot(232,84,34.5,C.hex(0x121316))
+        dot(u,v,33,C.hex(CardLook.raised))
         guard needle else{return}
         let a = -Double.pi/2-left.truncatingRemainder(dividingBy:60)*tau/60,x=cos(a),y=sin(a)
-        line(232-11*x,84-11*y,232+49*x,84+49*y,C.white,2.6)
-        line(232+43*x,84+43*y,232+55*x,84+55*y,C.orange,2.6)
-        dot(232,84,6,C.orange);dot(232,84,2,C.black)
+        line(u-10*x,v-10*y,u+46*x,v+46*y,C.white,2.4)
+        dot(u,v,5,C.white);dot(u,v,2,C.black)
     }
     func battery(level:Double,charging:Bool) {
         for i in 0..<20 {
