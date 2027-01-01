@@ -13,6 +13,13 @@ import XCTest
         XCTAssertNil(WorkHeaderSpot.notice.next(undo))
         XCTAssertNil(WorkHeaderSpot.controls.next(done))
     }
+    /// The keyboard is handed to the button, so a message that waits for it to leave would cover the controls for good.
+    func testAMessageLeavesEvenIfTheKeyboardStaysOnIt() {
+        XCTAssertEqual(undo.stay(pointer: false, keyboard: false), 6)
+        XCTAssertEqual(undo.stay(pointer: false, keyboard: true), 60)
+        XCTAssertNil(undo.stay(pointer: true, keyboard: false), "Somebody reaches for it")
+        XCTAssertNil(undo.stay(pointer: true, keyboard: true))
+    }
     func testTheStopwatchKeepsTheKeyboardOverItsReset() {
         XCTAssertEqual(ClockSpot.reset.stopwatch(canReset: false, undo), .undo)
         XCTAssertEqual(ClockSpot.reset.stopwatch(canReset: false, nil), .start)

@@ -29,6 +29,9 @@ struct WorkNotice: Identifiable {
     static func failed(_ text: String, button: String? = nil, action: @escaping () -> Void = {}) -> WorkNotice {
         .init(text, .bad, 10, button: button, action: action)
     }
+    /// Seconds until it leaves. The time stands still while the pointer reaches for it. The keyboard can come to its
+    /// button by itself and stay there when nobody is at the Mac, so it only gives ten times as long.
+    func stay(pointer: Bool, keyboard: Bool) -> Double? { pointer ? nil : keyboard ? seconds * 10 : seconds }
 }
 
 /// Where the keyboard is at the top of a tool card. The menu that took something away makes room for the button that
@@ -136,6 +139,7 @@ struct WorkNoticeLine: View {
     let end: () -> Void
     @State private var held = false
     @FocusState private var focused: Bool
+    private var stay: Double? { notice.stay(pointer: held, keyboard: focused) }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -146,10 +150,9 @@ struct WorkNoticeLine: View {
             }
         }
         .contentShape(Rectangle()).onHover { held = $0 }
-        .task(id: held || focused) {
-            // The time stands still while someone reads it or reaches for it.
-            guard !held, !focused else { return }
-            try? await Task.sleep(for: .seconds(notice.seconds))
+        .task(id: stay) {
+            guard let stay else { return }
+            try? await Task.sleep(for: .seconds(stay))
             if !Task.isCancelled { end() }
         }
         .workHideSensitive(end)
