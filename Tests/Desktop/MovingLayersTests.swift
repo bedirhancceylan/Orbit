@@ -171,6 +171,21 @@ import XCTest
         XCTAssertLessThan(result.mean, 0.008)
     }
 
+    func testTheMirroredCounterLooksLikeThePaintedOne() throws {
+        let colors = GapPalette(dark: true), now = Date(timeIntervalSinceReferenceDate: 820_497_600)
+        for (kind, minutes) in [(Kind.pomodoro, 41.0), (.stopwatch, 38.02)] {
+            let tile = Tile(Record(kind: kind))
+            tile.options = ["focus": "48", "rest": "5", "long": "15", "rounds": "4"]
+            tile.options["anchor"] = String(now.timeIntervalSince1970 - minutes * 60)
+            let counter = try XCTUnwrap(GapConflict(tile, at: now))
+            EndlessMotion.held = .init(media: CACurrentMediaTime(), date: now.timeIntervalSinceReferenceDate)
+            func strip(_ visible: Bool) -> GapCounterStrip { .init(counter: counter, now: now, colors: colors, visible: visible, reduced: false) }
+            let result = distance(try picture(strip(true), CGSize(width: 292, height: 84)), try picture(strip(false), CGSize(width: 292, height: 84)))
+            XCTAssertLessThan(result.worst, 0.25, "\(kind)")
+            XCTAssertLessThan(result.mean, 0.006, "\(kind)")
+        }
+    }
+
     func testTheHandsOfTheDialPointLikeThePaintedHands() throws {
         // 08:17:42 and, for the long way of the hour hand, 23:59:00.
         for time in [29_862.0, 86_340] {
