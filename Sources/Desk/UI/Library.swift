@@ -55,6 +55,8 @@ struct LegacyFace: View {
             .clipShape(shape)
             .shadow(color: tile.finish == .clear ? .black.opacity(0.65) : .clear, radius: 2, y: 1)
             .environment(\.colorScheme, tile.finish == .pearl ? .light : .dark)
+            // Text without a colour of its own. Set here, so the catalog and the desktop cannot differ.
+            .foregroundStyle(tile.finish == .pearl ? Color.black : Color.white)
             .tint(tile.tint)
             .workMotion(tile).environment(\.workWide, tile.kind.widgetSize == .wide)
     }
