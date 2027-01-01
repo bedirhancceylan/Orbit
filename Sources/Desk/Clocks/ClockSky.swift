@@ -102,7 +102,7 @@ extension ClockTile {
             switch tile.kind {
             case .sun:Arriving(ready:true) {run in sun(now,city:city,run:run)}
             case .moon:Arriving(ready:true) {run in moon(now,city:city,run:run)}
-            case .map:map(now,city:city)
+            case .map:Arriving(ready:true) {run in map(now,city:city,run:run)}
             default:EmptyView()
             }
         } else {
@@ -245,7 +245,7 @@ extension ClockTile {
     static func crossing(_ time:String?)->String {time ?? orbitText("Bugün yok","None today")}
     private func monthDay(_ date:Date,_ city:ClockPlace)->String {OrbitFormat.current.date(date,zone:city.zone,template:"d MMMM")}
 
-    private func map(_ now:Date,city:ClockPlace)->some View {
+    private func map(_ now:Date,city:ClockPlace,run:Double)->some View {
         let sky=ClockSun(now)
         let daylight=sky.elevation(city.lat,city.lon)>0
         let local=TimeZone.current
@@ -258,30 +258,33 @@ extension ClockTile {
                 Spacer(minLength:0)
                 VStack(alignment:.trailing,spacing:0) {
                     HStack(spacing:7) {
-                        Image(systemName:daylight ? "sun.max.fill":"moon.stars.fill").font(.system(size:13,weight:.semibold)).foregroundStyle(daylight ? C.gold:C.violet)
-                        Text(clock).clockType(24,C.white,.bold,minimum:1)
+                        Image(systemName:daylight ? "sun.max.fill":"moon.stars.fill").font(.system(size:13,weight:.medium)).foregroundStyle(daylight ? C.gold:C.gray)
+                        RollingDigits(text:clock,height:28,down:false,still:!moving).cardText(.figure,C.white,minimum:1)
                     }.frame(height:30)
-                    Text(selectedDay.badge ?? "").clockType(12,C.ice,.medium).frame(height:14)
+                    Text(selectedDay.badge ?? "").cardText(.note,C.gray).frame(height:14)
                 }.fixedSize().accessibilityElement(children:.ignore)
                     .accessibilityLabel([city.title,selectedDay.fullDate,clock,light].joined(separator:" · "))
             }.frame(height:46,alignment:.top)
             ClockEarth(sky:sky,place:city,accent:C.ice).frame(width:WidgetSize.square.content.width,height:WidgetSize.square.content.width/2)
                 .background(C.plate,in:RoundedRectangle(cornerRadius:15)).accessibilityHidden(true)
             HStack(alignment:.top,spacing:2) {
-                ForEach([6,10,17],id:\.self) {i in
-                    let city=ClockPlace.places[i]
-                    let day=ClockMapDay(at:now,in:city.zone,relativeTo:local)
-                    VStack(spacing:1) {
-                        Text(city.title).clockType(13,C.gray,.medium).frame(height:17)
-                        Text(time(now,zone:city.zone)).clockType(18).frame(height:22)
-                        Text(day.badge ?? "").clockType(12,C.ice,.medium).frame(height:15)
-                    }.frame(maxWidth:.infinity).accessibilityElement(children:.ignore)
-                        .accessibilityLabel(city.title+" · "+day.fullDate+" · "+time(now,zone:city.zone))
+                ForEach(0..<3,id:\.self) {i in
+                    mapTown(now,ClockPlace.places[[6,10,17][i]]).skyPart(run,i+1,of:4)
                 }
             }.padding(.top,12)
             Spacer(minLength:0)
-            Text(orbitText("Bu Mac ","This Mac ")+time(now,zone:local)+" · UTC "+time(now,zone:.gmt)).clockType(11,C.gray,.medium)
+            Text(orbitText("Bu Mac ","This Mac ")+time(now,zone:local)+" · UTC "+time(now,zone:.gmt)).cardText(.note,C.gray)
         }
+    }
+
+    private func mapTown(_ now:Date,_ town:ClockPlace)->some View {
+        let day=ClockMapDay(at:now,in:town.zone,relativeTo:.current),clock=time(now,zone:town.zone)
+        return VStack(spacing:1) {
+            Text(town.title).cardText(.label,C.gray).frame(height:17)
+            Text(clock).cardText(.title,C.white).frame(height:22)
+            Text(day.badge ?? "").cardText(.note,C.gray).frame(height:15)
+        }.frame(maxWidth:.infinity).accessibilityElement(children:.ignore)
+            .accessibilityLabel(town.title+" · "+day.fullDate+" · "+clock)
     }
 }
 
