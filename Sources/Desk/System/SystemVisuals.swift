@@ -60,10 +60,12 @@ enum SystemText {
         return f.number(count) + " B"
     }
     static func memory(_ reading: MeterReadings) -> String {
-        guard let used = reading.memoryUsed, let total = reading.memoryTotal, total > 0 else { return "—" }
-        let amount = one(Double(used) / 1_073_741_824)
-        let capacity = one(Double(total) / 1_073_741_824)
+        guard let (amount, capacity) = memoryParts(reading) else { return "—" }
         return orbitText("\(amount) / \(capacity) GiB kullanılıyor", "\(amount) of \(capacity) GiB used")
+    }
+    static func memoryParts(_ reading: MeterReadings) -> (used: String, total: String)? {
+        guard let used = reading.memoryUsed, let total = reading.memoryTotal, total > 0 else { return nil }
+        return (one(Double(used) / 1_073_741_824), one(Double(total) / 1_073_741_824))
     }
     static func stamp(_ date: Date) -> String {
         OrbitFormat.current.date(date, template: "d MMM") + " · " + OrbitFormat.current.time(date)
@@ -137,6 +139,8 @@ struct SystemBar: View {
     let color: Color
     var height: CGFloat = 7
     var instant = false
+    /// Where the arrival of the card stands. The bar grows from its left end.
+    var run = 1.0
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.cardIsLive) private var live
@@ -144,7 +148,8 @@ struct SystemBar: View {
     var body: some View {
         GeometryReader { size in
             if layered {
-                ReadingBars(shares: [value.flatMap { $0.isFinite ? $0 : nil }], colors: [color], plate: SystemPalette(scheme).plate, duration: 0.16)
+                ReadingBars(shares: [value.flatMap { $0.isFinite ? $0 : nil }], color: color, plate: SystemPalette(scheme).plate,
+                            grown: run > 0, duration: CardLook.Pace.change.rawValue)
             } else {
                 ZStack(alignment: .leading) {
                     Capsule().fill(SystemPalette(scheme).plate)
