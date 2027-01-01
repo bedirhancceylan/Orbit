@@ -52,12 +52,21 @@ extension ClockTile {
             }
             HStack(spacing:8) {
                 Text(OrbitFormat.current.date(date,template:"d MMM")).clockType(14,C.mint)
-                TextField(orbitText("Gün notu","Day note"),text:value(key,"")).textFieldStyle(.plain)
-                    .clockType(14,C.white,.regular).padding(.horizontal,10).frame(height:32)
+                dayNote(key).padding(.horizontal,10).frame(height:32)
                     .background(C.plate,in:RoundedRectangle(cornerRadius:10))
                     .clockInput(instant==nil)
                 ClockAgenda(date:date,preview:tile.isPreview)
             }.frame(height:34)
+        }
+    }
+    /// A field that is switched off would draw its prompt as bright as a note.
+    @ViewBuilder private func dayNote(_ key:String)->some View {
+        let prompt=orbitText("Gün notu","Day note"),note=tile.options[key] ?? ""
+        if tile.isPreview {
+            Text(verbatim:note.isEmpty ? prompt:note).clockType(14,note.isEmpty ? C.white.opacity(0.55):C.white,.regular)
+                .frame(maxWidth:.infinity,alignment:.leading)
+        } else {
+            TextField(prompt,text:value(key,"")).textFieldStyle(.plain).clockType(14,C.white,.regular)
         }
     }
     private func dayButton(_ date:Date,cal:Calendar,selected:Date,now:Date,weekend:Bool)->some View {

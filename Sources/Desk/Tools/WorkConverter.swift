@@ -147,9 +147,14 @@ struct WorkConverter:View {
                 }.fixedSize().labelsHidden().accessibilityLabel(orbitText("Ölçü","Measurement"))
             }
             block(from,source:true) {
-                TextField(orbitText("Değer","Value"),text:number).textFieldStyle(.plain)
-                    .font(.system(size:28,weight:.medium)).monospacedDigit().widgetInput().textEntry()
-                    .onSubmit {if let canonical {base=canonical;editing=nil}}
+                // A preview takes no typing, and a field that is switched off is dimmer than the one on the desktop.
+                if tile.isPreview {
+                    Text(verbatim:sourceText).font(.system(size:28,weight:.medium)).monospacedDigit().lineLimit(1)
+                } else {
+                    TextField(orbitText("Değer","Value"),text:number).textFieldStyle(.plain)
+                        .font(.system(size:28,weight:.medium)).monospacedDigit().widgetInput()
+                        .onSubmit {if let canonical {base=canonical;editing=nil}}
+                }
             }
             HStack(spacing:14) {
                 WorkButton(orbitText("Yönü değiştir","Swap units"),WorkInk.ice,symbol:"arrow.up.arrow.down",iconOnly:true) {
