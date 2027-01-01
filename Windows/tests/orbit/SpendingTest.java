@@ -60,6 +60,15 @@ public final class SpendingTest {
             card.written(snapshot,item,ok);check(says(card,"Kaydedilemedi")!=ok,"written "+ok);
         }
         card.dispose();
+        // The sum is the one large number, and a purchase is written on one line.
+        for(var mode:java.util.List.of(Ui.Mode.TR,Ui.Mode.EN)){
+            Ui.activate(mode);var full=new Tools.Card("budget",CardWordsTest.used("budget"),()->{},false);var form=new Spending(full,()->YearMonth.now(Tools.time));
+            var look=CardWordsTest.look("budget","used",new Cards.Surface(full,0));check(look.faults().isEmpty(),"words "+look.faults());
+            check(form.amount.getY()==form.note.getY()&&form.note.getY()==form.save.getY()&&form.note.getX()>form.amount.getX(),"one line");
+            int large=look.words().stream().mapToInt(w->w.font().getSize()).max().orElse(0);
+            check(look.words().stream().filter(w->w.font().getSize()==large).allMatch(w->w.text().contains("₺"))&&large>=24,"one large number "+large);full.dispose();
+        }
+        Ui.activate(Ui.Mode.TR);
     }
     private static boolean says(java.awt.Container box,String words){
         for(var part:box.getComponents())if(part instanceof javax.swing.JLabel l&&words.equals(l.getText())||part instanceof java.awt.Container inner&&says(inner,words))return true;
