@@ -209,4 +209,20 @@ extension CardStateTests {
             return cells
         }
     }
+
+    @MainActor func testClipboardStates() throws {
+        try sheet("clipboard", .square) { _ in
+            func face(_ texts: [String], stopped: Bool = false, copied: String? = nil) -> AnyView {
+                var history = WorkClipboardHistory()
+                history.start(at: 0)
+                for (n, text) in texts.reversed().enumerated() { _ = history.receive(text, at: n + 1, blocked: false) }
+                if stopped { history.stop() }
+                return AnyView(WorkClipboard(example: true, history: history, copied: copied).padding(WidgetSize.inset))
+            }
+            let long = "Öğrenci işleri bahar dönemi ders kayıtlarının başlangıç gününü bir hafta öne aldı, ayrıntılar bölüm sayfasında"
+            return [("Three texts", face(["Tasarım taslağı", "https://example.org", "Yarın saat 10.00, atölye"])),
+                    ("One copied, a long one", face(["Design draft", long, "https://example.org/a/very/long/address/without/any/space/2026/12/29", "One", "Two", "Three", "Four"], copied: long)),
+                    ("Stopped", face(["Tasarım taslağı"], stopped: true)), ("Waiting", face([]))]
+        }
+    }
 }
