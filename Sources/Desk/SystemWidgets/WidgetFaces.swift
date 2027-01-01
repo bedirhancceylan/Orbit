@@ -236,7 +236,7 @@ struct StudyWidgetFace: View {
             VStack(alignment: .leading, spacing: 0) {
                 head(24)
                 WidgetFigure(time(today.study), role: .figure)
-                WeekBars(feed: feed, now: now).padding(.top, 8)
+                WeekBars(feed: feed, now: now).padding(.top, 8).padding(.bottom, 2)
             }.widgetInset(textBelow: true)
         case .medium:
             HStack(spacing: 20) {
@@ -246,7 +246,7 @@ struct StudyWidgetFace: View {
                     Spacer(minLength: 4)
                     note
                 }.frame(maxWidth: 124, alignment: .leading)
-                WeekBars(feed: feed, now: now).padding(.top, 3)
+                WeekBars(feed: feed, now: now).padding(.top, 3).padding(.bottom, 2)
             }.widgetInset(textBelow: true)
         case .large:
             VStack(alignment: .leading, spacing: 0) {

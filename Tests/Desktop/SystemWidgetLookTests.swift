@@ -38,12 +38,16 @@ final class SystemWidgetLookTests: XCTestCase {
         XCTAssertEqual(large("—"), [])
     }
 
-    /// Digits are about 0.72 as high as their font. The frame around them must not make them smaller.
+    /// Compare to unclipped system digits at the intended point size on this OS and display.
     @MainActor func testALargeNumberKeepsItsSize() throws {
         let sizes: [(WidgetInk.Role, CGFloat)] = [(.hero, 44), (.figure, 28)]
         for (role, size) in sizes {
             let ink = try CardInk.bounds(WidgetFigure("88", role: role), CGSize(width: 164, height: 80))
-            XCTAssertEqual(ink.height, size * 0.72, accuracy: 1.5)
+            let bare = Text(verbatim: "88").font(.system(size: size, weight: .medium))
+                .tracking(role.tracking).monospacedDigit().fixedSize()
+            let reference = try CardInk.bounds(bare, CGSize(width: 164, height: 80))
+            XCTAssertGreaterThan(reference.height, size * 0.68)
+            XCTAssertEqual(ink.height, reference.height, accuracy: 1)
         }
     }
 
