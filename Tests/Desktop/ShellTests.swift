@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Desk
 
@@ -39,6 +40,47 @@ final class ShellTests:XCTestCase {
             }
         }
         XCTAssertTrue(desk.items.isEmpty && desk.panels.isEmpty && desk.current.placements.isEmpty)
+    }
+
+    /// The words of the windows on each of their surfaces, in both appearances.
+    @MainActor func testTheWordsOfAWindowAreReadable() throws {
+        func light(_ color:Color) throws->Double {
+            let c=try XCTUnwrap(NSColor(color).usingColorSpace(.sRGB))
+            func linear(_ part:CGFloat)->Double {
+                let value=Double(part)
+                return value<=0.04045 ? value/12.92:pow((value+0.055)/1.055,2.4)
+            }
+            let red=linear(c.redComponent)*0.2126,green=linear(c.greenComponent)*0.7152,blue=linear(c.blueComponent)*0.0722
+            return red+green+blue
+        }
+        func contrast(_ a:Color,_ b:Color) throws->Double {
+            let first=try light(a)+0.05,second=try light(b)+0.05
+            return max(first,second)/min(first,second)
+        }
+        for scheme in [ColorScheme.dark,ColorScheme.light] {
+            let style=ShellStyle(scheme)
+            for ground in [style.window,style.sidebar,style.panel,style.control] {
+                for ink in [style.text,style.muted,style.accent,style.warning,style.danger] {
+                    let value=try contrast(ink,ground)
+                    XCTAssertGreaterThan(value,4.5)
+                }
+            }
+            let button=try contrast(style.onAccent,style.accent)
+            XCTAssertGreaterThan(button,4.5)
+        }
+    }
+
+    /// All eight scales stand side by side in the narrowest place, the group in the settings of a card.
+    @MainActor func testEveryScaleFitsTheSettingsOfACard() {
+        _ = NSApplication.shared
+        let saved=OrbitLanguage.english
+        defer {OrbitLanguage.english=saved}
+        for english in [false,true] {
+            OrbitLanguage.english=english
+            let segments=CardSegments(options:Metrics.scales,selection:1,title:{OrbitFormat.current.number($0*100)}) {_ in}
+            let width=NSHostingController(rootView:segments).sizeThatFits(in:CGSize(width:1000,height:100)).width
+            XCTAssertLessThanOrEqual(width,396-2*InspectorFit.insetX-2*16)
+        }
     }
 
     /// The order of the side list: the collection, favorites, the desktop, all categories and then each of them.
