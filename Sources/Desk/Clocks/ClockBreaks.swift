@@ -35,13 +35,32 @@ struct ClockSnooze:Equatable {
         if reminder.eye {options[keys[0]]=back}
         if reminder.stand {options[keys[1]]=back}
     }
-    /// A break that was taken needs no second call.
-    static func finish(_ reminder:ClockBreakReminder,_ options:inout [String:String]) {
-        if reminder.eye {options[keys[0]]=nil}
-        if reminder.stand {options[keys[1]]=nil}
-    }
     /// A clock that was set back would move the reminder hours away. It comes at once then.
     static func due(_ back:Int,at elapsed:Int)->Bool {elapsed>=back || back-elapsed>length+60}
+}
+
+/// The second of the session at which the present interval of each kind began. A break that was
+/// taken starts the next one, whenever that was. It is kept like a reminder that was put off.
+struct ClockBreakStart:Equatable {
+    static let keys=["eyeFrom","standFrom"]
+    let eye:Int
+    let stand:Int
+
+    init(_ options:[String:String]=[:]) {
+        func read(_ key:String)->Int {options[key].flatMap(Int.init).flatMap{(1...Int(Int32.max)).contains($0) ? $0:nil} ?? 0}
+        eye=read(Self.keys[0])
+        stand=read(Self.keys[1])
+    }
+    /// The other kind goes on as it was. What was put off of this one is over with it.
+    static func take(_ reminder:ClockBreakReminder,at elapsed:Int,_ options:inout [String:String]) {
+        for (kind,index) in [(reminder.eye,0),(reminder.stand,1)] where kind {
+            options[keys[index]]=String(max(0,elapsed))
+            options[ClockSnooze.keys[index]]=nil
+        }
+    }
+    /// Seconds since then. The card can still show the second before the break, and a clock is set right by a few of them:
+    /// the interval has just begun then. One that was set back further would hold it for hours, so it counts from the start.
+    static func passed(_ elapsed:Int,since from:Int)->Int {from-elapsed>60 ? elapsed:max(0,elapsed-from)}
 }
 
 /// What the card says about the next reminder of one kind.
@@ -49,12 +68,12 @@ struct ClockBreakWait:Equatable {
     let left:Int
     let length:Int
     let snoozed:Bool
-    init(elapsed:Int,period:Int,back:Int?) {
+    init(elapsed:Int,period:Int,from:Int=0,back:Int?) {
         if let back {
             left=ClockSnooze.due(back,at:elapsed) ? 0:back-elapsed
             length=ClockSnooze.length
         } else {
-            left=period-elapsed%period
+            left=period-ClockBreakStart.passed(elapsed,since:from)%period
             length=period
         }
         snoozed=back != nil
@@ -74,16 +93,17 @@ struct ClockBreakCue {
     /// Everything that is due now, with what already stands on the card.
     let reminder:ClockBreakReminder
     let sound:Bool
-    init?(previous:Int?,elapsed:Int,eyes:Int,stand:Int,active:Bool,snooze:ClockSnooze = .init(),
+    init?(previous:Int?,elapsed:Int,eyes:Int,stand:Int,active:Bool,from:ClockBreakStart = .init(),snooze:ClockSnooze = .init(),
           shown:ClockBreakReminder?=nil,soundEnabled:Bool,studyBreak:@autoclosure ()->Bool) {
         guard active,elapsed>0,eyes>0,stand>0 else{return nil}
         let seen=previous==elapsed-1
-        func due(_ period:Int,_ back:Int?)->Bool {
+        func due(_ period:Int,_ from:Int,_ back:Int?)->Bool {
             if let back {return ClockSnooze.due(back,at:elapsed)}
-            return seen && elapsed%period==0
+            let passed=ClockBreakStart.passed(elapsed,since:from)
+            return seen && passed>0 && passed%period==0
         }
-        guard let all=ClockBreakReminder(eye:shown?.eye == true || due(eyes,snooze.eye),
-                                         stand:shown?.stand == true || due(stand,snooze.stand)),
+        guard let all=ClockBreakReminder(eye:shown?.eye == true || due(eyes,from.eye,snooze.eye),
+                                         stand:shown?.stand == true || due(stand,from.stand,snooze.stand)),
               all != shown else{return nil}
         reminder=all
         let combined=studyBreak()

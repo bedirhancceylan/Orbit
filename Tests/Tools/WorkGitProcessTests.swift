@@ -8,13 +8,14 @@ final class WorkGitProcessTests: XCTestCase {
         let root: URL
         var path: String { root.appendingPathComponent("git").path }
         private var dead: String { path + ".dead" }
-        init(deaf: Bool = false) throws {
+        init(deaf: Bool = false, child: Bool = false) throws {
             root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             let script = """
             #!/bin/sh
             echo "$*" >> "$0.calls"
             \(deaf ? "trap '' TERM" : "")
+            \(child ? "sleep 20 &" : "")
             while [ -e "$0.dead" ]; do sleep 0.05; done
             echo "# branch.head main"
             """
@@ -87,6 +88,17 @@ final class WorkGitProcessTests: XCTestCase {
             let next = await reader.read(look)
             XCTAssertEqual(next?.ok, true)
         }
+    }
+    /// A filter that a repository names, for example. It keeps the pipe open after the process that it belonged to.
+    func testAChildThatIsLeftBehindDoesNotHoldTheRepository() async throws {
+        let tool = try Tool(child: true), reader = await WorkGitCommand.reader(tool.path, seconds: 0.2, grace: 0.2), start = Date()
+        let look = WorkGitCommand.status.look(in: "/Ders/orbit"), healthy = await reader.read(look)
+        XCTAssertEqual(healthy?.ok, true)
+        XCTAssertEqual(healthy?.text, "# branch.head main")
+        tool.die()
+        let ended = await reader.read(look)
+        XCTAssertEqual(ended?.late, true)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 10, "The child lives for twenty seconds")
     }
     /// The kernel lets go of the process only when the share is back. Then nobody waits for the next minute.
     func testAHeldProcessIsSaidOnceAndAskedAgainWhenItIsGone() async throws {

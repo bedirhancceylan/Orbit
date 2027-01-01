@@ -73,7 +73,9 @@ public final class RhythmProof {
         all.add(new Look("Times of a day",last,90,full(LONG,"CS 310"),press(day(last.minusDays(3)))));
         all.add(new Look("Goal",last,90,full,press("edit")));
         all.add(new Look("Goal, wrong",last,90,full,card->{click(card,"edit");((JTextField)find(card,"minutes")).setText("1441");}));
-        all.add(new Look("An empty week",FRIDAY,90,single(308,""),press("before","before")));
+        var gap=single(308,"");log(gap,FRIDAY.minusDays(23),9,0,50,"");
+        all.add(new Look("An empty week",FRIDAY,90,gap,press("before","before")));
+        all.add(new Look("The week of the first record",FRIDAY,90,gap,press("before","before","before")));
         return all;
     }
     /** Dark like a desktop at night, with the name of each state above its card. */

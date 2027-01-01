@@ -23,13 +23,16 @@ import QuartzCore
         layer.setValue(value(passed - passed.rounded(.down)), forKeyPath: key)
     }
     /// Plays a round of uneven steps. `times` are shares of it, and between two of them every
-    /// value moves evenly. Who calls gives the layer its state.
-    static func play(_ layer: CALayer, _ key: String, every period: TimeInterval, began: TimeInterval, frames: Double = Cadence.scene,
-                     values: [Any], at times: [Double]) {
+    /// value moves evenly. A `leaping` one stays until the next, and `times` then also has the
+    /// end of the last. Up to `most` frames are welcome while something beside it needs them.
+    /// Who calls gives the layer its state.
+    static func play(_ layer: CALayer, _ key: String, every period: TimeInterval, began: TimeInterval, frames: Double = Cadence.scene, most: Double? = nil,
+                     values: [Any], at times: [Double], leaping: Bool = false) {
         let motion = CAKeyframeAnimation(keyPath: key)
         motion.values = values
+        if leaping { motion.calculationMode = .discrete }
         motion.keyTimes = times.map { NSNumber(value: $0) }
-        run(motion, on: layer, key, period, began, frames)
+        run(motion, on: layer, key, period, began, frames, most)
     }
     /// A straight way, for a wave that is one period longer than what is seen.
     static func slide(_ layer: CALayer, from start: CGFloat, to end: CGFloat, every period: TimeInterval, began: TimeInterval,
@@ -41,7 +44,7 @@ import QuartzCore
         let passed = (moment.media - began) / period
         layer.position.x = start + (end - start) * (passed - passed.rounded(.down))
     }
-    private static func run(_ motion: CAAnimation, on layer: CALayer, _ key: String, _ period: TimeInterval, _ began: TimeInterval, _ frames: Double) {
+    private static func run(_ motion: CAAnimation, on layer: CALayer, _ key: String, _ period: TimeInterval, _ began: TimeInterval, _ frames: Double, _ most: Double? = nil) {
         motion.duration = period
         motion.repeatCount = .infinity
         // A long round can be older than the Mac is awake. Zero would mean now, so it starts
@@ -50,7 +53,7 @@ import QuartzCore
         motion.timeOffset = max(0, 0.001 - began)
         motion.isRemovedOnCompletion = false
         let pace = Float(1 / Cadence.interval(frames))
-        motion.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, pace), maximum: pace, preferred: pace)
+        motion.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, pace), maximum: most.map { Float(1 / Cadence.interval($0)) } ?? pace, preferred: pace)
         layer.add(motion, forKey: key)
     }
 }
@@ -74,11 +77,17 @@ class LayerStage: NSView {
     /// Pixels for one point of a layer.
     var density: CGFloat { window?.backingScaleFactor ?? 2 }
     /// Points on the display for one point of this stage. A card is shown in the size that its owner chose.
-    final var zoom: CGFloat {
-        guard let layer, let whole = window?.contentView?.layer else { return 1 }
-        // The scale can lie in the views or only in their layers. The one without it says one.
-        let point = CGRect(x: 0, y: 0, width: 1, height: 1), sides = [layer.convert(point, to: whole).width, convert(point, to: nil).width]
-        return sides.filter { $0.isFinite && $0 > 0 }.max { abs(log($0)) < abs(log($1)) } ?? 1
+    final var zoom: CGFloat { scale?.side ?? 1 }
+    /// The same point of this stage in its window.
+    final func place(_ point: CGPoint) -> CGPoint {
+        guard let layer, let whole = window?.contentView?.layer else { return point }
+        return scale?.layers == false ? convert(point, to: nil) : layer.convert(point, to: whole)
+    }
+    /// The scale can lie in the views or only in their layers. The one without it says one.
+    private var scale: (layers: Bool, side: CGFloat)? {
+        guard let layer, let whole = window?.contentView?.layer else { return nil }
+        let point = CGRect(x: 0, y: 0, width: 1, height: 1), sides = [(layers: true, side: layer.convert(point, to: whole).width), (layers: false, side: convert(point, to: nil).width)]
+        return sides.filter { $0.side.isFinite && $0.side > 0 }.max { abs(log($0.side)) < abs(log($1.side)) }
     }
     /// Pixels for one point of a picture that is not painted again when the card is shown larger.
     /// Two of them at least keep a thin line even while it moves between the pixels of a display.

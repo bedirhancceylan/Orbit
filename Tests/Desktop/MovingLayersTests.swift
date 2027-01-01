@@ -282,21 +282,50 @@ private struct CountedPatch: View, Animatable {
 
     /// Bars of the system cards that live in layers, against the painted ones.
     func testTheBarsLookLikeThePaintedBars() throws {
-        let palette = SystemPalette(.dark), wide = CGSize(width: 200, height: 10), tall = CGSize(width: 148, height: 48)
+        let palette = SystemPalette(.dark), wide = CGSize(width: 200, height: 10)
         for value in [nil, 0.0, 0.012, 0.4, 1] as [Double?] {
             let bar = ReadingBars(shares: [value], colors: [palette.lilac], plate: palette.plate, duration: 0.16)
             let result = distance(try picture(bar, wide), try picture(SystemBar(value: value, color: palette.lilac, height: 10), wide))
             XCTAssertLessThan(result.worst, 0.5, "\(String(describing: value))")
             XCTAssertLessThan(result.mean, 0.008, "\(String(describing: value))")
         }
-        for cores in [[0.2, 0.9, 0.55], (0..<12).map { Double($0) / 11 }] {
+        // The window of a test can have coarser pixels than its picture. These columns and lengths are whole in both.
+        for (cores, width) in [([0.25, 0.875, 0.5], 150.0), ((1...8).map { Double($0) / 8 }, 152), ((1...12).map { Double($0) / 12 }, 216)] {
+            let tall = CGSize(width: width, height: 48)
             let bars = ReadingBars(shares: cores, colors: [palette.aqua, palette.lilac], plate: palette.plate, upright: true, duration: 0.20)
             let layers = try picture(bars, tall), result = distance(layers, try picture(SensorCores(cores: cores), tall))
-            // A painted bar may stand on the next whole pixel.
-            XCTAssertLessThan(result.worst, 0.6, "\(cores.count)")
-            XCTAssertLessThan(result.mean, 0.02, "\(cores.count)")
+            XCTAssertLessThan(result.worst, 0.5, "\(cores.count)")
+            XCTAssertLessThan(result.mean, 0.012, "\(cores.count)")
             let other = distance(layers, try picture(SensorCores(cores: cores.map { $0 > 0.5 ? $0 - 0.2 : $0 + 0.2 }), tall))
             XCTAssertGreaterThan(other.mean, 2 * result.mean, "\(cores.count)")
+        }
+    }
+
+    /// Every edge of a core stands between two pixels, on an example and on a card of any size.
+    func testNoCoreIsBlurred() throws {
+        let palette = SystemPalette(.dark), room = CGSize(width: 152, height: 72)
+        // Only the plates, which are all alike. A blurred edge would be a third colour.
+        func check(_ name: String, _ count: Int, _ view: some View) throws {
+            let image = try picture(view, CGSize(width: 200, height: 90)), bytes = try XCTUnwrap(image.bitmapData), row = bytes + image.pixelsHigh * 2 / 5 * image.bytesPerRow
+            let line = (0..<image.pixelsWide).map { Int(row[$0 * 4]) + Int(row[$0 * 4 + 1]) + Int(row[$0 * 4 + 2]) }, plate = line.max() ?? 0
+            XCTAssertGreaterThan(plate, 60, name)
+            XCTAssertTrue(line.allSatisfy { $0 < 4 || $0 > plate - 4 }, name)
+            var runs: [(lit: Bool, length: Int)] = []
+            for value in line {
+                if runs.last?.lit == (value > 30) { runs[runs.count - 1].length += 1 } else { runs.append((value > 30, 1)) }
+            }
+            let columns = runs.filter(\.lit).map(\.length), gaps = runs.dropFirst().dropLast().filter { !$0.lit }.map(\.length)
+            XCTAssertEqual(columns.count, count, name)
+            XCTAssertEqual(Set(columns).count, 1, name)
+            XCTAssertEqual(Set(gaps).count, 1, name)
+        }
+        for count in [8, 10, 12] {
+            let cores = Array(repeating: 0.0, count: count)
+            try check("\(count) painted", count, SensorCores(cores: cores).frame(width: room.width, height: room.height).frame(width: 200, height: 90))
+            for scale in [0.68, 1, 1.175] {
+                let bars = ReadingBars(shares: cores, colors: [palette.aqua, palette.lilac], plate: palette.plate, upright: true, duration: nil)
+                try check("\(count) in layers at \(scale)", count, bars.frame(width: room.width, height: room.height).scaleEffect(scale).frame(width: 200, height: 90))
+            }
         }
     }
 
@@ -309,10 +338,12 @@ private struct CountedPatch: View, Animatable {
             return try XCTUnwrap(stage.layer?.sublayers).map { $0.sublayers?.first?.animationKeys() ?? [] }
         }
         XCTAssertEqual(try show([0.5, 0.5, 0.5, nil]), [[], [], [], []])
-        // One hundredth is less than half a point here, and a first reading has no way behind it.
+        // One hundredth is half a point here, and a first reading has no way behind it.
         XCTAssertEqual(try show([0.5, 0.51, 0.8, 0.4]), [[], [], ["bounds.size.height"], []])
         let fill = try XCTUnwrap(stage.layer?.sublayers?[2].sublayers?.first), motion = try XCTUnwrap(fill.animation(forKey: "bounds.size.height"))
-        XCTAssertEqual(fill.bounds.height, 38.4, accuracy: 1e-6)
+        // 38.4 points end inside of a pixel, on any display.
+        XCTAssertEqual(fill.bounds.height, 38.4, accuracy: 0.5)
+        XCTAssertEqual(fill.bounds.height * 2, (fill.bounds.height * 2).rounded(), accuracy: 1e-6)
         XCTAssertEqual(motion.duration, 0.2)
         XCTAssertEqual(motion.preferredFrameRateRange.maximum, 30)
     }
@@ -433,7 +464,7 @@ private struct CountedPatch: View, Animatable {
         func paint(_ color: Color) -> CGColor { CGColor(gray: 1, alpha: 1) }
         let white = Color.white.resolve(in: EnvironmentValues()), room = CGRect(x: 0, y: 0, width: 320, height: 168)
         let hands = ClockHandStage(frame: room), light = StageGlowView(frame: room), record = TurningLabelStage(frame: room)
-        let bars = GapCounterBarStage(frame: room), dial = InkLayerHost(frame: room), river = RiverStage(frame: CGRect(x: 0, y: 0, width: 252, height: 252))
+        let bars = GapCounterBarStage(frame: room), dial = InkLayerHost(frame: room), vinyl = InkLayerHost(frame: room), river = RiverStage(frame: CGRect(x: 0, y: 0, width: 252, height: 252))
         // What a card tells its layers with every second.
         func second() {
             hands.show(white, white)
@@ -441,6 +472,7 @@ private struct CountedPatch: View, Animatable {
             record.show(TurningLabel(image: nil, phase: 0, start: now))
             bars.show(GapCounterBars(bars: [.init(x: 20, unit: 0.4, tint: .white, opacity: nil)], elapsed: 60, now: now), paint)
             dial.configure(.timer(left: 762.5, total: 1500, running: true, caption: "", study: false, rest: false, canSet: false), now)
+            vinyl.configure(.music("", "", playing: true, position: 0.4, canSeek: false), now)
             river.show(.init(light: RiverLight(hour: 9, minute: 20), part: .life, saving: Cadence.saving))
         }
         func motions(_ stage: NSView) -> [CAAnimation] {
@@ -449,11 +481,11 @@ private struct CountedPatch: View, Animatable {
             }
             return stage.layer.map(all) ?? []
         }
-        let stages: [(String, NSView)] = [("hands", hands), ("light", light), ("record", record), ("bars", bars), ("dial", dial), ("river", river)]
+        let stages: [(String, NSView)] = [("hands", hands), ("light", light), ("record", record), ("bars", bars), ("dial", dial), ("vinyl", vinyl), ("river", river)]
         second()
         let before = stages.map { motions($0.1) }
-        // The end of a hand moves by less than six points in a second.
-        func pace(_ name: String) -> Float { ["hands", "dial"].contains(name) ? 15 : 30 }
+        // The end of a hand moves by less than six points in a second, and a bar only breathes.
+        func pace(_ name: String) -> Float { ["hands", "dial", "bars"].contains(name) ? 15 : 30 }
         for (stage, motions) in zip(stages, before) {
             XCTAssertFalse(motions.isEmpty, stage.0)
             XCTAssertTrue(motions.allSatisfy { $0.preferredFrameRateRange.maximum == pace(stage.0) }, stage.0)

@@ -137,44 +137,46 @@ run("killall", "cfprefsd")
 time.sleep(2)
 print(run("swift", "-e", MOTION).strip(), flush=True)
 
+run("swiftc", "-swift-version", "5", "-O", os.path.join(os.path.dirname(os.path.abspath(__file__)), "frames.swift"), "-o", "/tmp/frames", check=True)
 run("swiftc", "-swift-version", "5", "-O", os.path.join(os.path.dirname(os.path.abspath(__file__)), "desk.swift"), "-o", "/tmp/desk", check=True)
 print(run("/tmp/desk", "mode").strip(), flush=True)
 time.sleep(3)
-# The release and this branch take turns on one Mac, so a slower machine or a busy minute meets both.
-run("curl", "-fsSL", "-o", "/tmp/orbit.zip", "https://github.com/bedirhancceylan/Orbit/releases/download/orbit-mac-133/Orbit-macOS.zip", check=True)
-run("ditto", "-x", "-k", "/tmp/orbit.zip", "/tmp/release", check=True)
-BUILDS, build = {"old": "/tmp/release/Orbit.app", "new": tag}, "old"
+BUILDS, build = {"old": tag, "new": sys.argv[2]}, "old"
 run("defaults", "write", "local.kiyi.desktop", "Orbit.Active.Declined", "-bool", "true")
-# The release must not find a newer one in the middle of the measurement.
-subprocess.run(["sudo", "tee", "-a", "/etc/hosts"], input="127.0.0.1 github.com api.github.com release-assets.githubusercontent.com\n", capture_output=True, text=True)
 print(run("sw_vers").replace("\n", " "), run("sysctl", "-n", "machdep.cpu.brand_string").strip(), run("sysctl", "-n", "hw.ncpu").strip(), "cores")
-if tag == "try":  # One minute before the long build: do the cards stand free?
-    shutil.rmtree(APP, ignore_errors=True)
-    restart(10)
-    watch("try 10 cards", 10)
-    run("pkill", "-x", "Orbit")
-    run("sudo", "sed", "-i", "", "/127.0.0.1 github.com/d", "/etc/hosts")
-    sys.exit(0)
+
+
+def hour(wanted):
+    """Another time zone gives the river another visitor. The clock itself stays right, which the runner needs."""
+    shift = (wanted - time.gmtime().tm_hour + 12) % 24 - 12
+    zone = "GMT" if shift == 0 else f"Etc/GMT{'-' if shift > 0 else '+'}{abs(shift)}"
+    run("sudo", "systemsetup", "-settimezone", zone)
+    time.sleep(1)
+    print("hour", run("date", "+%H:%M %Z").strip(), "wanted", wanted, flush=True)
+
+
+def film(name, length=24):
+    path = os.path.join(out, name + ".mov")
+    run("screencapture", "-x", "-V", str(length), path)
+    print(name, run("/tmp/frames", path).strip().replace("\n", " | "), flush=True)
+    os.remove(path)
+
+
 print("state\tOrbit CPU %\tWindowServer CPU %\tmemory MB\tthreads\topen files", flush=True)
-try:
+for build in BUILDS:
+    restart(1)
+for wanted in (4, 9):
+    hour(wanted)
     for build in BUILDS:
-        restart(1)  # The first start of a build is slower than any later one.
-    run("pkill", "-x", "Orbit")
-    time.sleep(6)
-    server = pid("WindowServer")
-    drawn, start = seconds(server), time.time()
-    time.sleep(20)
-    print(f"no Orbit\t0\t{(seconds(server) - drawn) / (time.time() - start) * 100:.2f}", flush=True)
-    for turn in (1, 2):
-        for count in (5, 10, 20, 32):
-            for build in (("old", "new") if turn == 1 else ("new", "old")):
-                restart(count, warm=18)
-                run("osascript", "-e", 'tell application "Finder" to activate')
-                watch(f"desk {count} {build} {turn}", 30)
-    for n in (6, 3, 8, 4, 13, 7, 0, 2, 11, 12, 9):
-        for build in BUILDS:
-            restart(len(CARDS), warm=11, only=n)
-            run("osascript", "-e", 'tell application "Finder" to activate')
-            watch(f"card {n} {CARDS[n][0]} {CARDS[n][1] or '-'} {'ink' if CARDS[n][2] else ''} {build}", 18)
-finally:
-    run("sudo", "sed", "-i", "", "/127.0.0.1 github.com/d", "/etc/hosts")
+        restart(len(CARDS), warm=14, only=2)
+        run("osascript", "-e", 'tell application "Finder" to activate')
+        watch(f"river {wanted} {build}", 92)
+        film(f"film-{wanted}-{build}", 45 if wanted == 9 else 24)
+for build in BUILDS:
+    restart(len(CARDS), warm=12, only=0)
+    watch(f"nova {build}", 20)
+for turn in (1, 2):
+    for build in (("old", "new") if turn == 1 else ("new", "old")):
+        restart(10, warm=18)
+        run("osascript", "-e", 'tell application "Finder" to activate')
+        watch(f"desk 10 {build} {turn}", 40)

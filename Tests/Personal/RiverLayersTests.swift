@@ -26,7 +26,8 @@ import XCTest
                 for ((part, reel), start) in zip(all, first) {
                     let place = part.place.matrix, x = Double(place.tx), y = Double(place.ty)
                     // The sheet of a whole animal has no edge of its own.
-                    let wide = part.kind == .picture ? Double(part.rect.width) / 2 : 50, tall = part.kind == .picture ? Double(part.rect.height) / 2 : 50
+                    let edged = part.kind == .picture || part.kind == .film
+                    let wide = edged ? Double(part.rect.width) / 2 : 50, tall = edged ? Double(part.rect.height) / 2 : 50
                     // What has no track may not move.
                     func still(_ key: String) -> Bool { !part.tracks.contains { $0.key == key } }
                     if still("position.x") { XCTAssertEqual(x, Double(start.matrix.tx), accuracy: 0.05) }
@@ -129,7 +130,6 @@ import XCTest
                     XCTAssertEqual(a.part.rect, b.part.rect)
                     XCTAssertEqual(a.part.place.matrix, b.part.place.matrix)
                     XCTAssertEqual(a.part.place.opacity, b.part.place.opacity)
-                    XCTAssertEqual(a.part.tint, b.part.tint)
                     XCTAssertEqual(a.part.image?.width, b.part.image?.width)
                     XCTAssertEqual(a.part.image?.height, b.part.image?.height)
                 }
@@ -164,7 +164,8 @@ import XCTest
     }
 
     /// Writes down how long the river keeps the thread of the cards busy, with everything that
-    /// Core Animation sends on. There is no limit, because it depends on the Mac and the build.
+    /// Core Animation sends on. The time has no limit, because it depends on the Mac and the build.
+    /// What one piece sends has one. The work is the time without that of other programs.
     func testTheTimeOnTheThreadOfTheCardsIsWrittenDown() throws {
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: sheet), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -188,7 +189,7 @@ import XCTest
             }
             XCTAssertEqual(left, 0, "The layers never came")
             let build = stages.flatMap(\.pieces), recordings = stages.map(\.shelf.recordings)
-            func next(_ work: () -> Void) -> (turn: Double, pieces: [TimeInterval]) {
+            func next(_ work: () -> Void) -> (turn: Turn, pieces: [RiverStage.Piece]) {
                 let turn = busiest(until: { stages.allSatisfy { !$0.busy } }, work)
                 return (turn, stages.flatMap(\.pieces))
             }
@@ -197,31 +198,67 @@ import XCTest
             let uncovered = next { zip(stages, [RiverLayers.Part.sky, .life]).forEach { $0.show(look(24, $1)) } }
             XCTAssertEqual(stages.map(\.shelf.recordings), recordings)
             func ms(_ seconds: Double) -> String { String(format: "%.1f ms", seconds * 1000) }
-            print("RIVER \(name): first \(build.count) pieces, longest \(ms(build.max() ?? 0)), longest turn \(ms(first))",
-                  "· minute \(minute.pieces.count) pieces, longest \(ms(minute.pieces.max() ?? 0)), longest turn \(ms(minute.turn))",
-                  "· uncovered \(uncovered.pieces.count) pieces, longest turn \(ms(uncovered.turn))")
+            func line(_ pieces: [RiverStage.Piece], _ turn: Turn) -> String {
+                "\(pieces.count) pieces, \(pieces.map(\.pictures).reduce(0, +)) pictures, longest \(ms(pieces.map(\.seconds).max() ?? 0)), longest turn \(ms(turn.length)) with \(ms(turn.work)) of work"
+            }
+            print("RIVER \(name): first \(line(build, first)) · minute \(line(minute.pieces, minute.turn)) · uncovered \(line(uncovered.pieces, uncovered.turn))")
+            for pieces in [build, minute.pieces, uncovered.pieces] {
+                XCTAssertLessThanOrEqual(pieces.map(\.pictures).max() ?? 0, RiverStage.handful, name)
+            }
+            // By day a minute brings another light and with it nearly every picture.
+            if hour > 0 { XCTAssertGreaterThan(minute.pieces.map(\.pictures).reduce(0, +), 2 * RiverStage.handful, name) }
             stages.forEach { $0.removeFromSuperview() }
         }
     }
 
+    private struct Turn {
+        var length = 0.0, work = 0.0
+        /// The clock of the Mac and the one that runs only while this thread does.
+        static var now: Turn {
+            var spent = timespec()
+            clock_gettime(CLOCK_THREAD_CPUTIME_ID, &spent)
+            return Turn(length: CACurrentMediaTime(), work: Double(spent.tv_sec) + Double(spent.tv_nsec) * 1e-9)
+        }
+        func since(_ began: Turn) -> Turn { Turn(length: length - began.length, work: work - began.work) }
+    }
+
     /// The longest turn of the main run loop until `done`. Core Animation sends its changes at the end of a turn.
-    private func busiest(until done: () -> Bool, _ work: () -> Void) -> Double {
-        var began = CACurrentMediaTime(), longest = 0.0
+    private func busiest(until done: () -> Bool, _ work: () -> Void) -> Turn {
+        var began = Turn.now, longest = Turn()
         let watch = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.allActivities.rawValue, true, .max) { _, activity in
-            let now = CACurrentMediaTime()
+            let now = Turn.now
             if activity == .afterWaiting || activity == .entry { began = now }
-            if activity == .beforeWaiting || activity == .exit { longest = max(longest, now - began); began = now }
+            if activity == .beforeWaiting || activity == .exit {
+                let turn = now.since(began)
+                if turn.length > longest.length { longest = turn }
+                began = now
+            }
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), watch, .commonModes)
         defer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), watch, .commonModes) }
         work()
         CATransaction.flush()
-        longest = CACurrentMediaTime() - began
+        longest = Turn.now.since(began)
         let end = Date.now + 30
         repeat { RunLoop.main.run(mode: .default, before: .now + 0.02) } while !done() && Date.now < end
         // One more turn sends the last piece.
         RunLoop.main.run(mode: .default, before: .now + 0.02)
         return longest
+    }
+
+    /// Light on the water has no place on the land. Such a picture is empty, and nothing moves it.
+    func testAnEmptyPictureRests() throws {
+        EndlessMotion.held = EndlessMotion.Moment()
+        for hour in [0, 9, 11] {
+            let stage = RiverStage(frame: CGRect(origin: .zero, size: sheet))
+            stage.show(.init(light: RiverLight(hour: hour, minute: 20), part: .life))
+            let all = layers(try XCTUnwrap(stage.layer)), empty = all.filter(\.isHidden)
+            XCTAssertGreaterThan(empty.count, 10, "\(hour)")
+            XCTAssertTrue(empty.allSatisfy { $0.contents == nil && $0.animationKeys() == nil }, "\(hour)")
+            XCTAssertTrue(all.allSatisfy { $0.isHidden || $0.sublayers != nil || $0.contents != nil }, "\(hour)")
+            // A line that changes would be drawn again for every frame.
+            XCTAssertFalse(all.contains { $0 is CAShapeLayer }, "\(hour)")
+        }
     }
 
     /// Right after the start of a Mac a round of 27 minutes began before its clock did.
@@ -236,7 +273,50 @@ import XCTest
         }
     }
 
-    private func layers(_ layer: CALayer) -> [CALayer] { (layer.sublayers ?? []).flatMap { [$0] + layers($0) } }
+    /// All of them but the one that only asks for frames.
+    private func layers(_ layer: CALayer) -> [CALayer] { (layer.sublayers ?? []).filter { $0.name != "beat" }.flatMap { [$0] + layers($0) } }
+
+    /// The river has the frames of clouds, and those of a scene only while a visitor walks or bows.
+    func testQuickMomentsGetMoreFrames() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        var shares: [RiverLight.Visitor: Double] = [:]
+        for hour in [9, 4, 12, 20] {
+            let light = RiverLight(hour: hour, minute: 20), shelf = RiverShelf(), way = light.visitor.way
+            shelf.open(now: 0, density: 1)
+            let quick = RiverBrush(shelf, sheet, light).record(.life, in: sheet).quick(from: 0, to: 900, over: RiverStage.brisk)
+            XCTAssertEqual(quick, quick.sorted { $0.lowerBound < $1.lowerBound })
+            shares[light.visitor] = quick.map { min(900, $0.upperBound) - max(0, $0.lowerBound) }.reduce(0, +) / 900
+            // Whoever can be seen to walk, and a muzzle on its way down to the water.
+            func place(_ time: Double) -> (point: CGPoint, away: Bool) {
+                let visit = RiverVisit(time, way), nose = light.visitor == .stag ? RiverPose(time: time, visit).nose : .zero
+                return (CGPoint(x: visit.offset + visit.facing * (nose.x - 95), y: nose.y), visit.away)
+            }
+            for time in stride(from: 0.0, to: 90, by: 0.05) {
+                let a = place(time), b = place(time + 0.05), speed = hypot(a.point.x - b.point.x, a.point.y - b.point.y) / 0.05
+                guard !a.away, !b.away, speed > 1.2 * RiverStage.brisk else { continue }
+                XCTAssertTrue(quick.contains { $0.contains(time) }, "\(light.visitor) moves \(speed) points a second at \(time)")
+            }
+        }
+        // A stag bows twelve times in a visit, a fox sits still and an owl only turns its head.
+        XCTAssertLessThan(try XCTUnwrap(shares[.stag]), 0.9)
+        XCTAssertLessThan(try XCTUnwrap(shares[.fox]), 0.1)
+        XCTAssertLessThan(try XCTUnwrap(shares[.hippo]), 0.3)
+        XCTAssertLessThan(try XCTUnwrap(shares[.eagleOwl]), 0.4)
+
+        EndlessMotion.held = EndlessMotion.Moment()
+        let stage = RiverStage(frame: CGRect(origin: .zero, size: sheet))
+        stage.show(.init(light: RiverLight(hour: 9, minute: 20), part: .life))
+        let root = try XCTUnwrap(stage.layer), beat = try XCTUnwrap(root.sublayers?.first?.sublayers?.first { $0.name == "beat" })
+        func paces(_ layer: CALayer) -> Set<Float> {
+            Set((layer.animationKeys() ?? []).compactMap { layer.animation(forKey: $0)?.preferredFrameRateRange.preferred })
+        }
+        XCTAssertEqual(paces(beat), [30])
+        XCTAssertEqual(layers(root).map(paces).reduce(Set<Float>()) { $0.union($1) }, [15])
+        // Nobody sees a covered card, and a still one has nothing to ask for.
+        stage.show(.init(light: RiverLight(hour: 9, minute: 20), part: .life, paused: true))
+        XCTAssertEqual(root.sublayers?.first?.speed, 0)
+    }
 
     /// The light changes every minute for as long as a card is seen. Nothing may pile up.
     func testANewMinuteKeepsEveryLayer() throws {

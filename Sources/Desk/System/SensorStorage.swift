@@ -343,6 +343,11 @@ struct SensorDevices: View {
 
 struct SensorBackup: View {
     let backup: SystemReadings.Backup
+    /// Why no date stands on the card.
+    static func missing(_ backup: SystemReadings.Backup) -> String {
+        backup.unset == true ? orbitText("Yedek diski seçilmemiş", "No backup disk chosen")
+            : orbitText("Yedek tarihi alınamadı", "Backup date unavailable")
+    }
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         let p = SystemPalette(scheme)
@@ -366,8 +371,7 @@ struct SensorBackup: View {
                         }.font(.system(size: 14, weight: .medium)).foregroundStyle(p.mint)
                         if let percent { SystemBar(value: percent, color: p.mint) }
                     } else if backup.last == nil {
-                        Text(orbitText("Yedek tarihi alınamadı", "Backup date unavailable"))
-                            .font(.system(size: 13)).foregroundStyle(p.sub)
+                        Text(Self.missing(backup)).font(.system(size: 13)).foregroundStyle(p.sub)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.padding(5).frame(maxHeight: .infinity)

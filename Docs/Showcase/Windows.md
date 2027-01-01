@@ -14,7 +14,7 @@ Altı kartı **Seçki**’de, 48 görünümün tamamını **Tümü** bölümünd
 
 <img src="assets/next/windows.webp" width="900" alt="Windows Seçkisi ve üç sütunda altı tam kart">
 
-*Windows · Örnek verilerle macOS’ta çizilen Swing arayüzü*
+*Windows · Örnek verilerle çizilen arayüz*
 
 [Ders odağı](cards/02-ders-odak.md) · [Zamanlayıcı](cards/05-timer.md) · [Müzik](cards/08-muzik.md) · [CPU ve bellek](cards/09-cpu-ve-bellek.md) · [Görevler](cards/windows-gorevler.md) · [AI Limitleri](cards/11-ai-limitleri.md)
 
@@ -26,6 +26,6 @@ Mac’te **Çalışıyorum** kartını, Windows’ta **Yakınlar** kartını aç
 
 ## Görevler
 
-Bir iş ekle ve bitirdiğinde işaretle. Listen bu bilgisayarda saklanır. O iş için süre tutmak istersen **Ders Odak** kartına konuyu kendin yaz. Windows’ta görev listesinden doğrudan odak turu başlamaz.
+Bir iş ekle ve bitirdiğinde işaretle. Listen bu bilgisayarda saklanır. O iş için süre tutmak istersen yanındaki **Odaklan**’ı seç. [Görevden odak turu başlatma](WindowsKartlari.md#görevden-odak-turu-başlatma)
 
 [Çalışma geçmişi](Baslangic.md#gecmis) · [Konum koruması](Masaustu.md#konum)

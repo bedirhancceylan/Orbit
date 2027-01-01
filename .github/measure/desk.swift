@@ -7,7 +7,11 @@ case "mode":
     let display = CGMainDisplayID()
     let modes = (CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode] ?? []).filter { $0.width <= 1920 && $0.height <= 1200 && $0.isUsableForDesktopGUI() }
     if let best = modes.max(by: { $0.width * $0.height < $1.width * $1.height }) {
-        let result = CGDisplaySetDisplayMode(display, best, nil)
+        // A mode that a program sets for itself ends with the program. This one stays for the session.
+        var change: CGDisplayConfigRef?
+        CGBeginDisplayConfiguration(&change)
+        CGConfigureDisplayWithDisplayMode(change, display, best, nil)
+        let result = CGCompleteDisplayConfiguration(change, .forSession)
         print("display", best.width, best.height, "result", result.rawValue)
     }
 case "start":

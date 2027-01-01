@@ -13,6 +13,14 @@ enum RiverInk: Equatable {
 
     private static func fade(_ tint: RiverTint) -> [RiverTint] { [tint, tint.opacity(0.42), tint.opacity(0)] }
 
+    /// Nothing of it can be seen, like light on water where land lies.
+    var isClear: Bool {
+        switch self {
+        case let .plain(tint), let .glow(tint, _), let .streak(tint, _): return tint.alpha <= 0
+        case .band: return false
+        }
+    }
+
     var shading: GraphicsContext.Shading {
         switch self {
         case let .plain(tint): return .color(tint.color)
@@ -70,25 +78,68 @@ final class RiverTape {
         var height = 0.0
     }
     enum Mark {
-        case shape(Path, RiverInk, Double), bend(RiverTint, Double), reel(RiverReel), window(CGRect, RiverReel)
+        case shape(Path, RiverInk, Double), film(RiverFilm, from: Double), reel(RiverReel), window(CGRect, RiverReel)
     }
     private(set) var writing = true
     private(set) var marks: [Mark] = []
     private(set) var places: [Place] = []
-    private(set) var outlines: [Int: CGPath] = [:]
 
     func rewind(writing: Bool) {
         self.writing = writing
         places.removeAll(keepingCapacity: true)
-        outlines.removeAll(keepingCapacity: true)
     }
     func note(_ place: Place, _ mark: Mark? = nil) {
         places.append(place)
         if writing, let mark { marks.append(mark) }
     }
-    func bend(_ place: Place, _ path: Path, _ tint: RiverTint, _ width: Double) {
-        outlines[places.count] = path.applying(place.matrix).cgPath
-        note(place, .bend(tint, width))
+}
+
+/// A short loop in which the shapes themselves change, like a wing, a blink or a ring on the
+/// water: a strip of small pictures, side by side. Core Animation shows one after the other. A
+/// line with a new outline would have to be drawn again by the Mac for every frame.
+final class RiverFilm {
+    let period: Double
+    /// When each picture begins, as a share of the round, and the end of the last one.
+    let times: [Double]
+    /// Where a picture lies on the sheet of the loop.
+    private(set) var rect = CGRect.zero
+    private(set) var image: CGImage?
+    fileprivate let inks: [RiverInk], density: Double
+
+    /// `span` is the part of a round in which something changes. Then its last picture stays.
+    init(_ page: RiverBrush, period: Double, span: Double, cells: Int, like old: RiverFilm?, _ draw: (RiverBrush, Double) -> Void) {
+        self.period = period
+        let end = span / period
+        // A strip that does not fill its round needs one more picture for the rest.
+        let moments = (0..<cells).map { end * (Double($0) + 0.5) / Double(cells) } + (end < 1 ? [end] : [])
+        times = (0...cells).map { end * Double($0) / Double(cells) } + (end < 1 ? [1] : [])
+        let tapes = moments.map { share -> RiverTape in
+            let tape = RiverTape()
+            draw(page.onto(tape, at: share * period), share)
+            return tape
+        }
+        density = page.density
+        inks = tapes.first?.marks.compactMap { if case let .shape(_, ink, _) = $0 { return ink } else { return nil } } ?? []
+        // The shapes never depend on the light. At night their colours stay for hours.
+        if let old, old.inks == inks, old.density == density { (rect, image) = (old.rect, old.image); return }
+        rect = tapes.reduce(CGRect.null) { $0.union(RiverReel.bounds($1.marks, $1.places, $1.marks.indices, in: .infinite)) }
+        guard !rect.isNull else { rect = .zero; return }
+        image = RiverReel.strip(tapes.map { ($0.marks, $0.places) }, rect, density)
+    }
+
+    /// The share of the strip that shows one picture.
+    func cell(_ i: Int) -> CGRect {
+        let count = Double(times.count - 1)
+        return CGRect(x: Double(i) / count, y: 0, width: 1 / count, height: 1)
+    }
+    /// Seconds of the round that have passed at `now`, for a loop that began at `from`.
+    func passed(at now: Double, from: Double) -> Double {
+        let rounds = (now - from) / period
+        return (rounds - rounds.rounded(.down)) * period
+    }
+    func cell(at now: Double, from: Double) -> CGRect {
+        let share = passed(at: now, from: from) / period
+        return cell(max(0, (times.firstIndex { $0 > share } ?? times.count - 1) - 1))
     }
 }
 
@@ -102,7 +153,7 @@ final class RiverShelf {
     var density = 2.0
     /// The clock of the scene at which the layers are built.
     var now = 0.0
-    private var kept: [String: RiverReel] = [:]
+    private var kept: [String: RiverReel] = [:], films: [String: RiverFilm] = [:]
     private var ready: Set<String> = []
     /// How often a motion was recorded from its start to its end.
     private(set) var recordings = 0
@@ -124,6 +175,15 @@ final class RiverShelf {
         ready.insert(name)
         return reel
     }
+    /// The same strip serves every place that asks for it in this size.
+    func film(_ name: String, _ density: Double, _ record: (RiverFilm?) -> RiverFilm) -> RiverFilm {
+        let key = "film \(name) \(density)"
+        if ready.contains(key), let film = films[key] { return film }
+        let film = record(films[key])
+        films[key] = film
+        ready.insert(key)
+        return film
+    }
 }
 
 /// One loop of the scene, ready for layers. Marks that never move against each other are
@@ -137,7 +197,7 @@ final class RiverReel {
         let values: [Any]
         static func == (a: Track, b: Track) -> Bool { a.key == b.key && a.times == b.times && a.numbers == b.numbers }
     }
-    enum Kind { case picture, line, reel, window }
+    enum Kind { case picture, film, reel, window }
     fileprivate struct Look: Equatable {
         let ink: RiverInk, width: Double, matrix: CGAffineTransform, opacity: Double
     }
@@ -146,9 +206,8 @@ final class RiverReel {
         /// Where a picture lies at rest, or what a window shows.
         var rect = CGRect.zero
         var image: CGImage?
-        var tint = RiverTint.white
-        var width = 0.0
-        var outline: CGPath?
+        /// A strip of pictures and the second at which it began.
+        var film: RiverFilm?, start = 0.0
         var reel: RiverReel?
         var tracks: [Track] = []
         /// The place at the moment of the recording.
@@ -166,6 +225,9 @@ final class RiverReel {
     let parts: [Part]
     /// False if the ways of an older recording were good for this one too.
     let isNew: Bool
+    /// For a long recorded motion, like a visit: how far anything in it moves from each step to
+    /// the next, in points of its sheet for a second. Less than zero where nothing is to be seen.
+    private let haste: [Double]
     /// How far the kept way may be from the drawn one, in points.
     static let slack = 0.05
 
@@ -185,17 +247,21 @@ final class RiverReel {
         // The ends stay a little inside, on their own side of a jump.
         func moment(_ step: Int) -> Double { from + period * Double(step) / Double(max(1, steps)) + (step == steps && steps > 0 ? -1e-6 : 1e-6) }
         play(moment(0), writing: true)
-        let marks = tape.marks, rest = tape.places, outlines = tape.outlines, count = marks.count
-        guard rest.count == count else { assertionFailure("Every mark needs one place"); parts = []; isNew = false; return }
+        let marks = tape.marks, rest = tape.places, count = marks.count
+        guard rest.count == count else { assertionFailure("Every mark needs one place"); parts = []; isNew = false; haste = []; return }
 
-        var built: [Part]
+        var built: [Part], haste: [Double] = []
         if let old, old.parts.last?.marks.upperBound == count {
             built = old.parts
+            haste = old.haste
             isNew = false
         } else {
             isNew = true
             built = Self.stiff(marks, rest) { visit in for step in 0...steps { play(moment(step)); visit(tape.places) } }
-            for i in built.indices where built[i].kind == .picture { built[i].rect = Self.bounds(marks, rest, built[i].marks, in: room) }
+            for i in built.indices {
+                if built[i].kind == .picture { built[i].rect = Self.bounds(marks, rest, built[i].marks, in: room) }
+                if case let .film(film, _) = marks[built[i].marks.lowerBound] { built[i].rect = film.rect }
+            }
             if steps > 0 {
                 var ways = built.map { _ in Way() }
                 for step in 0...steps {
@@ -203,10 +269,21 @@ final class RiverReel {
                     guard tape.places.count == count else { assertionFailure("A loop may not hide a mark"); continue }
                     for i in built.indices {
                         let first = built[i].marks.lowerBound
-                        ways[i].add(tape.places[first], tape.outlines[first], from: rest[first], built[i])
+                        ways[i].add(tape.places[first], from: rest[first], built[i])
                     }
                 }
                 for i in built.indices { (built[i].tracks, built[i].growth) = ways[i].tracks(built[i]) }
+                // One recorded in fine steps, like a visit, has calm and quick seconds.
+                if period >= 30, period / Double(steps) <= 0.1 {
+                    haste = (1...steps).map { step in
+                        built.indices.map { i -> Double in
+                            var inner: RiverReel?
+                            if case let .reel(reel) = marks[built[i].marks.lowerBound] { inner = reel }
+                            if case let .window(_, reel) = marks[built[i].marks.lowerBound] { inner = reel }
+                            return ways[i].haste(step, built[i], inner?.haste(at: moment(step)), period / Double(steps))
+                        }.max() ?? -1
+                    }
+                }
             }
         }
         for i in built.indices {
@@ -222,7 +299,7 @@ final class RiverReel {
                 (built[i].look, built[i].density) = (look, page.density)
                 built[i].rect = Self.bounds(marks, rest, built[i].marks, in: room)
                 built[i].image = Self.picture(marks, rest, built[i], page.density)
-            case let .bend(tint, width): (built[i].tint, built[i].width, built[i].outline) = (tint, width, outlines[first])
+            case let .film(film, from): (built[i].film, built[i].start, built[i].rect, built[i].image) = (film, from, film.rect, film.image)
             case let .reel(reel): built[i].reel = reel
             case let .window(rect, reel): (built[i].rect, built[i].reel) = (rect, reel)
             }
@@ -234,15 +311,53 @@ final class RiverReel {
         for i in built.indices where tape.places.count == count {
             let first = built[i].marks.lowerBound
             built[i].place = tape.places[first].moved(from: rest[first], built[i])
-            built[i].outline = tape.outlines[first] ?? built[i].outline
         }
         parts = built
+        self.haste = haste
     }
 
-    /// Neighbours that keep their distance at every moment are one picture.
+    /// Nothing if this is no long motion and holds none.
+    private func haste(at time: Double) -> Double? {
+        guard !haste.isEmpty else { return parts.compactMap { $0.reel?.haste(at: time) }.max() }
+        let passed = (time - from) / period
+        return haste[min(haste.count - 1, Int((passed - passed.rounded(.down)) * Double(haste.count)))]
+    }
+
+    /// The seconds of the scene between `now` and `end` in which something moves faster than
+    /// `limit`, in points of this sheet. What is over at once, or goes no further than a few
+    /// points, is not followed by any eye.
+    func quick(from now: Double, to end: Double, over limit: Double) -> [Range<Double>] {
+        guard !haste.isEmpty else { return Self.joined(parts.flatMap { $0.reel?.quick(from: now, to: end, over: limit) ?? [] }) }
+        let step = period / Double(haste.count)
+        var found: [Range<Double>] = [], begin: Double?, way = 0.0
+        var k = ((now - from) / step).rounded(.down)
+        while true {
+            let at = from + k * step, speed = at < end ? haste[Int(k - (k / Double(haste.count)).rounded(.down) * Double(haste.count))] : -1
+            if speed > limit {
+                if begin == nil { (begin, way) = (at, 0) }
+                way += speed * step
+            } else if let first = begin {
+                if way > 3 { found.append(first - 0.1..<at + 0.1) }
+                begin = nil
+            }
+            if at >= end { break }
+            k += 1
+        }
+        return Self.joined(found)
+    }
+    private static func joined(_ ranges: [Range<Double>]) -> [Range<Double>] {
+        ranges.sorted { $0.lowerBound < $1.lowerBound }.reduce(into: []) { all, next in
+            if let last = all.last, next.lowerBound - last.upperBound < 0.5 {
+                all[all.count - 1] = last.lowerBound..<max(last.upperBound, next.upperBound)
+            } else { all.append(next) }
+        }
+    }
+
+    /// Neighbours that keep their distance at every moment are one picture. Those that fade have
+    /// to do it together, like a light and its halo.
     private static func stiff(_ marks: [RiverTape.Mark], _ rest: [RiverTape.Place], _ moments: (([RiverTape.Place]) -> Void) -> Void) -> [Part] {
         var joined = marks.indices.map { $0 > 0 && marks[$0].kind == .picture && marks[$0 - 1].kind == .picture }
-        var fades = marks.map { _ in false }
+        var fades = marks.map { _ in false }, alike = marks.map { _ in true }
         let back = rest.map { $0.matrix.inverted() }
         moments { places in
             guard places.count == marks.count else { assertionFailure("A loop may not hide a mark"); return }
@@ -251,17 +366,18 @@ final class RiverReel {
                 let way = back[i].concatenating(places[i].matrix)
                 if joined[i], !way.isNear(last) { joined[i] = false }
                 if places[i].opacity != rest[i].opacity { fades[i] = true }
+                if i > 0, places[i].opacity != places[i - 1].opacity { alike[i] = false }
                 last = way
             }
         }
         var groups: [Range<Int>] = []
         for i in marks.indices {
-            if joined[i], !fades[i], !fades[i - 1], let last = groups.popLast() { groups.append(last.lowerBound..<i + 1) } else { groups.append(i..<i + 1) }
+            if joined[i], alike[i] || !fades[i] && !fades[i - 1], let last = groups.popLast() { groups.append(last.lowerBound..<i + 1) } else { groups.append(i..<i + 1) }
         }
         return groups.map { Part(kind: marks[$0.lowerBound].kind, marks: $0, fades: fades[$0.lowerBound]) }
     }
 
-    private static func bounds(_ marks: [RiverTape.Mark], _ rest: [RiverTape.Place], _ range: Range<Int>, in room: CGRect) -> CGRect {
+    fileprivate static func bounds(_ marks: [RiverTape.Mark], _ rest: [RiverTape.Place], _ range: Range<Int>, in room: CGRect) -> CGRect {
         let whole = range.reduce(CGRect.null) { all, i in
             guard case let .shape(path, _, width) = marks[i] else { return all }
             return all.union(path.boundingRect.insetBy(dx: -width / 2, dy: -width / 2).applying(rest[i].matrix))
@@ -271,35 +387,77 @@ final class RiverReel {
         return seen.isEmpty ? .zero : seen
     }
 
-    private static func picture(_ marks: [RiverTape.Mark], _ rest: [RiverTape.Place], _ part: Part, _ density: Double) -> CGImage? {
-        guard part.rect.width > 0, part.rect.height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        let width = max(1, (part.rect.width * density * part.growth.width).rounded(.up))
-        let height = max(1, (part.rect.height * density * part.growth.height).rounded(.up))
-        guard let context = CGContext(data: nil, width: Int(width), height: Int(height), bitsPerComponent: 8, bytesPerRow: 0, space: space,
+    /// What is painted from the corner of a picture on, with its first row at the top.
+    private static func canvas(_ width: Double, _ height: Double, _ draw: (CGContext) -> Void) -> CGImage? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: Int(width), height: Int(height), bitsPerComponent: 8, bytesPerRow: 0, space: space,
                                       // The order of a display. Core Animation would have to turn another one around.
                                       bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
-        // The first row of a picture is its top.
         context.translateBy(x: 0, y: height)
-        context.scaleBy(x: width / part.rect.width, y: -height / part.rect.height)
-        context.translateBy(x: -part.rect.minX, y: -part.rect.minY)
-        for i in part.marks {
-            guard case let .shape(path, ink, width) = marks[i] else { continue }
-            context.saveGState()
-            context.concatenate(rest[i].matrix)
-            context.setAlpha(part.fades ? 1 : rest[i].opacity)
-            ink.draw(path.cgPath, width, in: context)
-            context.restoreGState()
-        }
+        context.scaleBy(x: 1, y: -1)
+        draw(context)
         return context.makeImage()
+    }
+    private static func paint(_ mark: RiverTape.Mark, _ place: RiverTape.Place, _ opacity: Double, in context: CGContext) {
+        guard case let .shape(path, ink, width) = mark else { return }
+        context.saveGState()
+        context.concatenate(place.matrix)
+        context.setAlpha(opacity)
+        ink.draw(path.cgPath, width, in: context)
+        context.restoreGState()
+    }
+
+    fileprivate static func strip(_ cells: [(marks: [RiverTape.Mark], places: [RiverTape.Place])], _ rect: CGRect, _ density: Double) -> CGImage? {
+        let width = max(1, (rect.width * density).rounded(.up)), height = max(1, (rect.height * density).rounded(.up))
+        return canvas(width * Double(cells.count), height) { context in
+            for (i, cell) in cells.enumerated() {
+                context.saveGState()
+                context.translateBy(x: width * Double(i), y: 0)
+                context.scaleBy(x: width / rect.width, y: height / rect.height)
+                context.translateBy(x: -rect.minX, y: -rect.minY)
+                for (mark, place) in zip(cell.marks, cell.places) { paint(mark, place, place.opacity, in: context) }
+                context.restoreGState()
+            }
+        }
+    }
+
+    private static func picture(_ marks: [RiverTape.Mark], _ rest: [RiverTape.Place], _ part: Part, _ density: Double) -> CGImage? {
+        let seen = part.marks.contains { i in
+            guard case let .shape(_, ink, _) = marks[i] else { return false }
+            return !ink.isClear && (part.fades || rest[i].opacity > 0)
+        }
+        guard seen, part.rect.width > 0, part.rect.height > 0 else { return nil }
+        let width = max(1, (part.rect.width * density * part.growth.width).rounded(.up))
+        let height = max(1, (part.rect.height * density * part.growth.height).rounded(.up))
+        return canvas(width, height) { context in
+            context.scaleBy(x: width / part.rect.width, y: height / part.rect.height)
+            context.translateBy(x: -part.rect.minX, y: -part.rect.minY)
+            for i in part.marks { paint(marks[i], rest[i], part.fades ? 1 : rest[i].opacity, in: context) }
+        }
     }
 
     /// The places of one part at every moment.
     private struct Way {
-        private var places: [RiverTape.Place] = [], outlines: [CGPath] = []
+        private var places: [RiverTape.Place] = []
 
-        mutating func add(_ place: RiverTape.Place, _ outline: CGPath?, from rest: RiverTape.Place, _ part: Part) {
+        mutating func add(_ place: RiverTape.Place, from rest: RiverTape.Place, _ part: Part) {
             places.append(place.moved(from: rest, part))
-            if let outline { outlines.append(outline) }
+        }
+
+        /// Points in a second from the step before to this one. `inner` is that of a sheet or a window.
+        func haste(_ step: Int, _ part: Part, _ inner: Double?, _ seconds: Double) -> Double {
+            let old = places[step - 1], new = places[step], leaf = part.kind == .picture || part.kind == .film
+            guard min(old.opacity, new.opacity) > 0.05, inner.map({ $0 >= 0 }) != false else { return -1 }
+            let half = leaf ? CGSize(width: part.rect.width / 2, height: part.rect.height / 2) : CGSize(width: 50, height: 50)
+            // An eye or a hoof moves with the body around it.
+            if leaf, max(half.width, half.height) < 3 { return 0 }
+            var a: [Double] = [], b: [Double] = []
+            old.corners(half, &a)
+            new.corners(half, &b)
+            let x = new.matrix.tx - old.matrix.tx, y = new.matrix.ty - old.matrix.ty
+            let way = max(hypot(b[0] - a[0] + x, b[1] - a[1] + y), hypot(b[2] - a[2] + x, b[3] - a[3] + y),
+                          hypot(a[0] - b[0] + x, a[1] - b[1] + y), hypot(a[2] - b[2] + x, a[3] - b[3] + y))
+            return way / seconds + (inner ?? 0) * max(hypot(new.matrix.a, new.matrix.b), hypot(new.matrix.c, new.matrix.d))
         }
 
         func tracks(_ part: Part) -> (tracks: [Track], growth: CGSize) {
@@ -335,22 +493,19 @@ final class RiverReel {
                 return Track(key: way.key, times: times, numbers: way.numbers, values: values)
             }
             var growth = CGSize(width: 1, height: 1), moves = [line("opacity", 0.006) { $0.opacity }]
-            if part.kind == .line {
-                moves.append(track("path", RiverReel.slack, { $1 += outlines[$0].numbers }, { outlines[$0] }))
+            // The slack holds at the edge of a picture. The sheet of a whole animal has no edge.
+            let edged = part.kind == .picture || part.kind == .film
+            let half = edged ? CGSize(width: max(1, part.rect.width / 2), height: max(1, part.rect.height / 2)) : CGSize(width: 50, height: 50)
+            moves += [line("position.x") { $0.matrix.tx }, line("position.y") { $0.matrix.ty }]
+            if let first = places.first?.matrix.a, places.contains(where: { $0.matrix.a * first < 0 }) {
+                moves.append(turning(half))
+            } else if places.allSatisfy({ !$0.turns }) {
+                moves += [line("transform.scale.x", RiverReel.slack / half.width) { $0.matrix.a },
+                          line("transform.scale.y", RiverReel.slack / half.height) { $0.matrix.d }]
+            } else if places.allSatisfy(\.isStiff) {
+                moves.append(line("transform.rotation.z", RiverReel.slack / hypot(half.width, half.height)) { atan2($0.matrix.b, $0.matrix.a) })
             } else {
-                // The slack holds at the edge of a picture. The sheet of a whole animal has no edge.
-                let half = part.kind == .picture ? CGSize(width: max(1, part.rect.width / 2), height: max(1, part.rect.height / 2)) : CGSize(width: 50, height: 50)
-                moves += [line("position.x") { $0.matrix.tx }, line("position.y") { $0.matrix.ty }]
-                if let first = places.first?.matrix.a, places.contains(where: { $0.matrix.a * first < 0 }) {
-                    moves.append(turning(half))
-                } else if places.allSatisfy({ !$0.turns }) {
-                    moves += [line("transform.scale.x", RiverReel.slack / half.width) { $0.matrix.a },
-                              line("transform.scale.y", RiverReel.slack / half.height) { $0.matrix.d }]
-                } else if places.allSatisfy(\.isStiff) {
-                    moves.append(line("transform.rotation.z", RiverReel.slack / hypot(half.width, half.height)) { atan2($0.matrix.b, $0.matrix.a) })
-                } else {
-                    moves.append(track("transform", RiverReel.slack, { places[$0].corners(half, &$1) }, { NSValue(caTransform3D: places[$0].transform) }))
-                }
+                moves.append(track("transform", RiverReel.slack, { places[$0].corners(half, &$1) }, { NSValue(caTransform3D: places[$0].transform) }))
             }
             if part.kind == .window { moves.append(line("bounds.size.height") { $0.height }) }
             if part.kind == .picture {
@@ -394,7 +549,7 @@ extension RiverTape.Mark {
     var kind: RiverReel.Kind {
         switch self {
         case .shape: return .picture
-        case .bend: return .line
+        case .film: return .film
         case .reel: return .reel
         case .window: return .window
         }
@@ -402,8 +557,8 @@ extension RiverTape.Mark {
 }
 
 extension RiverTape.Place {
-    /// A picture is moved around its middle, away from where it was at rest. A sheet and a
-    /// window carry their whole place. An outline is already in its place.
+    /// A picture is moved around its middle, away from where it was at rest. A strip of them, a
+    /// sheet and a window carry their whole place.
     fileprivate func moved(from rest: Self, _ part: RiverReel.Part) -> Self {
         var copy = self
         switch part.kind {
@@ -411,7 +566,9 @@ extension RiverTape.Place {
             let way = rest.matrix.inverted().concatenating(matrix), middle = CGPoint(x: part.rect.midX, y: part.rect.midY).applying(way)
             copy.matrix = CGAffineTransform(a: way.a, b: way.b, c: way.c, d: way.d, tx: middle.x, ty: middle.y)
             if !part.fades { copy.opacity = 1 }
-        case .line: copy.matrix = .identity
+        case .film:
+            let middle = CGPoint(x: part.rect.midX, y: part.rect.midY).applying(matrix)
+            (copy.matrix.tx, copy.matrix.ty) = (middle.x, middle.y)
         case .reel: break
         case .window:
             let corner = part.rect.origin.applying(matrix)
@@ -439,23 +596,5 @@ extension CGAffineTransform {
     fileprivate func isNear(_ other: Self) -> Bool {
         abs(a - other.a) < 1e-6 && abs(b - other.b) < 1e-6 && abs(c - other.c) < 1e-6 && abs(d - other.d) < 1e-6
             && abs(tx - other.tx) < 1e-4 && abs(ty - other.ty) < 1e-4
-    }
-}
-
-extension CGPath {
-    /// Every point that shapes the outline, in its order.
-    fileprivate var numbers: [Double] {
-        var all: [Double] = []
-        applyWithBlock { element in
-            let count: Int
-            switch element.pointee.type {
-            case .moveToPoint, .addLineToPoint: count = 1
-            case .addQuadCurveToPoint: count = 2
-            case .addCurveToPoint: count = 3
-            default: count = 0
-            }
-            for i in 0..<count { all += [element.pointee.points[i].x, element.pointee.points[i].y] }
-        }
-        return all
     }
 }

@@ -484,13 +484,26 @@ enum SystemReadings {
         var running: Bool?
         var phase: String?
         var percent: Double?
-        var destination: String?
+        /// True when macOS says that no disk was ever chosen. Nil when it does not say.
+        var unset: Bool?
         var last: Date?
     }
     static func backup() -> Backup {
         // Never pass -m (would cause a mount) or escalate on denied access.
-        backup(status: command("/usr/bin/tmutil", ["status"]),
-               timestamp: command("/usr/bin/tmutil", ["latestbackup", "-t"]))
+        var result = backup(status: command("/usr/bin/tmutil", ["status"]),
+                            timestamp: command("/usr/bin/tmutil", ["latestbackup", "-t"]))
+        // Only a missing date needs a reason. This lists the chosen disks and does not look for them.
+        if result.last == nil, result.running != true {
+            result.unset = unset(command("/usr/bin/tmutil", ["destinationinfo", "-X"]))
+        }
+        return result
+    }
+    /// Without a chosen disk macOS 26 answers with an empty dictionary. Anything else it does not name counts as unknown.
+    static func unset(_ output: String?) -> Bool? {
+        guard let data = output?.data(using: .utf8),
+              let dict = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return nil }
+        if dict.isEmpty { return true }
+        return (dict["Destinations"] as? [Any]).map(\.isEmpty)
     }
     static func backup(status: String?, timestamp: String?) -> Backup {
         var result = Backup()

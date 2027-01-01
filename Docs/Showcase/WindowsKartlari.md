@@ -2,7 +2,7 @@
 
 [Kart rehberine dön](README.md#kartlar)
 
-Görseller, Orbit Design Studio’nun örnek verilerle hazırladığı Windows kart tasarımlarıdır. Gerçek cihazdaki görünüm ekran ölçeğine ve ayarlarına göre değişebilir.
+Görselleri kartların kendi kodu örnek verilerle çizdi. Bilgisayarındaki görünüm yazı tipine, ekran ölçeğine ve ayarlarına göre değişebilir.
 
 Karttaki bir sonuç değiştiğinde kısa bir geçiş yeni değeri gösterir. Örneğin bir sayı girdiğinde hesap sonucunu, yeni bir ölçüm geldiğinde grafiğin son değerini takip edebilirsin.
 
@@ -18,13 +18,13 @@ Ders kartında **Odak** ve **Focus** aynı çalışma aşamasını gösterir. İ
 
 **Ders odağı** kartında konunu seç. 25 dakika çalışma ve 5 dakika mola için **25/5**’i kullan. Ara vermen gerekirse turu duraklat. Molayı ayrıca başlat. Duraklama ve mola çalışma sürene eklenmez. Etkin kartı kaldırırken kayıt onayını kontrol et.
 
-Kısa bir iş için **Zamanlayıcı**’yı, bölümleri ayrı ölçmek için **Kronometre**’yi kullan. Normal zamanlayıcı tek başına ders geçmişi oluşturmaz.
+Kısa bir iş için **Zamanlayıcı**’yı, bölümleri ayrı ölçmek için **Kronometre**’yi kullan. **Turlar** listesini açtığında toplam süre listenin üstünde akmaya devam eder. Normal zamanlayıcı tek başına ders geçmişi oluşturmaz.
 
 ## Çalışma ritmi
 
 <img src="assets/windows-kartlari/calisma-ritmi.png" width="320" alt="27 Aralık Pazar için 1 saat 35 dakika ve tamamlanan hedef. Altında 21–27 Aralık haftasının çubukları, haftanın toplamı ve günün iki konusu var.">
 
-Haftanın bir gününü seç. Büyük sayı o günün net süresini, halka hedefinin ne kadarının tamamlandığını gösterir. Oklarla önceki haftalara geç, **Saatler** ile o günün hangi saatlerinde çalıştığına bak. Bir konuya tıklarsan haftada yalnızca o konu parlak kalır. Bugünün toplamına devam eden çalışmanın geçen kısmı da girer. Örneğin 25 ve 20 dakikalık iki çalışmanın 10 dakikası çakışırsa toplam **35 dakika** olur.
+Haftanın bir gününü seç. Büyük sayı o günün net süresini, halka hedefinin ne kadarının tamamlandığını gösterir. Oklarla ilk kaydının haftasına kadar geri git, **Saatler** ile o günün hangi saatlerinde çalıştığına bak. Bir konuya tıklarsan haftada yalnızca o konu parlak kalır. Bugünün toplamına devam eden çalışmanın geçen kısmı da girer. Örneğin 25 ve 20 dakikalık iki çalışmanın 10 dakikası çakışırsa toplam **35 dakika** olur.
 
 **0 dk** o gün çalışmadığını, **—** o güne ait kayıt bulunmadığını gösterir. Grafiğin yüksekliği haftanın en uzun gününe ve hedefine göre belirlenir. Çizgilerin yanında değerleri, kesikli çizginin yanında **Hedef** yazar. Bir dakikadan kısa bir çalışma **<1 dk** olarak görünür.
 
@@ -42,7 +42,7 @@ Erken bitirmek için **Bitir**’i seç. Tur sonunda **Bitti** ile listeye dön.
 
 **Hesap makinesi**’ne `200 + 10%` yazıp **Enter**’a bas. Sonuç 220 olur. Hata görürsen ifadeyi düzeltip yeniden dene. En fazla 160 karakter girebilirsin.
 
-**Birim çevirici**’de sıcaklığı seç. 0 °C’nin 32 °F olduğunu kontrol et. Ters yönde çevirmek için önce yönü değiştir, ardından 32 gir.
+**Birim çevirici**’de **Birim seç**’e basıp **°C / °F** satırını al. 0 °C’nin 32 °F olduğunu kontrol et. Ters yönde çevirmek için önce yönü değiştir, ardından 32 gir.
 
 ## Aylık harcama
 
@@ -50,17 +50,19 @@ Erken bitirmek için **Bitir**’i seç. Tur sonunda **Bitti** ile listeye dön.
 
 TL tutarını ve açıklamayı gir. Örneğin 120 TL ulaşım ve 85 TL kahvenin üzerine 240 TL kitap eklediğinde bu ayki toplam **445 TL** olur. Bir kaydı yanlışlıkla kaldırdıysan **Geri al**’ı seç.
 
+Sağ üstteki oklarla önceki aylara geç. Yazdığın harcama, adı ve toplamı görünen aya eklenir. Unuttuğun bir gideri böyle sonradan girebilirsin. **Bu ay** seni içinde bulunduğun aya döndürür. Gelecek aylar açılmaz.
+
 ## Dosya rafı
 
-<img src="assets/windows-kartlari/dosya-rafi.png" width="320" alt="Taslak.pdf, Deney.csv ve Kıyı.jpg satırlarında klasörde gösterme ve raftan kaldırma simgeleri bulunuyor.">
+<img src="assets/windows-kartlari/dosya-rafi.png" width="320" alt="Araştırma notları.pdf, Sunum.pptx, Kapak.png ve Proje dosyaları satırlarında klasörde gösterme ve raftan kaldırma simgeleri bulunuyor.">
 
-Dosya Gezgini’nden bir dosya veya klasörü karta bırak. **Ara** alanına “Deney” yazıp **Klasörde göster**’i seç. **Raftan kaldır** yalnızca listedeki yolu kaldırır. Dosya klasöründe kalır.
+Dosya Gezgini’nden bir dosya veya klasörü karta bırak. **Ara**’ya basıp “Sunum” yaz ve **Klasörde göster**’i seç. **Raftan kaldır** yalnızca listedeki yolu kaldırır. Dosya klasöründe kalır.
 
 Raf en fazla 500 yerel yol tutar. Dosyayı taşıdıysan yeni konumundan tekrar seç.
 
 ## Notlar, bağlantılar ve uygulamalar
 
-<img src="assets/windows-kartlari/okuma-listesi.png" width="320" alt="Okuma listesinde Gün ışığında renk ve Kent çizimleri başlıklı iki bağlantı var.">
+<img src="assets/windows-kartlari/okuma-listesi.png" width="320" alt="Okuma listesinde example.org ve example.com adreslerinden üç bağlantı var. Her satırda okundu işareti ve kaldırma düğmesi bulunuyor.">
 
 - **Not** kartına kısa bir hatırlatma yaz. Metin yerel düzende açık olarak saklanır. Parola veya özel bilgi yazma.
 - **Okuma listesi**’ne HTTPS adresi yapıştırıp **Enter**’a bas. Satırı seçtiğinde sayfa tarayıcıda açılır. Kart bağlantıyı saklar. Uzun adresler ekranda kısaltılabilir.
@@ -69,7 +71,7 @@ Raf en fazla 500 yerel yol tutar. Dosyayı taşıdıysan yeni konumundan tekrar 
 
 ## Fotoğraf ve renk seçici
 
-<img src="assets/windows-kartlari/fotograf.png" width="286" alt="Fotoğraf kartının çerçevesini dolduran örnek dağ ve göl manzarası."> <img src="assets/windows-kartlari/renk.png" width="286" alt="Seçili mor rengin HEX değeri #7C6CFA, RGB değerleri 124, 108 ve 250.">
+<img src="assets/windows-kartlari/fotograf.png" width="286" alt="Fotoğraf kartında örnek dağ ve göl manzarası. Sağ üstte Seç düğmesi var."> <img src="assets/windows-kartlari/renk.png" width="286" alt="Seçili mor rengin HEX değeri #7C6CFA, RGB değerleri 124, 108 ve 250.">
 
 **Fotoğraf** kartında yerel bir görsel seç. Tüm görseli görmek için **Sığdır**’ı kullan. **Doldur** çerçeveyi kaplamak için görseli ortadan kırpar.
 
@@ -77,16 +79,16 @@ Raf en fazla 500 yerel yol tutar. Dosyayı taşıdıysan yeni konumundan tekrar 
 
 ## Metin ve dosya araçları
 
-<img src="assets/windows-kartlari/metin-farki.png" width="286" alt="Karşılaştırılan metinlerde sekizinci satırdaki değer 12’den 16’ya değişmiş."> <img src="assets/windows-kartlari/unix-zamani.png" width="286" alt="1798545144 saniye, UTC+03:00 saat diliminde 29 Aralık 2026 saat 14:52:24’e karşılık geliyor.">
+<img src="assets/windows-kartlari/metin-farki.png" width="286" alt="Karşılaştırılan iki satırın tek farkı 22. karakterde. Üstte 24, altta 54 yazıyor."> <img src="assets/windows-kartlari/unix-zamani.png" width="286" alt="1798542320 saniye, İstanbul’da 29 Aralık 2026 saat 14:05:20’ye karşılık geliyor. Altta İstanbul ve UTC+3 yazıyor.">
 
 - **Metin karşılaştır** kartında iki sürümü ayrı alanlara yaz. Oklarla farkları sırayla gez. Kart satırı ve karakter konumunu yazar, iki alanı aynı yere kaydırır.
 - **Metin kodlama** ile kısa bir UTF-8 metni Base64 veya URL form biçimine dönüştür. Sonucu kontrol edip kopyala.
-- **Unix zamanı** için birimi kontrol et. `1798545144` saniye ile `1798545144000` milisaniye aynı anı gösterir. Yerel saat bilgisayarının saat dilimine bağlıdır.
+- **Unix zamanı** için birimi kontrol et. `1798542320` saniye ile `1798542320000` milisaniye aynı anı gösterir. Yerel saat bilgisayarının saat dilimine bağlıdır. Kartın altında şehri ve o andaki UTC farkını görürsün.
 - **SHA-256 özeti** için örneğin bir indirme dosyasını seç. Özeti kopyalayıp yayımlanan değerle karşılaştır. Tek başına bu değer dosyanın güvenli olduğunu göstermez.
 
 ## Saatler ve takvim
 
-<img src="assets/windows-kartlari/yaziyla-saat.png" width="286" alt="Yazıyla saat kartı 29 Aralık Salı günü üçe sekiz var diyor."> <img src="assets/windows-kartlari/takvim.png" width="286" alt="Aralık takviminde 29 Aralık Salı seçili.">
+<img src="assets/windows-kartlari/yaziyla-saat.png" width="286" alt="Yazıyla saat kartında ON DÖRT ve BEŞ yazıyor. Altında 29 Aralık Salı ve 14:05 var."> <img src="assets/windows-kartlari/takvim.png" width="286" alt="Aralık takviminde 29 Aralık Salı seçili.">
 
 Yerel saati analog, dijital, kartlı veya yazıyla gösteren görünümü seç. **Dünya saati**’nde üç şehri karşılaştır. Büyüteçle başka bir şehri Türkçe veya İngilizce adıyla ara, oklarla sırasını değiştir. Kart, seçtiğin şehrin adını gösterir. **Takvim**’de ayı değiştirip bir gün seçebilirsin. Bu görünüm ajandana bağlanmaz.
 
@@ -94,7 +96,7 @@ Sınav tarihi için **Geri sayım**’a bir ad ve hedef tarih gir. Her gün 24 s
 
 ## Hava durumu ve Euro kurları
 
-<img src="assets/windows-kartlari/hava-durumu.png" width="286" alt="İstanbul için örnek sıcaklık 14 derece ve nem yüzde 62."> <img src="assets/windows-kartlari/euro-kurlari.png" width="286" alt="18 Aralık tarihli örnek tabloda 1 EUR için TRY, USD ve GBP karşılıkları var.">
+<img src="assets/windows-kartlari/hava-durumu.png" width="286" alt="İstanbul için örnek sıcaklık 14 derece ve nem yüzde 62."> <img src="assets/windows-kartlari/euro-kurlari.png" width="286" alt="29 Aralık 2026 tarihli örnekte 1 EUR için 44,20 TRY, 1,08 USD ve 0,85 GBP yazıyor.">
 
 **Hava durumu**’nda şehri ara ve doğru konumu seç. Tahmini getir. Varsa gelecek 12 saatin verilerini görebilirsin. Yenilemeyi sen başlatırsın. Tahmin kaynağı [Open-Meteo](https://open-meteo.com/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
@@ -118,7 +120,7 @@ Kartın üstündeki sağlayıcı adına tıklayıp başka bir hizmet seç. En ö
 
 ## İşlemci, bellek ve boş alan
 
-<img src="assets/windows-kartlari/cpu-bellek.png" width="286" alt="İşlemci yükü yüzde 38. Toplam 16 GiB belleğin 9,8 GiB’ı kullanılıyor."> <img src="assets/windows-kartlari/bos-alan.png" width="286" alt="Örnek C sürücüsünde yüzde 28, yani 143,2 GiB boş alan var.">
+<img src="assets/windows-kartlari/cpu-bellek.png" width="286" alt="İşlemci yükü yüzde 38. Toplam 16 GiB belleğin 9,8 GiB’ı kullanılıyor."> <img src="assets/windows-kartlari/bos-alan.png" width="286" alt="Örnek C sürücüsünde 512 GiB’ın yüzde 25’i, yani 128 GiB boş.">
 
 **Sistem özeti** ile işlemci, bellek ve ölçülen sürücüyü karşılaştır. **CPU ve bellek** kartında son 12 işlemci ölçümünü soldan sağa oku. En yeni ölçüm sağdadır.
 
@@ -134,15 +136,15 @@ Windows, normal kullanıcıya işlemci sıcaklığını vermez. Bu yüzden Orbit
 
 ## Hareket ve kısa molalar
 
-<img src="assets/windows-kartlari/nefes.png" width="286" alt="Nefes kartında dört saniye alıp altı saniye verme turu hazır."> <img src="assets/windows-kartlari/donen-kup.png" width="286" alt="Dönen küpün sol üstünde hareketi duraklatma simgesi görünüyor.">
+<img src="assets/windows-kartlari/nefes.png" width="286" alt="Nefes kartında dört saniye alıp altı saniye verme turu hazır."> <img src="assets/windows-kartlari/donen-kup.png" width="286" alt="Dönen küpün sağ altında Duraklat düğmesi görünüyor.">
 
-**Yıldızlar** veya **Dönen küp** kartına sağ tıklayıp **Hareketi durdur** ya da **Hareketi sürdür**’ü seç. Hareketi azalt ayarı da geçerlidir. **Ay evresi** kartında günler arasında gezip yaklaşık aydınlık oranına bakabilirsin.
+**Yıldızlar** veya **Dönen küp** kartını **Duraklat** ile durdur, **Başlat** ile sürdür. Sağ tıklama menüsündeki **Hareketi durdur** ve **Hareketi sürdür** aynı işi yapar. Hareketi azalt ayarı da geçerlidir. **Ay evresi** kartında günler arasında gezip yaklaşık aydınlık oranına bakabilirsin.
 
 **Su takibi**’nde günlük hedefini 1–40 bardak arasında seç. Bardak ekle veya yanlış girişi geri al. **Nefes** kartında **Başlat** ile dört saniye alma, altı saniye verme turuna geç. **Bitir** ile durdur.
 
 ## Yakınlar ve paylaşım izinleri
 
-<img src="assets/windows-kartlari/yakinlar.png" width="320" alt="Kullanıcının paylaşımı kapalıyken iki arkadaşın gelen durumları Çalışıyor ve Molada olarak görünüyor.">
+<img src="assets/windows-kartlari/yakinlar.png" width="320" alt="Kullanıcının paylaşımı kapalıyken Deniz’in durumu Çalışıyor, Ada’nınki Molada. Mert için Güncel durum yok yazıyor.">
 
 **Kişi ekle** ile ilk daveti başlat. Sonraki davetler için **Yönet**’i kullan. En fazla üç kişiyle eşleşebilirsin. Paylaşım başlangıçta kapalıdır. Her kişiye ayrı izin verirsin.
 
@@ -158,7 +160,7 @@ Durumun yeniden görünmesi birkaç dakika sürebilir. Boş durum, arkadaşını
 
 ## Galeride kart bulma
 
-<img src="assets/windows-kartlari/galeri-arama.png" width="560" alt="Tümü altında saat araması analog, dijital ve kartlı saat gibi seçenekleri gösteriyor.">
+<img src="assets/windows-kartlari/galeri-arama.png" width="560" alt="Tümü altında saat araması 12 kart buluyor. Sayaçlardan sonra analog, dijital, kartlı, yazıyla ve dünya saati geliyor.">
 
 **Ayarlar → Dil** ile arayüz dilini seç. Galeride **Seçki** altı siyah kart görünümünü bir araya getirir. **Tümü** bölümünde 42 kart türü ve altı Seçki görünümüyle toplam **48 seçenek** vardır.
 

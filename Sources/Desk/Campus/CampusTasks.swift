@@ -29,6 +29,33 @@ extension CampusAgenda {
         events.append(contentsOf:past)
         return events
     }
+    /// Where an entry comes from. The name of the calendar is only known while it can be read.
+    func origin(of event:CampusEvent,calendar:String?=nil) -> String {
+        let words:[String?]
+        switch event.source {
+        case "manual":words=[orbitText("Elle eklendi","Added by hand")]
+        case "ek":words=[orbitText("Takvim","Calendar"),calendar]
+        default:
+            words=[orbitText("Takvim dosyası","Calendar file"),
+                   imported[event.source].map{orbitText("Son okuma ","Last read ")+CampusClock.format($0,"d MMM",zone:.current)}]
+        }
+        return orbitText("Kaynak: ","Source: ")+words.compactMap(\.self).joined(separator:" · ")
+    }
+}
+
+/// The entry that somebody has turned the card to. It stays in sight while the ones before it end.
+struct CampusPage:Equatable {
+    let id:String
+    let start:Date
+    init(_ event:CampusEvent) {
+        id=event.id
+        start=event.start
+    }
+    /// Its place among the entries of now. When it is over or gone, the next one in time stands there. Nothing is
+    /// forgotten meanwhile, so an entry whose calendar could not be read for a moment comes back to its page.
+    func index(in items:[CampusEvent],at now:Date) -> Int {
+        items.firstIndex{$0.id==id} ?? items.firstIndex{$0.start>=start && $0.active(at:now)} ?? 0
+    }
 }
 
 extension StudyBoard {

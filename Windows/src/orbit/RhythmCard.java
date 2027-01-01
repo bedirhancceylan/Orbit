@@ -90,7 +90,7 @@ final class RhythmCard extends JPanel {
             days.add(new Rhythm.Day(date,true,net,List.copyOf(spans)));
             date=date.plusDays(1);
         }
-        return new Rhythm.Week(Rhythm.Status.READY,zone,date.minusDays(1),List.copyOf(days));
+        return new Rhythm.Week(Rhythm.Status.READY,zone,date.minusDays(1),date.minusDays(60),List.copyOf(days));
     }
     private Rhythm.Day chosen(){return week.day(selected==null?week.now():selected);}
     void refresh(){
@@ -114,10 +114,10 @@ final class RhythmCard extends JPanel {
             &&chosen().equals(previous.day(chosen().date())))return;
         rebuild();
     }
-    /** Another day of the same week, or the week that holds it. Later weeks stay closed. */
+    /** Another day of the same week, or the week that holds it. Later weeks stay closed, and so do those before the first record. */
     private void choose(LocalDate day,boolean keys){
         if(host.preview||host.closed()||mode!=Mode.SUMMARY||week.days().isEmpty())return;
-        if(Rhythm.opening(day,Ui.first()).isAfter(week.now()))return;
+        if(Rhythm.opening(day,Ui.first()).isAfter(week.now())||day.isBefore(week.days().get(0).date())&&!week.earlier())return;
         boolean chart=summary.plot.focused();
         selected=day.equals(week.now())?null:day;
         if(week.day(day)==null){
@@ -256,6 +256,11 @@ final class RhythmCard extends JPanel {
             var arrow=put(Tools.small(glyph,tip,()->step(days,false)),name,x,94,HIGH,HIGH);
             arrow.setForeground(FG);return arrow;
         }
+        /** An arrow without a way to go hands the keyboard to the other one, which has to be awake by then. */
+        private static void rest(JButton arrow,JButton other,boolean rest){
+            if(rest&&arrow.isFocusOwner())other.requestFocusInWindow();
+            arrow.setEnabled(!rest);arrow.setForeground(rest?LINE:FG);
+        }
         void show(){
             var day=chosen();boolean present=day.date().equals(week.now()),coming=week.coming(day);
             date.setText((present?Ui.t("Bugün")+" · ":"")+Ui.shortDate(day.date()));
@@ -274,7 +279,8 @@ final class RhythmCard extends JPanel {
             var first=week.days().get(0).date();
             span.setText(RhythmCard.span(first,first.plusDays(6)));
             boolean latest=first.plusDays(7).isAfter(week.now());
-            after.setEnabled(!latest);after.setForeground(latest?LINE:FG);
+            if(latest){rest(before,after,!week.earlier());rest(after,before,true);}
+            else{rest(after,before,false);rest(before,after,!week.earlier());}
             for(var arrow:List.of(before,after))arrow.getAccessibleContext().setAccessibleDescription(span.getText());
             views.update();
 

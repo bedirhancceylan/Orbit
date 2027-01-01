@@ -46,6 +46,21 @@ final class StudyWeekChartTests: XCTestCase {
         XCTAssertEqual(wednesday.total * scale.seconds, 7200, accuracy: 0.001)
     }
 
+    /// Weeks without an end before the first record were only empty pages.
+    func testTheWayBackEndsAtTheWeekOfTheFirstRecord() {
+        var data = archive()
+        func earlier(_ index: Int) -> Bool { StudyPage(day(index), at: day(21), archive: data, live: []).earlier }
+        XCTAssertFalse(earlier(0))
+        XCTAssertFalse(earlier(6), "The first record lies in this week")
+        XCTAssertTrue(earlier(7))
+        XCTAssertTrue(earlier(14), "An empty week between two others stays within reach")
+        data.ledger?.other[day(-10)] = []
+        XCTAssertFalse(earlier(0), "A day without time is no record")
+        data.ledger?.other[day(-10)] = [.init(start: day(-10) + 3600, end: day(-10) + 7200)]
+        XCTAssertTrue(earlier(0), "The other counters count as well")
+        XCTAssertFalse(StudyPage(day(0), at: day(0), archive: FocusArchive(timeZone: zone), live: []).earlier)
+    }
+
     func testTallestBarCanResetAndUndoWithoutMovingItsNeighbors() {
         var data = archive()
         let before = StudyPage(day(2), at: day(7), archive: data, live: [])

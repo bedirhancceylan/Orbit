@@ -110,7 +110,7 @@ final class Strings {
         labels.put("Bitti","Done");
         labels.put("Boş alan","Free space");
         labels.put("Boş alan ·","Free space ·");
-        labels.put("Bu ay 500 kayıt var","500 items this month");
+        labels.put("Bir aya en çok 500 kayıt eklenir","A month takes up to 500 items");
         labels.put("Bu ekranda yeterli boş alan yok.","There isn’t enough space on this display.");
         labels.put("Bu gün için kayıt yok","No entries on this date");
         labels.put("Bu ad konusuz sayılır.","This name counts as no topic.");
@@ -651,6 +651,10 @@ final class Strings {
         labels.put("Bu günden kayıt yok","No record of this day");
         labels.put("Bu haftadan kayıt yok","Nothing recorded this week");
         labels.put("Bugüne dön","Back to today");
+        labels.put("Bu ay","This month");
+        labels.put("Bu aya dön","Back to this month");
+        labels.put("Harcama kaydı yok","No spending recorded");
+        labels.put("Yazdığın harcama gösterilen aya eklenir.","What you add goes to the month shown.");
         labels.put("Ders odağı ile başla","Start with Study focus");
         labels.put("Gün seçenekleri","Day options");
         labels.put("Günlük hedef koy","Set a daily goal");
