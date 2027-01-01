@@ -238,27 +238,41 @@ struct FolderTile: View {
     }
     private func show(_ path: String) {
         guard !tile.isPreview else { return }
-        if FileManager.default.isReadableFile(atPath: path), NSWorkspace.shared.open(URL(fileURLWithPath: path)) {
-            done()
-        } else {
-            fail(path)
+        find(path, FileReach.readable, lost: { fail(path) }) {
+            if NSWorkspace.shared.open(URL(fileURLWithPath: path)) { done() } else { fail(path) }
         }
     }
     private func open(_ path: String) {
-        guard !tile.isPreview, moments.click.counts(path), exists(path) else { return }
-        if reading.fresh.contains(path) { reading.seen(path) }
-        if NSWorkspace.shared.open(URL(fileURLWithPath: path)) { done() } else { fail(path) }
+        guard !tile.isPreview, moments.click.counts(path) else { return }
+        find(path) {
+            if reading.fresh.contains(path) { reading.seen(path) }
+            if NSWorkspace.shared.open(URL(fileURLWithPath: path)) { done() } else { fail(path) }
+        }
     }
     private func reveal(_ path: String) {
-        guard !tile.isPreview, exists(path) else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
-        done()
+        guard !tile.isPreview else { return }
+        find(path) {
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+            done()
+        }
     }
-    private func exists(_ path: String) -> Bool {
-        if FileManager.default.fileExists(atPath: path) { return true }
+    private func find(_ path: String, then go: @escaping () -> Void) {
         let name = (path as NSString).lastPathComponent
-        notice = .failed(orbitText("\(name) bulunamadı", "\(name) not found"))
-        return false
+        find(path, FileReach.exists, lost: { notice = .failed(orbitText("\(name) bulunamadı", "\(name) not found")) }, then: go)
+    }
+    /// The disk is asked away from the main thread, because it may not answer.
+    private func find(_ path: String, _ check: @escaping FileReach.Check, lost: @escaping () -> Void, then go: @escaping () -> Void) {
+        let name = (path as NSString).lastPathComponent, folder = source, note = WorkNotice.waiting(name)
+        FileReach.shared.press(path, on: tile.id, check, slow: { notice = note }, then: { answer in
+            if notice?.id == note.id { notice = nil }
+            // The card shows another folder by now.
+            guard folder == source else { return }
+            switch answer {
+            case .yes: go()
+            case .no: lost()
+            case .silent: notice = .unreachable(name)
+            }
+        })
     }
     private func fail(_ path: String) {
         let name = (path as NSString).lastPathComponent

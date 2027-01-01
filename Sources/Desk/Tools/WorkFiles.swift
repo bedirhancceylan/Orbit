@@ -26,7 +26,8 @@ enum WorkFileIndex {
         guard entries.count>1 else{return []}
         var seen=Set<String>(),repeated=Set<String>()
         for entry in entries {
-            let name=URL(fileURLWithPath:entry.path).lastPathComponent
+            // A URL made from a path asks the disk whether it is a folder, and this runs at every drawing.
+            let name=(entry.path as NSString).lastPathComponent
             if !seen.insert(name).inserted {repeated.insert(name)}
         }
         return repeated

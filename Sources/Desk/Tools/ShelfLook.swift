@@ -65,14 +65,7 @@ import Foundation
         if self.round === round { self.round = nil }
         return (round.found, true)
     }
-    /// Until the look is over, hangs or nobody asks any more.
-    private func settle(_ round: Round) async {
-        var pause = 2
-        while !round.done, round.held < patience, !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(pause))
-            pause = min(pause * 2, 250)
-        }
-    }
+    private func settle(_ round: Round) async { await FileReach.settle(patience, done: { round.done }, held: { round.held }) }
     /// Files on this Mac come first. Behind a share that hangs they would get no answer.
     nonisolated static func order(_ files: [String], _ known: [String: ShelfFacts]) -> [String] {
         func rank(_ file: String) -> Int { known[file]?.state == .unreachable ? 2 : file.hasPrefix("/Volumes/") ? 1 : 0 }

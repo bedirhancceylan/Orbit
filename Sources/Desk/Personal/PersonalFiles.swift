@@ -112,14 +112,16 @@ struct PersonalFiles: View {
     @State private var page = 0
     @State private var receiving = false
     @State private var missing = false
+    /// The disk of the file gave no answer, which is not the same as a file that moved.
+    @State private var silent = false
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     private func open(_ path: String) {
         guard !tile.isPreview, tile.personalPaths.contains(path) else { return }
-        let url = URL(fileURLWithPath: path)
-        guard FileManager.default.fileExists(atPath: url.path), NSWorkspace.shared.open(url) else {
-            missing = true
-            return
+        FileReach.shared.press(path, on: tile.id) { answer in
+            guard tile.personalPaths.contains(path) else { return }
+            silent = answer == .silent
+            missing = answer != .yes || !NSWorkspace.shared.open(URL(fileURLWithPath: path))
         }
     }
 
@@ -263,8 +265,9 @@ struct PersonalFiles: View {
                 .alert(orbitText("Dosya açılamadı", "Couldn’t open file"), isPresented: $missing) {
                     Button(orbitText("Tamam", "OK"), role: .cancel) {}
                 } message: {
-                    Text(orbitText("Taşındıysa dosyayı yeni konumundan tekrar ekle.",
-                                   "If the file moved, add it again from its new location."))
+                    Text(silent ? orbitText("Dosyanın diski yanıt vermiyor.", "The disk of the file doesn’t answer.")
+                                : orbitText("Taşındıysa dosyayı yeni konumundan tekrar ekle.",
+                                            "If the file moved, add it again from its new location."))
                 }
         }
     }

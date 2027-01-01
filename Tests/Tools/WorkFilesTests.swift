@@ -161,6 +161,36 @@ final class WorkFilesTests: XCTestCase {
         XCTAssertTrue(list.missing.isEmpty)
         XCTAssertNil(list.notice)
     }
+    /// The share of the first file is gone, and the second file was moved. Nothing opens in this test.
+    @MainActor func testADiskThatDoesNotAnswerIsNotAFileThatMoved() async throws {
+        let saved = OrbitLanguage.snapshot, gate = DispatchSemaphore(value: 0)
+        defer { OrbitLanguage.snapshot = saved; gate.signal() }
+        OrbitLanguage.english = false
+        let share = "/Volumes/\(UUID().uuidString)/Rapor.pdf", moved = "/\(UUID().uuidString)/Ek.pdf"
+        let tile = Tile(Record(kind: .dropZone))
+        tile.workItems = [share, moved]
+        let list = FileList(tile, room: ShelfBoards.perPage, reach: FileReach(patience: 0.2, hint: 0.05) { path in
+            if path == share { gate.wait() }
+            return true
+        })
+        func words(_ found: (String) -> Bool) async -> String? {
+            for _ in 0..<500 {
+                if let text = list.notice?.text, found(text) { return text }
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            return list.notice?.text
+        }
+        list.open(share)
+        XCTAssertNil(list.notice, "The press comes back at once")
+        let waits = await words { $0.contains("bekleniyor") }, gone = await words { $0.contains("ulaşılamıyor") }
+        XCTAssertEqual(waits, "Rapor.pdf için diskin yanıtı bekleniyor")
+        XCTAssertEqual(gone, "Rapor.pdf dosyasına ulaşılamıyor")
+        XCTAssertTrue(list.missing.isEmpty)
+        list.reveal(moved)
+        let lost = await words { $0.contains("bulunamadı") }
+        XCTAssertEqual(lost, "Ek.pdf bulunamadı")
+        XCTAssertEqual(list.missing, [moved])
+    }
     @MainActor func testSomethingElseThanAnAppIsRefused() {
         let tile = Tile(Record(kind: .apps))
         let list = FileList(tile, room: AppGrid.perPage)

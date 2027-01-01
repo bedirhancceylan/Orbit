@@ -83,7 +83,9 @@ extension CardStateTests {
                 ("7, page 2", face(files) { $0.page = 1 }),
                 ("Long and without ending", face([long, "/Ders/Makefile", files[0]])),
                 ("Same names", face(["/A/Fizik/Rapor.pdf", "/B/Fizik/Rapor.pdf", "/C/Proje/Rapor.pdf"])),
-                ("Lost", face(first(5)) { $0.lose(files[1]) })
+                ("Lost", face(first(5)) { $0.lose(files[1]) }),
+                ("Disk takes long", face([long]) { $0.notice = .waiting($0.name(long)) }),
+                ("Disk does not answer", face([long]) { $0.notice = .unreachable($0.name(long)) })
             ])
         }
     }
