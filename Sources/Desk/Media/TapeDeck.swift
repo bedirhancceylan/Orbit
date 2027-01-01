@@ -7,6 +7,8 @@ final class TapeKnob: DeskSlider {
     var song: PlaybackIdentity? {
         didSet { if oldValue != song {pressed=nil} }
     }
+    /// The time that the knob last said. Every frame brings a new position, a second only one.
+    var spoken: String?
     private var pressed: PlaybackIdentity?
     var send: ((TapeTransport.Input,PlaybackIdentity)->Void)?
     override var acceptsFirstResponder: Bool {isEnabled}
@@ -87,11 +89,13 @@ private struct TapeControl: NSViewRepresentable {
     func updateNSView(_ view:TapeKnob,context:Context) {
         view.send=input
         view.song=track.identity
-        view.isEnabled=enabled
-        view.doubleValue=frame.position ?? 0
-        view.setAccessibilityLabel(orbitText("Parça konumu","Playback position"))
+        if view.isEnabled != enabled {view.isEnabled=enabled}
         let elapsed=PlaybackPosition.clock(frame.seconds ?? 0)
         let duration=PlaybackPosition.clock(frame.duration ?? 0)
+        guard view.spoken != elapsed+" / "+duration else {return}
+        view.spoken=elapsed+" / "+duration
+        view.doubleValue=frame.position ?? 0
+        view.setAccessibilityLabel(orbitText("Parça konumu","Playback position"))
         view.setAccessibilityValueDescription(elapsed+" / "+duration)
         view.toolTip=orbitText("Tıkla veya sürükle · ← / → 5 saniye","Click or drag · ← / → 5 seconds")
     }
