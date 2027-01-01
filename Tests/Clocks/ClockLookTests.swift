@@ -59,4 +59,23 @@ final class ClockLookTests: XCTestCase {
         XCTAssertEqual(FlapTurn.shade(1).upper, 0)
         XCTAssertEqual(FlapTurn.shade(1).lower, 0)
     }
+
+    // MARK: Words
+
+    /// The words light up as they are said. TEN stands in two rows, once for the minutes and once for the hour.
+    func testTheWordsLightUpInTheOrderOfTheSentence() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "GMT"))
+        let midnight = Date(timeIntervalSince1970: 1_798_761_600)
+        for english in [false, true] {
+            for minute in stride(from: 0, to: 1440, by: 5) {
+                let clock = WordReading(at: midnight + Double(minute * 60), english: english, calendar: calendar)
+                XCTAssertEqual(clock.order.map { $0.drop { $0 != " " }.dropFirst() }.joined(separator: " "), clock.phrase)
+                XCTAssertEqual(Set(clock.order).count, clock.order.count)
+            }
+        }
+        // 10:10
+        let ten = WordReading(at: midnight + 36_600, english: true, calendar: calendar)
+        XCTAssertEqual(ten.order.filter { $0.hasSuffix(" TEN") }, ["1 TEN", "7 TEN"])
+    }
 }
