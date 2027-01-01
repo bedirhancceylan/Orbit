@@ -309,12 +309,18 @@ struct WorkAwake: View {
         _assertion = StateObject(wrappedValue:assertion())
     }
 
-    private func label(_ minutes:Int) -> String {
-        minutes == 0 ? orbitText("Durdurana kadar","Until stopped") : OrbitFormat.current.minutes(minutes)
+    static func label(_ minutes:Int) -> String {
+        minutes == 0 ? orbitText("Durdurana kadar","Until stopped") : OrbitFormat.current.duration(minutes:minutes)
+    }
+    /// What the card does, above the time. A start that failed says so in the same place.
+    static func state(active:Bool,failed:Bool) -> String {
+        failed ? orbitText("Başlatılamadı","Couldn’t start") : active ? orbitText("Uyanık kalıyor","Staying awake") : orbitText("Uyanık tut","Keep awake")
     }
 
+    /// The time leads: how long it will be, or how much is left. While it runs there is nothing
+    /// to set, so the choice and the switch give way to words in the same places.
     var body: some View {
-        HStack(spacing:11) {
+        HStack(spacing:13) {
             Group {
                 if let image = Self.screen { Image(nsImage:image).resizable() }
                 else { Image(systemName:"display").resizable().scaledToFit() }
@@ -327,44 +333,31 @@ struct WorkAwake: View {
                         .workReading(assertion.active,numeric:false)
                         .allowsHitTesting(false)
                 }.accessibilityHidden(true)
-            VStack(alignment:.leading,spacing:7) {
-                Text(orbitText("Uyku seçenekleri","Sleep Controls"))
-                    .font(.system(size:17,weight:.semibold))
-                    .lineLimit(1).minimumScaleFactor(0.82)
-                HStack(spacing:8) {
-                    duration
-                    Spacer(minLength:0)
-                    if assertion.active && assertion.minutes == 0 {
-                        Image(systemName:"infinity").font(.system(size:17,weight:.semibold))
-                            .foregroundStyle(colors.accent)
-                            .accessibilityLabel(orbitText("Durdurana kadar","Until stopped"))
-                    } else if let end = assertion.end {
-                        Text(end,style:.timer).font(.system(size:17,weight:.semibold))
-                            .monospacedDigit().foregroundStyle(colors.accent)
-                            .lineLimit(1).fixedSize()
+            VStack(alignment:.leading,spacing:0) {
+                Text(Self.state(active:assertion.active,failed:assertion.failed))
+                    .font(.system(size:13,weight:assertion.failed ? .semibold : .medium))
+                    .foregroundStyle(assertion.failed ? colors.error : colors.detail).frame(height:17)
+                Group {
+                    if !assertion.active { duration }
+                    else if let end = assertion.end { Text(end,style:.timer).monospacedDigit().foregroundStyle(colors.accent) }
+                    else { Text(Self.label(0)).foregroundStyle(colors.accent) }
+                }.font(.system(size:28,weight:.bold)).lineLimit(1).minimumScaleFactor(0.6).frame(height:38,alignment:.leading)
+                Group {
+                    if assertion.active {
+                        Text(assertion.display ? orbitText("Ekran da açık kalıyor","Display stays on") : orbitText("Ekran uyuyabilir","Display may sleep"))
+                            .font(.system(size:13,weight:.medium)).foregroundStyle(colors.detail)
+                    } else {
+                        Toggle(isOn:$assertion.display) {
+                            Text(orbitText("Ekran da açık kalsın","Keep display on")).font(.system(size:13,weight:.medium)).foregroundStyle(colors.ink)
+                        }.toggleStyle(ScreenSwitch(colors:colors))
                     }
+                }.lineLimit(1).minimumScaleFactor(0.85).frame(height:24)
+                Spacer(minLength:0)
+                SleepControlAction(active:assertion.active,retry:assertion.failed) {
+                    guard enabled else { return }
+                    if assertion.active { assertion.stop() } else { assertion.start() }
                 }
-                Toggle(isOn:$assertion.display) {
-                    Text(orbitText("Ekran da açık kalsın","Keep display on"))
-                        .font(.system(size:13,weight:.medium))
-                        .foregroundStyle(assertion.active ? colors.detail : colors.ink)
-                        .lineLimit(2).fixedSize(horizontal:false,vertical:true)
-                }
-                .toggleStyle(ScreenSwitch(colors:colors))
-                .disabled(assertion.active)
-                HStack(spacing:5) {
-                    if assertion.failed {
-                        Text(orbitText("Başlatılamadı","Couldn’t start"))
-                            .font(.system(size:12,weight:.medium)).foregroundStyle(colors.error)
-                            .lineLimit(2).fixedSize(horizontal:false,vertical:true)
-                            .frame(maxWidth:.infinity,alignment:.leading)
-                    }
-                    SleepControlAction(active:assertion.active,retry:assertion.failed) {
-                        guard enabled else { return }
-                        if assertion.active { assertion.stop() } else { assertion.start() }
-                    }.frame(maxWidth:assertion.failed ? 108 : .infinity)
-                }.padding(.top,10)
-            }.frame(maxWidth:.infinity,alignment:.leading)
+            }.frame(maxWidth:.infinity,alignment:.leading).frame(height:130)
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
             .foregroundStyle(colors.ink)
             .onDisappear { assertion.stop() }
@@ -402,25 +395,21 @@ struct WorkAwake: View {
 
     @ViewBuilder private var duration: some View {
         let title = orbitText("Uyanık tut","Keep awake")
-        let locked = assertion.active || !enabled
         let choice = HStack(spacing:8) {
-            let prefix = assertion.active || assertion.minutes == 0 ? "" : title+" · "
-            Text(prefix+label(assertion.minutes)).lineLimit(1).font(.system(size:13,weight:.semibold)).monospacedDigit()
-            Image(systemName:"chevron.down").font(.system(size:10,weight:.bold)).accessibilityHidden(true)
-        }.foregroundStyle(assertion.active ? colors.detail : colors.ink)
-            .padding(.horizontal,9).frame(height:28)
-            .background(colors.plate,in:RoundedRectangle(cornerRadius:8,style:.continuous))
-        if locked {
+            Text(Self.label(assertion.minutes)).font(.system(size:28,weight:.bold)).monospacedDigit()
+            Image(systemName:"chevron.down").font(.system(size:12,weight:.bold)).foregroundStyle(colors.detail).accessibilityHidden(true)
+        }.foregroundStyle(colors.ink).contentShape(Rectangle())
+        if !enabled {
             choice.accessibilityElement(children:.combine).accessibilityLabel(title)
-                .accessibilityValue(label(assertion.minutes))
+                .accessibilityValue(Self.label(assertion.minutes))
         } else {
             Menu {
                 Picker(title,selection:$assertion.minutes) {
-                    ForEach(WorkAssertion.choices,id:\.self) { value in Text(label(value)).tag(value) }
+                    ForEach(WorkAssertion.choices,id:\.self) { value in Text(Self.label(value)).tag(value) }
                 }.labelsHidden()
             } label: { choice }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-            .accessibilityLabel(title).accessibilityValue(label(assertion.minutes)).help(title)
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+            .accessibilityLabel(title).accessibilityValue(Self.label(assertion.minutes)).help(title)
         }
     }
 }

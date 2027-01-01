@@ -199,4 +199,18 @@ final class AwakeSessionTests: XCTestCase {
         XCTAssertNil(fresh.end)
         XCTAssertEqual(fixture.acquired.count,2)
     }
+
+    /// The time leads on the card, and a start that macOS refused is said in the line above it.
+    @MainActor func testTheSleepCardNamesItsTimeAndState() {
+        let saved=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=saved}
+        OrbitLanguage.english=false
+        XCTAssertEqual(WorkAssertion.choices.map {WorkAwake.label($0)},["15 dk","30 dk","1 saat","2 saat","5 saat","Durdurana kadar"])
+        XCTAssertEqual(WorkAwake.state(active:false,failed:false),"Uyanık tut")
+        XCTAssertEqual(WorkAwake.state(active:true,failed:false),"Uyanık kalıyor")
+        XCTAssertEqual(WorkAwake.state(active:false,failed:true),"Başlatılamadı")
+        OrbitLanguage.english=true
+        XCTAssertEqual(WorkAssertion.choices.map {WorkAwake.label($0)},["15 min","30 min","1 h","2 h","5 h","Until stopped"])
+        XCTAssertEqual(WorkAwake.state(active:true,failed:false),"Staying awake")
+    }
 }
