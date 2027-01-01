@@ -245,7 +245,7 @@ public final class TimeCards {
             if(y<9||y>159||x<10||x>310)return false;
             if(onTopic(x,y))return true;
             if(Ink.active(this)&&!m.watch)return y>=104||x<=176&&y>=18;
-            return y>=111||x<=102&&y<98||x>=268&&m.watch||!m.watch&&y>=23&&y<=76;
+            return y>=111||x<=102&&y<98||!m.watch&&y>=23&&y<=76;
         }
         /** The place of the topic. Ring, time, icons and pills start outside it. */
         private boolean onTopic(int x,int y){
@@ -269,7 +269,6 @@ public final class TimeCards {
                 int place=Math.max(0,Math.min(5,(x-13)/49));return place==5?MORE:PRESET+place;
             }
             if (x<104) return TOGGLE;
-            if (x>=268&&m.watch) return RESET;
             return m.watch ? TOGGLE:EDIT;
         }
         @Override public String getToolTipText(MouseEvent e) {
@@ -372,7 +371,7 @@ public final class TimeCards {
                 g.fill(new Ellipse2D.Double(x+diameter*(1+Math.sin(angle))/2-3.5,
                     y+diameter*(1-Math.cos(angle))/2-3.5,7,7));
                 play(g,58,56);
-                text(g,time,112,m.focus?64:60,160,39,false,WHITE);
+                text(g,time,112,m.focus?64:60,m.watch?190:160,39,false,WHITE);
                 String label;
                 if (alarm.active()) label=Ui.t("Alarmı sustur");
                 else if (alarm.unavailable()) label=Ui.t("Ses aygıtı kullanılamıyor");
@@ -388,7 +387,7 @@ public final class TimeCards {
                 if (!m.watch) {
                     if (m.focus) topic(g,111,9,22,156,13,null);
                     else text(g,m.topic().isEmpty()?Ui.t("Zamanlayıcı"):m.topic(),113,24,186,13,false,MUTED);
-                } else icon(g,290,55);
+                }
                 text(g,label,113,m.focus?86:83,160,14,false,alarm.active()?accent:MUTED);
                 if (m.focus) {
                     for(int i=0;i<4;i++) {
@@ -487,13 +486,6 @@ public final class TimeCards {
         }
         private static void dots(Graphics2D g,double x,double y){
             g.setColor(WHITE);for(int i=-1;i<=1;i++)g.fill(new Ellipse2D.Double(x+6*i-1.9,y-1.9,3.8,3.8));
-        }
-        private void icon(Graphics2D g,int x,int y) {
-            g.setColor(new Color(255,255,255,pressed==RESET?90:hover==RESET?54:18));
-            g.fillOval(x-14,y-14,28,28);
-            g.setColor(WHITE);g.setStroke(new BasicStroke(1.4f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-            g.drawArc(x-6,y-6,12,12,85,-300);
-            g.drawPolyline(new int[]{x+2,x-1,x+2},new int[]{y-9,y-6,y-3},3);
         }
         void pill(Graphics2D g,int x,int w,String title,int cmd,boolean selected) {
             Color tint=m.watch?BLUE:m.focus?MINT:CardStyle.GOLD;
