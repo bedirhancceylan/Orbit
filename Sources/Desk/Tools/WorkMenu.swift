@@ -73,7 +73,7 @@ struct WorkMenu: View {
                 Image(systemName: "ellipsis").font(.system(size: size.symbol, weight: .medium)).foregroundStyle(WorkInk.white)
                     .frame(width: size.drawn, height: size.drawn).workPlate(over ? WorkInk.track : WorkInk.plate, height: size.drawn)
                     .opacity(shown || over || focused ? 1 : 0)
-                    .animation(CardLook.motion(.press, reduced: still || reduced), value: over)
+                    .animation(CardLook.motion(.press, reduced: still || reduced || WorkKeys.pressed), value: [shown, over])
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
             .widgetInput().onHover { over = $0 }
