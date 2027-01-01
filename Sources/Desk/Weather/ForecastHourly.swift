@@ -148,7 +148,7 @@ struct ForecastTrack:View {
                 let hour=plot.nearest(tap.location.x) ?? 0
                 selection=selection == hour ? 0:hour
             })
-            .focusable(true,interactions:.edit).focusEffectDisabled().focused($focused).takesKeys()
+            .focusable(true,interactions:.edit).focusEffectDisabled().focused($focused).takesKeys($focused)
             .keyboardMark($ring,focused:focused)
             .onKeyPress(keys:[.leftArrow,.rightArrow,.home,.end]) {press in
                 switch press.key {
