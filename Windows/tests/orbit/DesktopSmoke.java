@@ -145,6 +145,13 @@ public final class DesktopSmoke {
         for(var place:asked)check(screen.contains(place),"Update notice off the screen at "+place);
         check(screen.contains(small)&&large.height>small.height&&large.y+large.height==small.y+small.height&&large.x==small.x,"Update notice from "+small+" to "+large);
         step(made[0]::close);
+        // 1366 × 768 at 125 %, and 1920 × 1080 at 200 %. What does not fit is left out, and the heading never is.
+        for(int room:new int[]{566,492}){
+            var low=new Rectangle(screen.x,screen.y+40,screen.width,room);
+            step(()->{made[0]=new ReleaseNotice("4.4.0 (120)",()->{},()->{},ReleaseNews::included){@Override Rectangle area(){return low;}};made[0].setVisible(true);made[0].list(ReleaseNews.included());});
+            step(()->check(low.contains(made[0].getBounds())&&made[0].getHeight()>room*2/3,"Update notice "+made[0].getBounds()+" in "+low));
+            step(made[0]::close);
+        }
     }
     /** The system moves a window a little after it was asked to, and until then the window can report a place that it has left. */
     private static Rectangle arrived(Window window,java.util.List<Rectangle> asked) throws Exception {

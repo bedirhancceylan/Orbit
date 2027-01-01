@@ -95,10 +95,12 @@ class ReleaseNotice extends JWindow {
         setContentPane(card);
         pack();settle();
     }
+    /** The screen without the taskbar. */
+    Rectangle area(){return GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();}
     /** Grows upwards from the corner next to the clock. Size and place change in one step, or the window would
      * stand below the edge of the screen until the second one arrives. */
     private void settle(){
-        Rectangle area=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();int height=getPreferredSize().height;
+        Rectangle area=area();int height=getPreferredSize().height;
         setBounds(area.x+area.width-WIDTH-16,area.y+area.height-height-16,WIDTH,height);
         validate();repaint();
     }
@@ -138,6 +140,8 @@ class ReleaseNotice extends JWindow {
             row.setAlignmentX(LEFT_ALIGNMENT);rows.add(row);
         }
         news.add(rows);news.setVisible(true);
+        // Fewer of them fit on a low or strongly enlarged screen. The heading stays in sight.
+        while(rows.getComponentCount()>1&&getPreferredSize().height>area().height-32)rows.remove(rows.getComponentCount()-1);
         settle();
     }
 }
