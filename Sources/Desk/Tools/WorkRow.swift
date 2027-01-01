@@ -101,11 +101,12 @@ struct WorkRows<Item: Identifiable, Row: View>: View {
                         .workWave(there, place, of: visible).transition(.opacity)
                 }
             }.scrollTargetLayout().padding(.horizontal, 6)
-            .animation(CardLook.motion(.change, reduced: quiet), value: items.map(\.id))
         }
         .onAppear { there = true }
         .scrollTargetBehavior(.viewAligned).scrollDisabled(!more).scrollIndicators(more ? .automatic : .never)
         .frame(height: Self.room(min(visible, items.count), height: height, gap: gap)).padding(.horizontal, -6)
+        // The list becomes lower together with its rows.
+        .animation(CardLook.motion(.change, reduced: quiet), value: items.map(\.id))
         .widgetInput(scrollOnly: true)
     }
 }
