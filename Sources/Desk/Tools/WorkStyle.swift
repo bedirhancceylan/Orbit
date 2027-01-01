@@ -79,7 +79,7 @@ struct WorkButton:View {
         return over && size != .classic ? WorkInk.track:plate
     }
     var body:some View {
-        Button(action:action) {
+        Button {if !busy {action()}} label:{
             HStack(spacing:5) {
                 if busy {ProgressView().controlSize(size == .small ? .mini:.small).frame(width:16,height:16)}
                 else if let symbol {
@@ -96,7 +96,7 @@ struct WorkButton:View {
                 }
                 .frame(minWidth:size.side,minHeight:size.side).contentShape(Capsule())
                 .animation(still || reduced ? nil:.easeOut(duration:0.12),value:over)
-        }.buttonStyle(ClockPressure()).disabled(busy).accessibilityLabel(title)
+        }.buttonStyle(ClockPressure()).keyboardRest(busy).accessibilityLabel(title)
             .help(hint ?? (automatic ? title+" · "+orbitText("15 dakikada bir","every 15 minutes"):title))
             .onHover {over=$0}
     }

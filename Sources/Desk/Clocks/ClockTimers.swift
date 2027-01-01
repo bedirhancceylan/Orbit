@@ -89,7 +89,7 @@ extension ClockTile {
     func startButton(_ accent:Color,size:CGFloat=WidgetSize.buttonHeight)->some View {
         button(run.running ? "pause.fill":"play.fill",
                run.running ? orbitText("Duraklat","Pause"):run.offset>0 ? orbitText("Sürdür","Resume"):orbitText("Başlat","Start"),
-               color:C.black,fill:accent,size:size,toggleRun)
+               color:C.black,fill:accent,size:size,toggleRun).focused($spot,equals:.start)
     }
 
     private func exportLaps(_ laps:ClockLaps) {
@@ -111,11 +111,11 @@ extension ClockTile {
     static func canReset(_ run:ClockRun,_ laps:ClockLaps)->Bool {run.running || run.offset>0 || !laps.totals.isEmpty}
     /// The time and the buttons keep their places. The first lap only takes the place of the ruler at the bottom.
     func stopwatch()->some View {
-        let laps=ClockLaps(tile.options["laps"] ?? ""),empty=laps.totals.isEmpty
+        let laps=ClockLaps(tile.options["laps"] ?? ""),empty=laps.totals.isEmpty,resets=Self.canReset(run,laps)
         return VStack(alignment:.leading,spacing:0) {
             ZStack {
                 if let notice {
-                    WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id)
+                    WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id).focused($spot,equals:.undo)
                 } else {
                     HStack {
                         Text(orbitText("Kronometre","Stopwatch")).clockType(16,C.gray,.medium)
@@ -131,7 +131,7 @@ extension ClockTile {
             }.frame(height:64).padding(.top,4)
             HStack(spacing:9) {
                 startButton(C.ice,size:40)
-                if Self.canReset(run,laps) {button("arrow.counterclockwise",orbitText("Sıfırla","Reset"),size:40,resetRun)}
+                if resets {button("arrow.counterclockwise",orbitText("Sıfırla","Reset"),size:40,resetRun).focused($spot,equals:.reset)}
                 Spacer()
                 if run.running {
                     Button {
@@ -156,6 +156,7 @@ extension ClockTile {
                 }
             }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottom).workChange(empty)
         }
+        .keyboardPass($spot,when:[resets,notice==nil]) {$0.stopwatch(canReset:resets,notice)}
         .alert(orbitText("CSV kaydedilemedi","Couldn’t save CSV"),
                isPresented:Binding(get:{exportError != nil},set:{if !$0 {exportError=nil}})) {
             Button(orbitText("Tamam","OK")) {exportError=nil}

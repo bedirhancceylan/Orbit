@@ -307,13 +307,13 @@ private struct InkMusic:View {
                         case .seek(let fraction):player.seek(fraction,identity:track.identity)
                         default:break
                         }
-                    }.disabled(player.pending)
+                    }.environment(\.inkResting,player.pending)
                 }
             } else if player.link == .changing {
                 // A song that streams takes a moment. The card keeps its shape.
                 InkMotion(state:.music(player.link.note ?? "",tile.musicSource?.rawValue ?? "",playing:true,position:nil,canSeek:false),visible:visible){event in
                     if case .previous=event {player.send(.back)} else if case .next=event {player.send(.next)}
-                }.disabled(player.pending)
+                }.environment(\.inkResting,player.pending)
             } else if let issue=player.issue,let source=tile.musicSource {
                 InkSurface(state:.empty(.music,issue.reason(source),action:issue.remedy(source))){_ in player.resolve()}
             } else {

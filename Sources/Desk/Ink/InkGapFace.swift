@@ -836,13 +836,18 @@ struct InkGapFace:View {
             Image(systemName:step<0 ? "minus":"plus").font(.system(size:13,weight:.medium))
                 .frame(width:GapTopicPill.step,height:36).contentShape(Rectangle())
                 .foregroundStyle(enabled ? colors.text:colors.ruler)
-        }.disabled(!enabled).accessibilityLabel(step<0 ? orbitText("Bir dakika azalt","Decrease by one minute"):orbitText("Bir dakika artır","Increase by one minute"))
+        }.keyboardRest(!enabled,dim:1).accessibilityLabel(step<0 ? orbitText("Bir dakika azalt","Decrease by one minute"):orbitText("Bir dakika artır","Increase by one minute"))
     }
 
     private func primary(_ text:String,icon:String?=nil,link:Bool=false,width:CGFloat=119,enabled:Bool=true,action:@escaping ()->Void) -> some View {
         HStack(spacing:0) {
             if width==119 {Spacer(minLength:0)}
-            Button(action:action) {
+            Button {
+                let held=primaryFocus
+                action()
+                // Its answer often puts the next step in this place, as another button.
+                if held {DispatchQueue.main.async {primaryFocus=true}}
+            } label:{
                 HStack(spacing:link ? 4:7) {
                     if let icon {Image(systemName:icon).font(.system(size:13,weight:.semibold))}
                     Text(text).font(.system(size:text.count>13 || (link && text.count>10) ? 13:15,weight:.semibold))

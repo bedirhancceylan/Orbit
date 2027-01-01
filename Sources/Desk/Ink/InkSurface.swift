@@ -130,6 +130,7 @@ struct InkSurface: View {
     var action:(InkAction)->Void = {_ in}
     @Environment(\.inkShowcaseActive) private var active
     @Environment(\.inkLiveTransitions) private var transitions
+    @Environment(\.inkResting) private var resting
     @State private var revealed=Set<Int>()
     @State private var hoveredQuota:Int?
     private var showRecordLayer:Bool {
@@ -153,7 +154,7 @@ struct InkSurface: View {
             Image(systemName:icon).font(.system(size:18,weight:.bold)).foregroundStyle(fg)
                 .frame(width:width,height:36).background(bg,in:Capsule())
                 .frame(minWidth:44,minHeight:44).contentShape(Rectangle())
-        }.accessibilityLabel(title).help(title).position(x:x,y:y)
+        }.keyboardRest(resting).accessibilityLabel(title).help(title).position(x:x,y:y)
     }
     // Compensate for the folded petal radius in the supplied artwork.
     // Progress still comes directly from the same clock as the countdown.

@@ -67,6 +67,7 @@ struct PersonalPlayer: View {
     @ObservedObject private var player: PersonalMusicSession
     @State private var visible = false
     @State private var client = UUID()
+    @FocusState private var focused: PersonalMusicCommand?
 
     init(tile: Tile) { self.tile = tile; player = tile.musicSession }
 
@@ -77,7 +78,7 @@ struct PersonalPlayer: View {
             if example {icon}
             else {
                 Button {player.send(command)} label:{icon}
-                    .buttonStyle(.plain).accessibilityLabel(title).help(title)
+                    .buttonStyle(.plain).keyboardRest(player.pending).focused($focused,equals:command).accessibilityLabel(title).help(title)
             }
         }
     }
@@ -158,7 +159,7 @@ struct PersonalPlayer: View {
             button(track.playing ? "pause.fill" : "play.fill",track.playing ? orbitText("Duraklat","Pause") : orbitText("Oynat","Play"),.play)
             Spacer(minLength:0)
             button("forward.fill",orbitText("Sonraki","Next"),.next)
-        }.disabled(player.pending)
+        }
     }
 
     @ViewBuilder private func controls(_ track: PersonalMusicTrack, _ source: PersonalMusicSource) -> some View {
@@ -206,7 +207,7 @@ struct PersonalPlayer: View {
             ProgressView().controlSize(.small)
             Spacer(minLength:0)
             button("forward.fill",orbitText("Sonraki","Next"),.next)
-        }.disabled(player.pending)
+        }
     }
 
     private var record:some View {
@@ -256,7 +257,10 @@ struct PersonalPlayer: View {
         Group {
             if MusicPresentation(CatalogEntry(tile)) == .cassette {cassette}
             else {record}
-        }.foregroundStyle(tile.finish == .pearl && tile.panel == nil ? Color.black:Color.white)
+        }
+        // Between two songs other buttons with the same meaning stand in these places.
+        .keyboardPass($focused,when:player.link == .changing) {$0}
+        .foregroundStyle(tile.finish == .pearl && tile.panel == nil ? Color.black:Color.white)
             .background {
                 if !example {
                     let workspace=NSWorkspace.shared.notificationCenter

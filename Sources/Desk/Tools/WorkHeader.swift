@@ -31,6 +31,18 @@ struct WorkNotice: Identifiable {
     }
 }
 
+/// Where the keyboard is at the top of a tool card. The menu that took something away makes room for the button that
+/// brings it back, and that one for the menu.
+enum WorkHeaderSpot: Hashable {
+    case controls, notice
+    func next(_ notice: WorkNotice?) -> Self? {
+        switch self {
+        case .controls: notice?.button == nil ? nil : .notice
+        case .notice: notice == nil ? .controls : nil
+        }
+    }
+}
+
 /// The top of a tool card: a name, a detail and at most two round buttons.
 /// 32 points high, with a detail 36, on a wide card without buttons 28.
 struct WorkHeader<Trailing: View>: View {
@@ -49,6 +61,7 @@ struct WorkHeader<Trailing: View>: View {
     var hint: String?
     @Binding var notice: WorkNotice?
     @ViewBuilder var trailing: () -> Trailing
+    @FocusState private var spot: WorkHeaderSpot?
     @Environment(\.workStill) private var still
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.workWide) private var wide
@@ -73,7 +86,7 @@ struct WorkHeader<Trailing: View>: View {
     var body: some View {
         ZStack {
             if let notice {
-                WorkNoticeLine(notice: notice) { self.notice = nil }.id(notice.id).transition(.opacity)
+                WorkNoticeLine(notice: notice) { self.notice = nil }.id(notice.id).focused($spot, equals: .notice).transition(.opacity)
             } else {
                 HStack(spacing: 8) {
                     if let open {
@@ -82,11 +95,12 @@ struct WorkHeader<Trailing: View>: View {
                         name.help(hint ?? title).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                     }
                     trailing()
-                }.transition(.opacity)
+                }.focused($spot, equals: .controls).transition(.opacity)
             }
         }
         .frame(height: height)
         .animation(still || reduced ? nil : .easeOut(duration: 0.18), value: notice?.id)
+        .keyboardPass($spot, when: notice?.id) { $0.next(notice) }
     }
     private var name: some View {
         VStack(alignment: .leading, spacing: 2) {
