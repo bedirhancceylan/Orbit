@@ -12,6 +12,8 @@ import java.util.*;
 final class ReleaseNews {
     private ReleaseNews(){}
     static final String TEXT="""
+        Windows’ta kronometrenin tur listesi açıkken toplam süre listenin üstünde akmaya devam ediyor | On Windows, the stopwatch keeps its total running above the list while you look at your laps
+        Windows’ta aylık harcamada oklarla önceki aylara geçebilir, unuttuğun gideri o aya ekleyebilirsin | On Windows, use the arrows in monthly spending to open earlier months and add what you forgot there
         Mac’te Sıradaki ve teslimler, seçtiğin kaydı o bitene kadar gösteriyor ve nereden geldiğini ipucunda söylüyor | On the Mac, Upcoming & Deadlines stays on the entry you chose until it ends, and its tooltip names the source
         Mac’te mola hatırlatıcısında Molayı aldım dediğin anda o molanın yeni süresi başlıyor | On the Mac, Break taken in Break Reminder starts that break’s next interval right away
         Mac’te Time Machine kartı, yedek diski hiç seçilmemişse bunu açıkça yazıyor | On the Mac, the Time Machine card says so when no backup disk was ever chosen
