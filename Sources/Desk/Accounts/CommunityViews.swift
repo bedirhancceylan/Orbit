@@ -40,7 +40,11 @@ struct CommunitySheet:View {
     @Environment(\.colorScheme) private var scheme
     var standalone=false
     private func dismissSheet(){
-        if standalone {desk.closeCardPanel()}
+        if standalone {
+            let panel=desk.cardPanel
+            desk.closeCardPanel()
+            panel?.restoreCaller()
+        }
         else {desk.socialVisible=false}
     }
     @State private var privateAccount=false

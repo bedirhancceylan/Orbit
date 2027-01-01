@@ -212,6 +212,18 @@ final class DeskKeysTests:XCTestCase {
             XCTAssertEqual(returned,1)
         }
     }
+    @MainActor func testEscOnTheSettingsOfACardGivesTheKeysBack() throws {
+        try card(navigation:false) {first,_ in
+            let desk=try XCTUnwrap(first.desk)
+            desk.showCardPanel(first.tile)
+            let panel=try XCTUnwrap(desk.cardPanel)
+            guard panel.isKeyWindow else{desk.closeCardPanel();throw XCTSkip("No window of this process gets the keys here")}
+            panel.cancelOperation(nil)
+            RunLoop.main.run(until:Date()+0.1)
+            XCTAssertNil(desk.cardPanel)
+            XCTAssertEqual(returned,1)
+        }
+    }
     @MainActor func testTheFirstClickAfterAnotherAppReadsTheCardsAgain() {
         let file=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let desk=Desktop(file:LayoutFile(url:file))
