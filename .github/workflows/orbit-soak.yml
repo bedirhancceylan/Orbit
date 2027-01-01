@@ -1,0 +1,15 @@
+# Does a run with a failed trial still end well?
+name: Orbit probe
+on:
+  push:
+    branches: ['check/**']
+    paths: ['.github/measure/**']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 2
+    steps:
+      - run: exit 1
