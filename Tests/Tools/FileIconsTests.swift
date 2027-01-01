@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 import AppKit
 @testable import Desk
 
@@ -58,11 +59,25 @@ final class FileIconsTests:XCTestCase {
         let slow=Task {await FileIcons.draw(key,on:line) {gate.wait();return Self.dot()}}
         try? await Task.sleep(for:.milliseconds(100))
         XCTAssertTrue(line.busy,"It has stepped aside and is still on its way")
+        XCTAssertFalse(line.moving,"Nothing else is due")
+        XCTAssertEqual(line.overdue.count,1)
         gate.signal()
         _=await slow.value
         // The line is told right after the answer.
         for _ in 0..<50 where line.busy {try? await Task.sleep(for:.milliseconds(5))}
         XCTAssertFalse(line.busy)
+    }
+
+    /// On one Mac a single dead request held up every later picture for five seconds.
+    @MainActor func testADeadIconHoldsUpOnePictureOnly() throws {
+        let gate=DispatchSemaphore(value:0),size=CGSize(width:20,height:20)
+        defer {gate.signal()}
+        FileIcons.line.add {gate.wait()}
+        _=try CardSheetTests.image(Color.red,size)
+        XCTAssertFalse(FileIcons.line.overdue.isEmpty)
+        let start=ContinuousClock.now
+        for _ in 0..<4 {_=try CardSheetTests.image(Color.red,size)}
+        XCTAssertLessThan(ContinuousClock.now-start,.seconds(4))
     }
 
     /// A dead service costs four threads and not one for every icon.
