@@ -188,17 +188,20 @@ struct WorkSecret:View {
                         .foregroundStyle(WorkInk.gold).privacySensitive()
                 }
             }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
-            HStack(spacing:6) {
+            // The length and a new password stand on the left, so a longer word in the last button moves nothing.
+            HStack(spacing:0) {
                 HStack(spacing:0) {
                     step("minus",orbitText("Kısalt","Shorter"),-1)
                     Text(Self.count(length)).workType(13,WorkInk.white,.semibold,minimum:0.85).monospacedDigit().frame(maxWidth:.infinity)
                     step("plus",orbitText("Uzat","Longer"),1)
-                }.frame(width:132,height:32).background(WorkInk.plate,in:Capsule())
+                }.frame(width:130,height:32).background(WorkInk.plate,in:Capsule())
+                if !secret.isEmpty {
+                    WorkButton(orbitText("Yeni parola üret","Generate a new one"),symbol:"arrow.clockwise",iconOnly:true,size:.regular,action:generate).padding(.leading,6)
+                }
                 Spacer(minLength:0)
                 if secret.isEmpty {
                     WorkButton(orbitText("Üret","Generate"),WorkInk.gold,symbol:"key",size:.regular,action:generate)
                 } else {
-                    WorkButton(orbitText("Yeni parola üret","Generate a new one"),symbol:"arrow.clockwise",iconOnly:true,size:.regular,action:generate)
                     WorkButton(Self.copyTitle(copied==true ? true:nil),copied==true ? WorkInk.mint:WorkInk.gold,symbol:copied==true ? "checkmark":"doc.on.doc",size:.regular) {
                         guard !secret.isEmpty else{return}
                         copied=workCopyConfirmed(secret,privateText:true)
