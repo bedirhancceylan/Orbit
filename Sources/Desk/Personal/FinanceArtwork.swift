@@ -13,18 +13,13 @@ enum FinanceTone {
         case .unchanged: return .rgb(0xa6cdff)
         }
     }
-    /// The same colour as text, dark enough for the light finish.
+    /// For both finishes. The sign and the arrow say the same without a colour.
     var ink: Color {
-        let light: Int, dark: Int
         switch self {
-        case .positive: (dark, light) = (0x6df8be, 0x096b58)
-        case .negative: (dark, light) = (0xff8c95, 0xb3303f)
-        case .unchanged: (dark, light) = (0xa6cdff, 0x2f5f9e)
+        case .positive: return WorkInk.mint
+        case .negative: return WorkInk.ember
+        case .unchanged: return WorkInk.gray
         }
-        return Color(nsColor: NSColor(name: nil) { appearance in
-            let value = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
-            return NSColor(srgbRed: CGFloat(value >> 16) / 255, green: CGFloat(value >> 8 & 255) / 255, blue: CGFloat(value & 255) / 255, alpha: 1)
-        })
     }
     var symbol: String {
         switch self {

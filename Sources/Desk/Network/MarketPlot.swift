@@ -20,7 +20,7 @@ struct MarketPlot {
 
     let size: CGSize
     let samples: [PriceSample]
-    let points: [CGPoint]
+    private(set) var points: [CGPoint]
     /// The first sample of the 24 hours that a crypto percent covers.
     let start: Int?
     /// Height of the previous close.
@@ -90,6 +90,38 @@ struct MarketPlot {
         guard !points.isEmpty else { return nil }
         guard let index else { return points.count - 1 }
         return min(points.count - 1, max(0, index + way))
+    }
+
+    // MARK: Motion
+
+    /// The height of the line at a place on the card. A gap has none.
+    func height(at x: CGFloat) -> CGFloat? {
+        for run in runs {
+            guard let after = run.first(where: { points[$0].x >= x }) else { continue }
+            let end = points[after]
+            if end.x == x { return end.y }
+            guard after > run.lowerBound else { return nil }
+            let begin = points[after - 1]
+            return begin.y + (end.y - begin.y) * (x - begin.x) / (end.x - begin.x)
+        }
+        return nil
+    }
+    /// The end of the line while it draws itself, from 0 at the first sample to 1 at the last. Nothing above a gap.
+    func tip(_ share: Double) -> CGPoint? {
+        guard let first = points.first, let last = points.last else { return nil }
+        guard share < 1 else { return last }
+        let x = first.x + (last.x - first.x) * CGFloat(max(0, share))
+        return height(at: x).map { CGPoint(x: x, y: $0) }
+    }
+    /// The same samples on their way from the heights of another line. Only heights travel, so no sample ever stands at
+    /// another time, and one that had nothing behind it begins at its goal.
+    func coming(from former: [CGFloat?], _ share: Double) -> MarketPlot {
+        guard share < 1, former.count == points.count else { return self }
+        var plot = self
+        for (index, y) in former.enumerated() {
+            if let y { plot.points[index].y = y + (points[index].y - y) * CGFloat(share) }
+        }
+        return plot
     }
 
     /// Highest, lowest and the previous close. A label that would touch the

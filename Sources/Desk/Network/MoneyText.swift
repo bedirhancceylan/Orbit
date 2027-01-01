@@ -68,6 +68,16 @@ enum MoneyText {
     static func isTooLong(_ input: String) -> Bool { input.count > 15 || input.filter(\.isNumber).count > 10 }
     static func size(_ input: String) -> CGFloat { input.filter(\.isNumber).count > 8 ? 28 : 34 }
 
+    /// The way to a number while its card arrives. Every digit counts in its own place, so the text keeps its width and
+    /// nothing beside it moves.
+    static func counted(_ text: String, _ share: Double) -> String {
+        guard share < 1 else { return text }
+        return String(text.map { sign -> Character in
+            guard sign.isASCII, let digit = sign.wholeNumberValue else { return sign }
+            return Character(String(Int(Double(digit) * max(0, share))))
+        })
+    }
+
     /// BTC-USD is priced in USD.
     static func unit(_ pair: String) -> String? {
         let parts = pair.split(separator: "-", omittingEmptySubsequences: false)
