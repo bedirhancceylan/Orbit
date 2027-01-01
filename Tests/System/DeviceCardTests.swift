@@ -84,6 +84,32 @@ final class DeviceCardTests: XCTestCase {
         }
     }
 
+    @MainActor func testCompactDeviceReadingsAlignWithoutHelpFromTheRefreshButton() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        let devices: [MeterReadings.Device] = [
+            .init(name: "Hub", details: "USB Hub · 1.5 Mb/s", icon: .hub),
+            .init(name: "Harici ekran", details: "3840 × 2160", icon: .display),
+            .init(name: "Keyboard", details: "USB", icon: .usb),
+            .init(name: "External SSD Archive with a very long volume name", details: "", icon: .disk,
+                  fresh: true, free: 1_340_000_000_000)
+        ]
+        let size = WidgetSize.square
+        // Exclude the header and render one row at a time so no other row can supply the right edge.
+        let body = CGSize(width: size.size.width, height: size.height - 48)
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            for device in devices {
+                var data = MeterReadings()
+                data.devices = [device]
+                let card = panel(SensorPanel(id: .devices, data: data, refresh: {}), size)
+                let ink = try CardMotionTests.ink(card.frame(height: body.height, alignment: .bottom).clipped(), body)
+                XCTAssertEqual(ink.minX, CardLook.inset, accuracy: 2, "\(device.name) left \(english)")
+                XCTAssertEqual(body.width - ink.maxX, CardLook.inset, accuracy: 2, "\(device.name) right \(english)")
+            }
+        }
+    }
+
     /// Only the name of the card has an edge here. The two inputs stand in the middle of their halves.
     @MainActor func testTheInputsKeepTheirDistanceToTheEdge() throws {
         let previous = OrbitLanguage.snapshot

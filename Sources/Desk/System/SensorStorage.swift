@@ -442,16 +442,14 @@ struct SensorDevices: View {
             if compact {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).cardText(.title, p.text).truncationMode(.middle)
-                    if let value { Text(value).cardText(.label, p.sub) }
-                }
-                Spacer(minLength: 0)
-                if row.fresh { fresh.transition(.opacity) }
+                    if row.fresh { fresh.transition(.opacity) }
+                }.frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text(name).cardText(.label, p.text).truncationMode(.middle)
                 if row.fresh { fresh.transition(.opacity) }
                 Spacer(minLength: 0)
-                if let value { Text(value).cardText(.label, p.sub).layoutPriority(1) }
             }
+            if let value { Text(value).cardText(.label, p.sub).layoutPriority(1) }
         }
         .frame(height: side).animation(CardLook.motion(.change, reduced: reduced), value: row.fresh)
         .accessibilityElement(children: .combine)
