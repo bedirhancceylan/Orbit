@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import Desk
 
@@ -50,6 +51,58 @@ final class ReelTests: XCTestCase {
         }
         XCTAssertEqual(TapeGeometry(0).right.radius,TapeGeometry.hub)
         XCTAssertEqual(TapeGeometry(1).left.radius,TapeGeometry.hub)
+    }
+
+    /// Pulled it is the exact tangent. Without a pull it hangs towards the reel, by little and only between reel and roller.
+    func testTheTapeTightensToItsTangent() {
+        for p in stride(from:0.0,through:1,by:0.1) {
+            let pair=TapeGeometry(p)
+            for g in [pair.left,pair.right] {
+                func off(_ slack:Double)->Double {
+                    let bow=TapeRoute.bow(g,slack)
+                    return (bow.x-g.contact.x)*g.normal.x+(bow.y-g.contact.y)*g.normal.y
+                }
+                XCTAssertEqual(off(0),0,accuracy:1e-9)
+                // The tape itself goes half as far as the point that bends it.
+                XCTAssertEqual(off(TapeRoute.rest)/2,-TapeRoute.rest,accuracy:1e-9)
+            }
+            XCTAssertEqual(TapeRoute(geometry:pair,slack:0).path(in:.zero).boundingRect.maxY,TapeGeometry.rail,accuracy:0.01)
+        }
+    }
+
+    /// Play and pause are one shape with the same place at both ends and at every moment between them.
+    func testPlayTurnsIntoPauseInItsPlace() {
+        let place=CGRect(x:3,y:5,width:15,height:18)
+        func mark(_ bars:Double)->Path {PlayMark(bars:bars).path(in:place)}
+        XCTAssertEqual(mark(0).boundingRect,place)
+        XCTAssertTrue(mark(0).contains(CGPoint(x:place.midX,y:place.midY)))
+        XCTAssertFalse(mark(0).contains(CGPoint(x:place.maxX-1,y:place.minY+2)))
+        XCTAssertFalse(mark(1).contains(CGPoint(x:place.midX,y:place.midY)),"Two bars with room between them")
+        XCTAssertTrue(mark(1).contains(CGPoint(x:place.maxX-3,y:place.minY+2)))
+        for step in 0...20 {
+            let box=mark(Double(step)/20).boundingRect
+            XCTAssertEqual(box.midY,place.midY,accuracy:1e-6)
+            XCTAssertTrue(place.insetBy(dx:-0.01,dy:-0.01).contains(box))
+        }
+    }
+
+    /// What begins or ends gets every frame of the display. An even turn has no end and takes the frames of a scene.
+    func testOnlyABeginningAndAnEndHurry() {
+        var view=deck(sample(76,playing:true))
+        XCTAssertTrue(view.needsFrames)
+        XCTAssertFalse(view.hurries)
+        view.step(at:t(1))
+        view.observe(sample(77,at:1),pending:false,rejected:false,visible:true,reduced:false,at:t(1))
+        XCTAssertTrue(view.hurries,"The reels run out")
+        view.step(at:t(1.6));view.step(at:t(1.7))
+        XCTAssertFalse(view.hurries)
+        view.observe(sample(77,playing:true,at:3),pending:false,rejected:false,visible:true,reduced:false,at:t(3))
+        XCTAssertTrue(view.hurries,"The motor starts")
+        view.step(at:t(3.5))
+        XCTAssertTrue(view.needsFrames)
+        XCTAssertFalse(view.hurries)
+        view.input(.press(0.9),identity:sample().identity,at:t(4))
+        XCTAssertTrue(view.hurries,"A hand winds")
     }
 
     func testDragReversesAtFirstNegativeDeltaAndReleasesOnce() throws {

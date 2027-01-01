@@ -408,7 +408,7 @@ final class CardStateTests: XCTestCase {
                 ] as [(String, String, String, CGImage?, PersonalMusicIssue?)] {
                     let tile = Tile(record)
                     try await session(tile, title, artist, cover: image, then: issue)
-                    cells.append((name + ", " + state, AnyView(PersonalPlayer(tile: tile).scaleEffect(record.kind == .music ? 0.94 : WidgetSize.sheetZoom)
+                    cells.append((name + ", " + state, AnyView(PersonalPlayer(tile: tile).scaleEffect(record.kind == .music ? 1 : WidgetSize.sheetZoom)
                         .frame(width: 320, height: 168).background(Color.rgb(0x1a1013)))))
                 }
             }
@@ -428,7 +428,7 @@ final class CardStateTests: XCTestCase {
                 paint(context)
                 let tile = Tile(Record(kind: .music))
                 try await session(tile, "Sunlit", "Mira West", cover: context.makeImage())
-                cells.append(("Cover, " + name, AnyView(PersonalPlayer(tile: tile).scaleEffect(0.94).frame(width: 320, height: 168).background(Color.rgb(0x1a1013)))))
+                cells.append(("Cover, " + name, AnyView(PersonalPlayer(tile: tile).frame(width: 320, height: 168).background(Color.rgb(0x1a1013)))))
             }
             try export("music-" + (english ? "en" : "tr"), columns: 4, cell: WidgetSize.wide.size, cells)
         }
