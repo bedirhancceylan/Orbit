@@ -135,6 +135,56 @@ final class CardRulerTests: XCTestCase {
         try leaveAndReturn(helper, folder: folder)
     }
 
+    /// The usage card on "Now" and on "Last minute", above a neighbour at the usual distance.
+    @MainActor func testBothTabsOfTheUsageCardKeepTheWindowAndTheNeighbour() throws {
+        guard let path = ProcessInfo.processInfo.environment["ORBIT_RULER"] else { throw XCTSkip("Set ORBIT_RULER to measure every card on a disposable Mac.") }
+        let folder = URL(fileURLWithPath: path, isDirectory: true), files = FileManager.default
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        _ = NSApplication.shared.setActivationPolicy(.accessory)
+        let home = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try files.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: home) }
+        let url = home.appendingPathComponent("layout.json"), room = try XCTUnwrap(NSScreen.screens.first).visibleFrame
+        let above = Record(kind: .system, origin: CGPoint(x: room.minX + 120, y: room.minY + 160 + 180), locked: false)
+        let under = Record(kind: .clock, origin: CGPoint(x: room.minX + 120, y: room.minY + 160), locked: false)
+        try LayoutFile(url: url).save([above, under], preferences: .init())
+        let desk = Desktop(file: LayoutFile(url: url))
+        desk.restore()
+        defer { close(desk) }
+        let usage = try XCTUnwrap(desk.panels[above.id]), neighbour = try XCTUnwrap(desk.panels[under.id])
+        @MainActor func measured() -> Bool { usage.tile.meterSession.snapshot?.system.contains { $0.number != nil } == true }
+        let end = Date.now + 10
+        while !measured(), Date.now < end { RunLoop.main.run(until: .now + 0.1) }
+        XCTAssertTrue(measured(), "The card never got a reading")
+        let frame = usage.frame, other = neighbour.frame, zoom = frame.width / 320
+        XCTAssertEqual(frame.minX, other.minX)
+        XCTAssertEqual(frame.minY - other.maxY, 12, accuracy: 0.5)
+        var rows = ["tab\twindow\tvisible\tcorner residue\troundness\tneighbour"]
+        for (name, x) in [("now", CGFloat(168)), ("minute", CGFloat(256))] {
+            // The middle of one half of the switch at the top of the card.
+            let place = CGPoint(x: x * zoom, y: frame.height - 31 * zoom)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                usage.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                                 windowNumber: usage.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            }
+            RunLoop.main.run(until: .now + 0.5)
+            let file = folder.appendingPathComponent("usage-" + name + ".png")
+            let picture = try shot(usage, radius: usage.tile.cardRadius * usage.tile.scale, to: file)
+            // Beside the words of the right half: light when it is chosen.
+            let bitmap = try XCTUnwrap(NSBitmapImageRep(data: Data(contentsOf: file)))
+            let half = bitmap.colorAt(x: Int(217 * zoom * picture.scale), y: Int(31 * zoom * picture.scale))?.brightnessComponent ?? 0
+            XCTAssertEqual(half > 0.6, name == "minute", "The tab did not change")
+            XCTAssertEqual(usage.frame, frame, name)
+            XCTAssertEqual(neighbour.frame, other, name)
+            XCTAssertEqual(picture.visible.size.width, frame.width, accuracy: 1, name)
+            XCTAssertEqual(picture.visible.size.height, frame.height, accuracy: 1, name)
+            XCTAssertEqual(picture.residue, 0, name)
+            rows.append([name, words(usage.frame.size), words(picture.visible.size), String(picture.residue), picture.radii.map { "\($0)" }.joined(separator: " "),
+                         words(neighbour.frame.size)].joined(separator: "\t"))
+        }
+        try rows.joined(separator: "\n").write(to: folder.appendingPathComponent("usage.tsv"), atomically: true, encoding: .utf8)
+    }
+
     /// A card on the second display when that display is unplugged and comes back.
     @MainActor private func leaveAndReturn(_ helper: Process, folder: URL) throws {
         let files = FileManager.default, home = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
