@@ -69,7 +69,7 @@ final class ToolWork {
         JTextArea input=area(c.preview?Ui.t("Bugün için kısa notlar")+"\n\n"+Ui.t("Proje taslağını tamamla."):c.get("text",""),c.kind.equals("words")?"Kaynak metin":"Notunu yaz");
         input.setFont(CardStyle.font(Font.PLAIN,16));input.setBorder(BorderFactory.createEmptyBorder(11,11,11,11));
         Ui.accessible(input,Tools.originalName(c.kind));
-        JLabel status=result("",13,blue);c.add(scroll(input));
+        JLabel status=result("",13,faint);c.add(scroll(input));
         var copy=copyButton(c,"Kopyala",input::getText,()->ResultMotion.of(input).start());
         copy.setEnabled(!input.getText().isEmpty());
         if(c.kind.equals("words"))c.head(Tools.originalName(c.kind),copy);
@@ -270,7 +270,7 @@ final class ToolWork {
             }
             var shape=new RoundRectangle2D.Double(1,1,w-2,h-2,18,18);
             var part=(Graphics2D)g.create();part.clip(shape);part.drawImage(map,0,0,null);part.dispose();
-            g.setColor(isFocusOwner()?blue:CardStyle.EDGE);g.setStroke(new BasicStroke(isFocusOwner()?2:1));g.draw(shape);
+            g.setColor(isFocusOwner()?green:CardStyle.EDGE);g.setStroke(new BasicStroke(isFocusOwner()?2:1));g.draw(shape);
             double px=1+x*(w-2),py=1+y*(h-2);
             g.setStroke(new BasicStroke(3));g.setColor(new Color(0,0,0,150));g.draw(new Ellipse2D.Double(px-7,py-7,14,14));
             g.setStroke(new BasicStroke(1.8f));g.setColor(white);g.draw(new Ellipse2D.Double(px-7,py-7,14,14));g.dispose();
@@ -396,7 +396,7 @@ final class ToolWork {
             },()->msg.setText(Ui.t("Fotoğraf okunamadı")));
         };
         var choose=button("Seç",()->{if(!c.busy()){File f=pick(c,"Fotoğraf seç","jpg","jpeg","png","gif","bmp");if(f!=null)load.accept(f);}});
-        CardStyle.accent(choose,blue);c.top(row(msg,row(mode,choose)));
+        CardStyle.accent(choose,green);c.top(row(msg,row(mode,choose)));
         if(!c.preview&&!c.get("path","").isBlank())load.accept(new File(c.get("path","")));
     }
     static String digest(InputStream input)throws Exception{
@@ -418,12 +418,12 @@ final class ToolWork {
     static final String SAMPLE_HASH="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     private static void checksum(Card c){
         JTextArea out=area(c.preview?SAMPLE_HASH:"","SHA-256");
-        out.setEditable(false);out.setWrapStyleWord(false);out.setFont(CardStyle.mono(14));
+        out.setEditable(false);out.setWrapStyleWord(false);out.setFont(CardStyle.mono(13));
         out.getAccessibleContext().setAccessibleName("SHA-256");
         JButton copy=copyButton(c,"Kopyala",out::getText,()->{});copy.setEnabled(c.preview);
         var heading=text("SHA-256 özeti",16,white);
         c.add(scroll(out));c.top(row(heading,copy));
-        JButton select=button("Dosya seç",()->{});CardStyle.accent(select,blue);
+        JButton select=button("Dosya seç",()->{});CardStyle.accent(select,green);
         select.addActionListener(e->{
             if(c.busy()||c.closed())return;
             File f=pick(c,"Dosya seç");if(f==null)return;
@@ -486,7 +486,7 @@ final class ToolWork {
         return value.replace("-","").length()>10?Instant.ofEpochMilli(v):Instant.ofEpochSecond(v);
     }
     private static void epoch(Card c){
-        JTextField input=input(""+(c.preview?Example.NOW.toEpochSecond():Instant.now(Tools.time).getEpochSecond()),"Unix zamanı");JLabel out=result("",17,blue);out.setHorizontalAlignment(SwingConstants.CENTER);
+        JTextField input=input(""+(c.preview?Example.NOW.toEpochSecond():Instant.now(Tools.time).getEpochSecond()),"Unix zamanı");JLabel out=result("",17,white);out.setHorizontalAlignment(SwingConstants.CENTER);
         JLabel unit=text("",13,faint),place=center("",12,faint);
         // The offset belongs to the moment that is shown, in many places it is another one in summer.
         Instant[] moment={Instant.now(Tools.time)};

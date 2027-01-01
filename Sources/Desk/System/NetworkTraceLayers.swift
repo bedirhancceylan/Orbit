@@ -17,25 +17,26 @@ struct NetworkTraceShape {
     let shift: CGFloat
     let rescaled: Bool
 
-    init(_ frame: NetworkTrafficFrame, plot: CGRect) {
+    init(_ frame: NetworkTrafficFrame, plot: CGRect, mirrored: Bool = false) {
         let edge = frame.historyEdge
         let shift = edge.previous.map { plot.width * (edge.now - $0) / frame.window } ?? 0
         self.shift = shift
         rescaled = shift > 0 && frame.previousScale != frame.scale
+        let floor = NetworkForm.floor(plot, mirrored: mirrored)
         curves = frame.runs.flatMap { run -> [Curve] in
             let idle = run.allSatisfy { $0.peak == 0 }
             return [true, false].compactMap { incoming -> Curve? in
                 guard incoming || !idle, let sample = run.last else { return nil }
                 func points(_ scale: NetworkTrafficFrame.Scale) -> [CGPoint] {
                     run.map { .init(x: plot.maxX - plot.width * (frame.now - $0.end) / frame.window,
-                                    y: plot.maxY - plot.height * scale.fraction(incoming ? $0.down : $0.up)) }
+                                    y: NetworkForm.level(scale.fraction(incoming ? $0.down : $0.up), incoming: incoming, plot: plot, mirrored: mirrored)) }
                 }
                 let now = points(frame.scale), then = points(frame.previousScale)
                 func area(_ points: [CGPoint], _ line: Path) -> CGPath? {
-                    guard points.count > 1, now.contains(where: { plot.maxY - $0.y > 1 }) else { return nil }
+                    guard points.count > 1, now.contains(where: { floor - $0.y > 1 }) else { return nil }
                     var area = line
-                    area.addLine(to: .init(x: points[points.count - 1].x, y: plot.maxY))
-                    area.addLine(to: .init(x: points[0].x, y: plot.maxY))
+                    area.addLine(to: .init(x: points[points.count - 1].x, y: floor))
+                    area.addLine(to: .init(x: points[0].x, y: floor))
                     area.closeSubpath()
                     return area.cgPath
                 }
@@ -43,7 +44,7 @@ struct NetworkTraceShape {
                 let live = sample.end == frame.now
                 return Curve(path: line.cgPath, before: old.cgPath, fill: incoming ? area(now, line) : nil, fillBefore: incoming ? area(then, old) : nil,
                              incoming: incoming, idle: idle, ends: live && shift > 0 ? Self.ends(now, then) : [],
-                             marked: live && plot.maxY - now[now.count - 1].y >= 3, single: now.count == 1, last: now[now.count - 1])
+                             marked: live && NetworkForm.marked(now[now.count - 1].y, incoming: incoming, plot: plot, mirrored: mirrored), single: now.count == 1, last: now[now.count - 1])
             }
         }
     }
@@ -79,16 +80,18 @@ struct NetworkTraceShape {
 struct NetworkTraceView: View {
     let shown: NetworkTrafficFrame
     let colors: NetworkColors
-    let compact: Bool, moving: Bool
+    let mirrored: Bool, moving: Bool
+    /// False until the card arrives. Then the trace comes out from left to right.
+    var grown = true
     @Environment(\.accessibilityDifferentiateWithoutColor) private var apart
 
     var body: some View {
         Group {
             if moving {
-                NetworkTraceLayers(frame: shown, look: colors.trace(compact: compact, apart: apart),
-                                   duration: shown.revealDuration(live: true, reduced: false))
+                NetworkTraceLayers(frame: shown, look: colors.trace(mirrored: mirrored, apart: apart),
+                                   duration: shown.revealDuration(live: true, reduced: false), grown: grown)
             } else {
-                NetworkHistory(frame: shown, colors: colors, compact: compact, cursor: shown.historyEdge, motion: NetworkPlotMotion(shown))
+                NetworkHistory(frame: shown, colors: colors, mirrored: mirrored, cursor: shown.historyEdge, motion: NetworkPlotMotion(shown))
             }
         }.id(shown.window)
     }
@@ -98,43 +101,50 @@ struct NetworkTraceView: View {
 /// them, and Core Animation moves that picture.
 struct NetworkTraceLayers: NSViewRepresentable {
     struct Look: Equatable {
-        let down: NSColor, up: NSColor, idle: NSColor, grid: NSColor, core: NSColor, ink: NSColor
-        let compact: Bool, apart: Bool
+        let down: NSColor, up: NSColor, upMark: NSColor, idle: NSColor, core: NSColor, ink: NSColor
+        let mirrored: Bool, apart: Bool
 
         func color(_ curve: NetworkTraceShape.Curve) -> NSColor { curve.idle ? idle : curve.incoming ? down : up }
-        func width(_ curve: NetworkTraceShape.Curve) -> CGFloat { NetworkForm.width(incoming: curve.incoming, idle: curve.idle, compact: compact) }
-        func dashed(_ curve: NetworkTraceShape.Curve) -> Bool { !curve.incoming && apart }
+        func width(_ curve: NetworkTraceShape.Curve) -> CGFloat { NetworkForm.width(incoming: curve.incoming, idle: curve.idle, mirrored: mirrored) }
+        /// The side says enough on a mirrored chart.
+        func dashed(_ curve: NetworkTraceShape.Curve) -> Bool { !curve.incoming && apart && !mirrored }
         /// From the top of the plot to its floor.
         func fade(_ curve: NetworkTraceShape.Curve) -> [CGColor] {
             let color = color(curve)
-            return [NetworkForm.fill, 0.01].map { color.withAlphaComponent(CGFloat($0) * color.alphaComponent).cgColor }
+            return NetworkForm.fill(mirrored: mirrored).map { color.withAlphaComponent(CGFloat($0) * color.alphaComponent).cgColor }
         }
     }
     let frame: NetworkTrafficFrame
     let look: Look
     let duration: TimeInterval?
+    var grown = true
 
     func makeNSView(context: Context) -> NetworkTraceHost { NetworkTraceHost(frame: .zero) }
-    func updateNSView(_ view: NetworkTraceHost, context: Context) { view.show(frame, look, duration) }
+    func updateNSView(_ view: NetworkTraceHost, context: Context) { view.show(frame, look, duration, grown: grown) }
 }
 
 @MainActor final class NetworkTraceHost: LayerStage {
-    private let grid = CAShapeLayer(), knee = CAShapeLayer(), cut = CAShapeLayer(), window30 = CALayer(), belt = CALayer(), marks = CALayer()
+    private let axis = CALayer(), window30 = CALayer(), belt = CALayer(), marks = CALayer()
     /// The lines with their fill, as one picture.
     private let trace = CALayer()
     private var shown: (frame: NetworkTrafficFrame, look: NetworkTraceLayers.Look, size: CGSize)?
     private var pending: TimeInterval?
+    private var grown = true
+    /// When the card arrived. Layers that are built again in the middle of it go on from there.
+    private var arrived: CFTimeInterval?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         window30.masksToBounds = true
         window30.addSublayer(belt)
-        for part in [grid, knee, cut, window30, marks] { layer?.addSublayer(part) }
+        for part in [axis, window30, marks] { layer?.addSublayer(part) }
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ frame: NetworkTrafficFrame, _ look: NetworkTraceLayers.Look, _ duration: TimeInterval?) {
-        if let shown, shown.frame == frame, shown.look == look, shown.size == bounds.size { return }
+    func show(_ frame: NetworkTrafficFrame, _ look: NetworkTraceLayers.Look, _ duration: TimeInterval?, grown: Bool = true) {
+        if let shown, shown.frame == frame, shown.look == look, shown.size == bounds.size, self.grown == grown { return }
+        if grown, !self.grown { arrived = EndlessMotion.moment.media }
+        self.grown = grown
         // The same reading in another look or size does not arrive twice.
         pending = shown?.frame == frame ? nil : duration
         shown = (frame, look, bounds.size)
@@ -151,38 +161,29 @@ struct NetworkTraceLayers: NSViewRepresentable {
 
     override func compose() {
         guard let (frame, look, size) = shown, size.width > 6, size.height > 6 else { return }
-        let plot = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3), shape = NetworkTraceShape(frame, plot: plot)
+        let plot = NetworkForm.plot(size, mirrored: look.mirrored), shape = NetworkTraceShape(frame, plot: plot, mirrored: look.mirrored)
         let duration = pending
         pending = nil
-        grid.isHidden = !frame.hasActivity
-        let lines = CGMutablePath()
-        for i in 1...3 {
-            let x = plot.minX + plot.width * CGFloat(i) / 4
-            lines.move(to: .init(x: x, y: 0))
-            lines.addLine(to: .init(x: x, y: plot.maxY))
+        axis.frame = CGRect(origin: .zero, size: size)
+        axis.sublayers = NetworkForm.axis(frame, plot: plot, mirrored: look.mirrored).map { rule in
+            let line = CAShapeLayer()
+            line.path = rule.path.cgPath
+            line.fillColor = nil
+            line.strokeColor = look.ink.withAlphaComponent(rule.opacity).cgColor
+            line.lineWidth = rule.width
+            line.lineCap = rule.round ? .round : .butt
+            line.lineDashPattern = rule.dash.isEmpty ? nil : rule.dash.map { NSNumber(value: Double($0)) }
+            return line
         }
-        grid.path = lines
-        grid.strokeColor = look.grid.cgColor
-        grid.lineWidth = 1
-        grid.lineDashPattern = [1, 4]
-        let compressed = NetworkForm.knee(frame.scale, plot: plot)
-        knee.path = compressed?.line.cgPath
-        knee.strokeColor = look.ink.withAlphaComponent(0.3).cgColor
-        knee.lineWidth = 1
-        knee.lineDashPattern = [3, 3]
-        cut.path = compressed?.cut.cgPath
-        cut.strokeColor = look.ink.withAlphaComponent(0.75).cgColor
-        cut.fillColor = nil
-        cut.lineWidth = NetworkForm.rim
-        cut.lineCap = .round
         // The line may be as wide as it is at both ends, nothing else leaves the plot.
-        let rim = NetworkForm.width(incoming: true, idle: false, compact: look.compact) / 2
+        let rim = NetworkForm.width(incoming: true, idle: false, mirrored: look.mirrored) / 2
         window30.frame = CGRect(x: plot.minX - rim, y: 0, width: plot.width + 2 * rim, height: size.height)
         belt.removeAllAnimations()
         belt.frame = CGRect(x: rim - plot.minX, y: 0, width: size.width, height: size.height)
         belt.sublayers = nil
         marks.frame = CGRect(origin: .zero, size: size)
         marks.sublayers = nil
+        arrive()
 
         let pace = Cadence.pace(duration.map { shape.speed(over: $0) * Double(zoom) } ?? 0), frames = Float(1 / Cadence.interval(pace))
         func move(_ layer: CALayer, _ key: String, from: Any?, to: Any?, steps: [Any]? = nil) {
@@ -219,8 +220,10 @@ struct NetworkTraceLayers: NSViewRepresentable {
             belt.addSublayer(trace)
         }
         for curve in shape.curves where curve.marked && !curve.single {
-            let end = dot(NetworkForm.radius, curve, look, in: marks), color = look.color(curve)
-            if !curve.incoming {
+            let end = dot(NetworkForm.radius(mirrored: look.mirrored), curve, look, in: marks), color = look.color(curve)
+            if look.mirrored, !curve.incoming {
+                end.backgroundColor = look.upMark.cgColor
+            } else if !curve.incoming {
                 end.backgroundColor = look.core.cgColor
                 end.borderColor = color.cgColor
                 end.borderWidth = NetworkForm.rim
@@ -228,6 +231,17 @@ struct NetworkTraceLayers: NSViewRepresentable {
             if !curve.ends.isEmpty { move(end, "position.y", from: nil, to: nil, steps: curve.ends) }
         }
         if shape.shift > 0 { move(belt, "position.x", from: belt.position.x + shape.shift, to: belt.position.x) }
+    }
+
+    /// The window over the trace opens from left to right, and the marks land with its edge.
+    private func arrive() {
+        for part in [window30, marks] { part.removeAllAnimations(); part.isHidden = !grown }
+        guard let arrived, EndlessMotion.moment.media < arrived + CardArrival.length else { return }
+        let length = CardLook.Pace.arrive.rawValue, began = arrived + CardLook.wave(1, of: 2), room = window30.frame
+        BriefMotion.play(window30, "bounds.size.width", from: 0, to: room.width, over: length, began: began)
+        BriefMotion.play(window30, "position.x", from: room.minX, to: room.midX, over: length, began: began)
+        let landing = CardLook.Pace.press.rawValue
+        BriefMotion.play(marks, "opacity", from: 0, to: 1, over: landing, began: arrived + CardArrival.length - landing)
     }
 
     private func dot(_ radius: CGFloat, _ curve: NetworkTraceShape.Curve, _ look: NetworkTraceLayers.Look, in parent: CALayer) -> CALayer {

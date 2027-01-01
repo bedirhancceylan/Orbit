@@ -126,7 +126,7 @@ private struct OrbitGapSnapshot: Sendable {
             for gap in gaps where !gap.isEmpty {
                 let a = x(gap.lowerBound), w = x(gap.upperBound) - a
                 guard w > 0 else { continue }
-                c.fill(shape(a,4,w,36),with:.color(color(0x08090b)))
+                c.fill(shape(a,4,w,36),with:.color(color(CardLook.ground)))
                 let dash = min(1.5,w)
                 for i in 0..<4 {
                     let y = 12 + CGFloat(i)*6
@@ -142,7 +142,7 @@ private struct OrbitGapSnapshot: Sendable {
             if keyboardFocus {
                 // A two-point dark separation and a two-point white outer ring.
                 c.fill(disc(tip,22,radius+4),with:.color(.white))
-                c.fill(disc(tip,22,radius+2),with:.color(color(0x08090b)))
+                c.fill(disc(tip,22,radius+2),with:.color(color(CardLook.ground)))
             } else {
                 c.fill(disc(tip,22,radius+2.2+halo*1.9),with:.color(color(0x60f0d1,0.13+0.32*Double(halo))))
             }
@@ -216,7 +216,7 @@ private struct OrbitGapSnapshot: Sendable {
             }
         }
         guard r > l else { return }
-        c.fill(shape(l,14,r-l,16),with:.color(color(0x08090b)))
+        c.fill(shape(l,14,r-l,16),with:.color(color(CardLook.ground)))
         let count = max(1,Int(((r-l)/4.5).rounded()))
         let pitch = (r-l)/CGFloat(count)
         let width = min(2.45,pitch*0.8)

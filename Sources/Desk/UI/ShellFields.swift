@@ -94,7 +94,7 @@ struct ShellFinishPicker:View {
             }
             .foregroundStyle(.white).minimumScaleFactor(0.8).lineLimit(1)
             .frame(maxWidth:.infinity,maxHeight:.infinity)
-            .background(finish == .dusk || opaque ? Color.rgb(0x090b10):
+            .background(finish == .dusk || opaque ? Color.rgb(CardLook.ground):
                         finish == .clear ? .clear:Color.white.opacity(0.13),in:shape)
             .overlay(shape.strokeBorder(finish == .liquid && !opaque ? .white.opacity(0.25):.clear))
             .padding(7)

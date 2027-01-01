@@ -96,7 +96,7 @@ extension NetworkPlotMotionTests {
             XCTAssertEqual(bits.up, .init(number: english ? "280.3":"280,3", unit: "kbps"))
             XCTAssertEqual(bytes.down, .init(number: english ? "53.2":"53,2", unit: "kB/s"))
             XCTAssertEqual(bytes.up, .init(number: "35", unit: "kB/s"))
-            for height in [NetworkTrafficStyle.ink.graphHeight, NetworkTrafficStyle.compact.graphHeight, NetworkToolFace.graph] {
+            for height in [NetworkTrafficFace.graph, NetworkToolFace.graph] {
                 let box = CGRect(x: 0, y: 0, width: 220, height: height - 6)
                 let down = frame.point(rate, incoming: true, edge: frame.now, plot: box)
                 let up = frame.point(rate, incoming: false, edge: frame.now, plot: box)
@@ -121,6 +121,49 @@ extension NetworkPlotMotionTests {
         let down = frame.point(rate, incoming: true, edge: frame.now, plot: plot), up = frame.point(rate, incoming: false, edge: frame.now, plot: plot)
         XCTAssertEqual((plot.maxY - up.y) / (plot.maxY - down.y), 70_075.0 / 106_450, accuracy: 1e-9, "The ends keep the ratio of the bytes")
         XCTAssertGreaterThan(up.y - down.y, 15)
+    }
+
+    /// Above the line of zero and below it the same speed has the same height, also where a peak is compressed.
+    func testBothHalvesOfTheMirroredChartHaveOneScale() throws {
+        let box = NetworkForm.plot(.init(width: 280, height: NetworkTrafficFace.graph), mirrored: true)
+        XCTAssertEqual(box, CGRect(x: 0, y: 4, width: 276, height: 60))
+        for values in [[2.0, 3, 5, 4], [0.3, 0.3, 90, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3]] {
+            let list = values.enumerated().map { Frame.Reading(end: Double($0.offset + 1), span: 1, down: $0.element, up: $0.element) }
+            let frame = Frame(samples: list, now: Double(list.count), status: .active)
+            XCTAssertEqual(frame.scale.knee != nil, values.contains(90))
+            for reading in list {
+                let down = frame.point(reading, incoming: true, edge: frame.now, plot: box, mirrored: true), up = frame.point(reading, incoming: false, edge: frame.now, plot: box, mirrored: true)
+                XCTAssertEqual(box.midY - down.y, up.y - box.midY, accuracy: 1e-9)
+                XCTAssertEqual(box.midY - down.y, 30 * frame.scale.fraction(reading.down), accuracy: 1e-9)
+                XCTAssertEqual(down.x, up.x)
+            }
+            // The line of zero, one line on each side only while a peak is compressed, and the mark of now.
+            XCTAssertEqual(NetworkForm.axis(frame, plot: box, mirrored: true).count, values.contains(90) ? 4 : 2)
+            XCTAssertTrue(NetworkForm.axis(frame, plot: box, mirrored: true).allSatisfy { $0.dash.isEmpty })
+        }
+        // Half of the received speed sent at the same time reaches half as far down.
+        let frame = Frame(samples: [.init(end: 1, span: 1, down: 4, up: 2)], now: 1, status: .active), last = try XCTUnwrap(frame.last)
+        let down = frame.point(last, incoming: true, edge: 1, plot: box, mirrored: true).y, up = frame.point(last, incoming: false, edge: 1, plot: box, mirrored: true).y
+        XCTAssertEqual((box.midY - down) / (up - box.midY), 2, accuracy: 1e-9)
+        XCTAssertTrue(NetworkForm.marked(box.midY, incoming: true, plot: box, mirrored: true))
+        XCTAssertFalse(NetworkForm.marked(box.midY + 2, incoming: false, plot: box, mirrored: true))
+    }
+
+    @MainActor func testTheTooltipExplainsTheScale() {
+        let old = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = old }
+        OrbitLanguage.english = true
+        let calm = Frame(samples: [.init(end: 1, span: 1, down: 4, up: 2)], now: 1, status: .active, link: .init(media: [.wifi]))
+        XCTAssertEqual(NetworkTrafficFace.hint(calm, bits: true), "Last 30 s · Wi‑Fi · Peak 4 Mbps\nBoth ways on one scale, up to 5 Mbps")
+        let values = [0.3, 90, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3], list = values.enumerated().map { Frame.Reading(end: Double($0.offset + 1), span: 1, down: $0.element, up: 0) }
+        XCTAssertTrue(NetworkTrafficFace.hint(Frame(samples: list, now: 9, status: .active), bits: false).hasSuffix("\nPeaks beyond the outer lines are compressed"))
+        XCTAssertEqual(NetworkTrafficFace.hint(Frame(samples: [.init(end: 1, span: 1, down: 0, up: 0)], now: 1, status: .quiet), bits: true), "Last 30 s")
+    }
+
+    func testANumberCountsUpInTheUnitOfItsPair() {
+        let pair = NetworkRatePair(.init(end: 1, span: 1, down: 0.4258, up: 0.01), bits: true, english: true)
+        XCTAssertEqual(pair.down, .init(number: "425.8", unit: "kbps"))
+        XCTAssertEqual([0, 0.1, 0.4258].map(pair.number), ["0", "100", "425.8"])
     }
 
     /// The same thirty seconds on every face: silence, a steady speed, small changes, one
@@ -148,7 +191,7 @@ extension NetworkPlotMotionTests {
         XCTAssertEqual(frame.samples.map { Int($0.end) }, Array(1...21) + Array(26...30))
         XCTAssertEqual(frame.runs.first { $0.contains { $0.end == 21 } }?.last?.end, 21, "No line crosses the lost connection")
         var faces: [[Double]] = []
-        for height in [NetworkTrafficStyle.ink.graphHeight, NetworkTrafficStyle.compact.graphHeight, NetworkToolFace.graph] {
+        for height in [NetworkTrafficFace.graph, NetworkToolFace.graph] {
             let box = CGRect(x: 0, y: 0, width: 280, height: height - 6)
             func share(_ second: Int, incoming: Bool = true) -> Double {
                 let sample = frame.samples.first { Int($0.end) == second }!

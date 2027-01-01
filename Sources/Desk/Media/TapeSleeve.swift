@@ -1,59 +1,78 @@
+import AppKit
 import SwiftUI
 
-/// The deck flanges end at 87 and 237. Keep the tape rail clear at y = 91.
+/// Places on the card of 320 by 168 points. The deck is drawn on a sheet of its own, which lies on the card as one
+/// piece. The metal of the reels ends at the inset of the card on the left, on the right and at the top.
 enum TapeLabelLayout {
+    static let sheet = CGSize(width: 324, height: 148)
+    private static let reel = TapeGeometry(0.5).left.center
+    private static let metal: CGFloat = TapeGeometry.rim + 0.7
+    static let zoom = (WidgetSize.width - 2 * CardLook.inset) / (sheet.width - 2 * (reel.x - metal))
+    /// A height of the sheet on the card.
+    static func height(_ y: CGFloat) -> CGFloat { CardLook.inset + (y - reel.y + metal) * zoom }
+    /// The middle of the reels, of the cover and of the song.
+    static let middle = height(reel.y)
     static let side: CGFloat = 44
     static let gap: CGFloat = 8
-    static let textWidth: CGFloat = 88
-    static func pointSize(for duration:Double?)->CGFloat {
-        switch duration ?? 0 {
-        case 360_000...:return 16
-        case 36_000...:return 19
-        case 3_600...:return 22
-        default:return 29
-        }
-    }
+    static let textWidth: CGFloat = 76
     static var width: CGFloat {side + gap + textWidth}
+    /// The times stand under the two ends of the line, the controls end at the inset.
+    static let times = height(TapeGeometry.rail) + 13
+    static let controls: CGFloat = 138
+
+    /// Text beside the title. The roles are made for the dark faces, the light finish has a grey of its own.
+    static func quiet(_ scheme: ColorScheme) -> Color? { scheme == .light ? Color.black.opacity(0.66) : nil }
+
+    /// Two lines for a long name, unless a word would be torn apart. Then it is better cut at its end.
+    static func lines(_ title: String) -> Int {
+        let font = NSFont.systemFont(ofSize: 15, weight: .semibold)
+        let widest = title.split(separator: " ").map { (String($0) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        return widest <= textWidth ? 2 : 1
+    }
 }
 
 struct TapeSleeve: View {
     let cover: CGImage?
     let example: Bool
+    /// The player has been told to go on. Until it names the next song this one keeps its cover.
+    var waits = false
     /// Offered only while the cover exists online and nobody has said yes yet.
     var request: (()->Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var last: CGImage?
 
     var body: some View {
-        let shape=RoundedRectangle(cornerRadius:6,style:.continuous)
+        let shape=RoundedRectangle(cornerRadius:8,style:.continuous), cover=self.cover ?? (waits ? last:nil)
         ZStack {
             if example {
                 SunlitSleeve()
             } else {
-                shape.fill(LinearGradient(colors:[.rgb(0x493036),.rgb(0x271e28)],
-                                            startPoint:.topLeading,endPoint:.bottomTrailing))
-                Image(systemName:"music.note").font(.system(size:20,weight:.medium))
-                    .foregroundStyle(Color.rgb(0xffbcaf))
+                Image(systemName:"music.note").font(.system(size:18,weight:.medium))
+                    .foregroundStyle(InkColor.hex(CardLook.quiet))
                 if let cover {
                     // A new picture dissolves in above the old one. Its
                     // identity is the image, so two songs never share it.
                     Image(decorative:cover,scale:2)
                         .resizable().interpolation(.high).scaledToFill()
-                        .frame(width:TapeLabelLayout.side,height:TapeLabelLayout.side).background(Color.rgb(0x271e28))
+                        .frame(width:TapeLabelLayout.side,height:TapeLabelLayout.side).background(InkColor.hex(CardLook.active))
                         .id(ObjectIdentifier(cover)).transition(.opacity)
                 }
             }
         }
         .frame(width:TapeLabelLayout.side,height:TapeLabelLayout.side)
-        .background(Color.rgb(0x271e28),in:shape)
+        .background(InkColor.hex(CardLook.active),in:shape)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(.white.opacity(0.17),lineWidth:0.75))
-        .animation(reduced ? nil:.easeInOut(duration:0.32),value:cover.map(ObjectIdentifier.init))
+        .overlay(shape.strokeBorder(.white.opacity(0.1),lineWidth:0.75))
+        .animation(CardLook.motion(.arrive,reduced:reduced),value:cover.map(ObjectIdentifier.init))
+        .onChange(of:self.cover.map(ObjectIdentifier.init),initial:true) {
+            if let cover=self.cover {last=cover} else if !waits {last=nil}
+        }
         .allowsHitTesting(false).accessibilityHidden(true)
         .overlay(alignment:.bottomTrailing) {
             if let request {
                 Button(action:request) {
                     Image(systemName:"arrow.down.circle.fill").font(.system(size:14,weight:.semibold))
-                        .symbolRenderingMode(.palette).foregroundStyle(.black,Color.rgb(0xffbcaf))
+                        .symbolRenderingMode(.palette).foregroundStyle(InkColor.hex(CardLook.onAccent),InkColor.hex(CardLook.accent))
                         .frame(width:22,height:22).contentShape(Rectangle())
                 }.buttonStyle(.plain).offset(x:4,y:4)
                     .help(orbitText("Kapağı internetten al","Load the cover online"))

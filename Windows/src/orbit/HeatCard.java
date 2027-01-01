@@ -162,7 +162,7 @@ final class HeatCard {
         var r=samples.isEmpty()?null:samples.get(samples.size()-1).reading();
         if(r==null){
             label(g,Ui.t(failed?"Sıcaklık okunamadı":"Ölçülüyor…"),w/2,h/2-(failed?16:6),15,failed?white:faint);
-            if(failed)label(g,Ui.t("Yeniden denemek için tıkla"),w/2,h/2+10,12,blue);
+            if(failed)label(g,Ui.t("Yeniden denemek için tıkla"),w/2,h/2+10,12,green);
             return;
         }
         if(!r.any()){

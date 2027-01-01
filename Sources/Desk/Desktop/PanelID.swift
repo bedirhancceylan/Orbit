@@ -16,7 +16,7 @@ enum PanelID: Int, CaseIterable, Identifiable, Codable {
     /// Data-rich panels use the points of the card itself instead of a sheet.
     var room: CGSize {
         switch self {
-        case .air, .weather, .friends, .limits, .activity, .countdown, .currency, .stock: size
+        case .air, .weather, .friends, .limits, .activity, .countdown, .currency, .stock, .network: size
         default: widgetSize.sheet
         }
     }
@@ -61,7 +61,7 @@ enum PanelID: Int, CaseIterable, Identifiable, Codable {
 }
 
 enum Metrics {
-    static let white = Color.rgb(0xfafaff)
+    static let white = Color.rgb(CardLook.text)
     static let blue = Color.rgb(0x347de9)
     static let cyan = Color.rgb(0x54c9ee)
     static let mint = Color.rgb(0x55d498)

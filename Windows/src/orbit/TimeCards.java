@@ -357,14 +357,14 @@ public final class TimeCards {
                 long value=m.value(now);
                 if(preview)value=m.watch?186_510L:m.focus?715000L:202000L;
                 String time=TimeModel.clock(value,m.watch);
-                Color accent=alarm.active()?CardStyle.ROSE:m.watch?BLUE:m.focus?(m.studying()?MINT:CardStyle.CYAN):CardStyle.GOLD;
+                Color accent=alarm.active()?CardStyle.ROSE:m.focus&&!m.studying()?BLUE:MINT;
                 double fraction=m.watch ? (value%60000)/60000.0:(double)value/m.length();
                 if (!m.watch && Ink.active(this)) {
                     ink(g,time,value,fraction);return;
                 }
                 int diameter=80,x=18,y=16;
                 g.setStroke(new BasicStroke(4.2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-                g.setColor(CardStyle.TRACK);g.drawOval(x,y,diameter,diameter);
+                g.setColor(CardLook.TRACK);g.drawOval(x,y,diameter,diameter);
                 g.setPaint(new GradientPaint(x,y,accent.brighter(),x+diameter,y+diameter,accent));
                 g.draw(new Arc2D.Double(x,y,diameter,diameter,90,-360*fraction,Arc2D.OPEN));
                 double angle=2*Math.PI*fraction;
@@ -393,7 +393,7 @@ public final class TimeCards {
                 if (m.focus) {
                     for(int i=0;i<4;i++) {
                         double share=i<m.phase()/2?1:i>m.phase()/2?0:m.studying()?1-fraction:1;
-                        g.setColor(CardStyle.TRACK);g.fillRoundRect(114+i*38,97,33,5,5,5);
+                        g.setColor(CardLook.TRACK);g.fillRoundRect(114+i*38,97,33,5,5,5);
                         g.setColor(accent);if(share>0)g.fill(new RoundRectangle2D.Double(114+i*38,97,33*share,5,5,5));
                     }
                     pill(g,15,66,"25/5",PRESET,m.duration(0)==1500000 && m.duration(1)==300000);
@@ -410,7 +410,7 @@ public final class TimeCards {
             } finally {g.dispose();}
         }
         void ink(Graphics2D g,String time,long value,double fraction) {
-            Color tint=m.focus?(m.studying()?Ink.lime:CardStyle.CYAN):Ink.orange;
+            Color tint=m.focus&&!m.studying()?BLUE:MINT;
             String state=alarm.unavailable()?Ui.t("Ses aygıtı yok"):m.done()?Ui.t("Süre doldu"):!m.running()&&m.active()?Ui.t("Duraklatıldı"):null;
             if(m.focus)topic(g,m.studying()?19:12,12,24,164,15,m.studying()?null:tint);
             else text(g,state!=null?state:m.topic().isBlank()?TimeModel.editable(m.length())+(m.length()%60000==0?Ui.t(" dk"):""):m.topic(),22,29,150,16,false,tint);
@@ -453,10 +453,10 @@ public final class TimeCards {
             int width=lead+metrics.stringWidth(name)+10;
             var shape=new RoundRectangle2D.Double(x,y,width,height,height,height);
             if(over||!empty&&rest==null){
-                g.setColor(pressed==TOPIC?new Color(0x465063):over?CardStyle.TRACK:CardStyle.FIELD);g.fill(shape);
+                g.setColor(pressed==TOPIC||over?CardLook.ACTIVE:CardLook.RAISED);g.fill(shape);
             }
             if(empty){
-                g.setColor(over?WHITE:new Color(0x7d8696));
+                g.setColor(over?WHITE:CardLook.FAINT);
                 g.setStroke(new BasicStroke(1,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND,1,new float[]{3,3},0));
                 g.draw(new RoundRectangle2D.Double(x+.5,y+.5,width-1,height-1,height-1,height-1));
                 g.setColor(over?WHITE:MUTED);g.setStroke(new BasicStroke(1.6f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
@@ -489,8 +489,8 @@ public final class TimeCards {
             g.setColor(WHITE);for(int i=-1;i<=1;i++)g.fill(new Ellipse2D.Double(x+6*i-1.9,y-1.9,3.8,3.8));
         }
         void pill(Graphics2D g,int x,int w,String title,int cmd,boolean selected) {
-            Color tint=m.watch?BLUE:m.focus?MINT:CardStyle.GOLD;
-            g.setColor(pressed==cmd?(selected?tint.darker():CardStyle.TRACK):selected?tint:hover==cmd?CardStyle.TRACK:CardStyle.FIELD);
+            Color tint=MINT;
+            g.setColor(pressed==cmd?(selected?tint.darker():CardLook.ACTIVE):selected?tint:hover==cmd?CardLook.ACTIVE:CardLook.RAISED);
             g.fillRoundRect(x,115,w,36,18,18);
             text(g,title,x+3,138,w-6,13,true,selected?CardStyle.ON:WHITE);
         }

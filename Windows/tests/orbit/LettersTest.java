@@ -68,7 +68,7 @@ public final class LettersTest {
                     double painted=words.getFont().getStringBounds(text,exact).getWidth();
                     check(Math.abs(words.getPreferredSize().width-inner.left-inner.right-painted)<=1.5,"Room for the words");
                 }
-                check(CardStyle.font(Font.BOLD,20).isBold()&&CardStyle.font(Font.BOLD,20).getSize()==20&&!CardStyle.font(Font.PLAIN,12).isBold(),"Weight and size");
+                check(!CardStyle.font(Font.BOLD,20).getFontName().equals(CardStyle.font(Font.PLAIN,20).getFontName())&&CardStyle.font(Font.BOLD,20).getSize()==20,"Weight and size");
             }catch(Exception failure){throw new RuntimeException(failure);}
         });
         System.out.println("Letters · signs of the program"+(windows?", names in other alphabets":" (fonts checked on Windows only)")+", caret and room for words passed");

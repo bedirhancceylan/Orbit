@@ -32,8 +32,8 @@ struct MeterSettings: View {
             return orbitText("Çubuklar ve sayılar boş alanı gösterir. Bir diski seçip Finder’da aç.",
                              "Bars and labels show free space. Select a drive to open it in Finder.")
         case .network:
-            return orbitText("Turkuaz çizgi indirmeyi, mor çizgi yüklemeyi gösterir. Son 30 ya da 60 saniye bu Mac’te ölçülür.",
-                             "The teal line shows downloads and the purple line shows uploads over the last 30 or 60 seconds on this Mac.")
+            return orbitText("Ortadaki çizginin üstü indirmeyi, altı yüklemeyi gösterir. Son 30 ya da 60 saniye bu Mac’te ölçülür.",
+                             "Downloads stand above the middle line and uploads below it, over the last 30 or 60 seconds on this Mac.")
         case .batteries:
             return orbitText("Pili olan aygıtlar arasında ilerlemek için karta tıkla.",
                              "Click the card to see more devices with batteries.")
@@ -75,7 +75,7 @@ struct MeterFace: View {
             switch id {
             case .caffeine: MeterCoffee(tile: tile, live: live)
             case .network:
-                NetworkTrafficFace(frame: data?.traffic ?? .warming, style: .compact, interactive: live)
+                NetworkTrafficFace(frame: data?.traffic ?? .warming, style: .bytes, interactive: live)
             default:
                 if let data {
                     SensorPanel(id: id, data: data, refresh: refresh)

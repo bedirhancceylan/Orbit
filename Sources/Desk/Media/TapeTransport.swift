@@ -117,6 +117,11 @@ struct TapeTransport {
         if glide != nil || coast != nil {return true}
         return held == nil && awaiting == nil && advancing
     }
+    /// Something begins or ends, so every frame of the display counts.
+    var hurries: Bool {
+        if let glide {return !glide.drift}
+        return coast != nil || launch.map {(last ?? $0).timeIntervalSince($0)<Self.spinUp} ?? false
+    }
     var needsSeconds: Bool {
         visible && reduced && frame.position != nil && held == nil && awaiting == nil && advancing
     }

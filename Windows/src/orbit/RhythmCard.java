@@ -13,8 +13,8 @@ import javax.swing.*;
 /** R1-07. One day with its goal, its week or its hours, the week in one sentence and the topics of the day.
  * The list of a day and the goal editor open on the card itself and never open the catalogue. */
 final class RhythmCard extends JPanel {
-    private static final Color FG=CardStyle.FG,SUB=CardStyle.SUB,FILL=new Color(0x2a333e),
-        ACCENT=CardStyle.MINT,GOAL=CardStyle.VIOLET,LINE=new Color(0x495162),WRONG=new Color(0xffad97),CLEAR=new Color(0,0,0,0);
+    private static final Color FG=CardStyle.FG,SUB=CardStyle.SUB,FILL=CardLook.ACTIVE,
+        ACCENT=CardStyle.MINT,GOAL=new Color(0xc0a8ff),LINE=CardLook.ACTIVE,WRONG=CardLook.CRITICAL,CLEAR=new Color(0,0,0,0);
     private static final DateTimeFormatter TIME=DateTimeFormatter.ofPattern("HH.mm",Tools.tr);
     private static final Set<RhythmCard> views=Collections.newSetFromMap(new WeakHashMap<>());
     private final Tools.Card host;
@@ -473,7 +473,7 @@ final class RhythmCard extends JPanel {
             var circle=new Ellipse2D.Double(edge,edge,SIZE-2*edge,SIZE-2*edge);
             if(!known||over){g.setColor(over?FILL:CardStyle.FIELD);g.fill(new Ellipse2D.Double(1.5,1.5,SIZE-3,SIZE-3));}
             if(known){
-                g.setStroke(new BasicStroke(5));g.setColor(CardStyle.TRACK);g.draw(circle);
+                g.setStroke(new BasicStroke(5));g.setColor(CardLook.TRACK);g.draw(circle);
                 double part=ResultMotion.between(previous,share,ResultMotion.of(this).fraction());
                 g.setStroke(new BasicStroke(5,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.setColor(GOAL);
                 if(part>0)g.draw(new Arc2D.Double(circle.getBounds2D(),90,-360*part,Arc2D.OPEN));
@@ -553,7 +553,7 @@ final class RhythmCard extends JPanel {
         int top=notes.isEmpty()?92:108;
         if(!notes.isEmpty()){
             var note=put(new Runs(false),"adjustment",LEFT,84,RIGHT-LEFT,18);
-            note.set(List.of(new Run(String.join(" · ",notes),12,false,new Color(0x96daff))));
+            note.set(List.of(new Run(String.join(" · ",notes),12,false,CardLook.DATA)));
             if(day.overlap()>0)note.getAccessibleContext().setAccessibleDescription(Ui.t("Aynı anda geçen süre bir kez sayıldı."));
         }
         JPanel list=Tools.panel(null);list.setLayout(new BoxLayout(list,BoxLayout.Y_AXIS));
@@ -566,7 +566,7 @@ final class RhythmCard extends JPanel {
             JPanel words=Tools.panel(new BorderLayout());words.add(subject,BorderLayout.NORTH);words.add(times,BorderLayout.SOUTH);
             JPanel row=Tools.row(words,right(text(StudyDay.amount(span.duration()),13,true,FG)));
             row.setMaximumSize(new Dimension(Integer.MAX_VALUE,ENTRY));row.setPreferredSize(new Dimension(240,ENTRY));
-            row.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1,0,0,0,CardStyle.TRACK),BorderFactory.createEmptyBorder(1,0,0,0)));list.add(row);
+            row.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1,0,0,0,CardLook.TRACK),BorderFactory.createEmptyBorder(1,0,0,0)));list.add(row);
         }
         list.add(Box.createVerticalGlue());
         rows=Tools.scroll(list);rows.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
