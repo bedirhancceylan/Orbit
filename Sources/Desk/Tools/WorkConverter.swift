@@ -13,8 +13,9 @@ struct WorkUnit {
     }
     /// Subtracting 273.15 costs a small temperature its last digits. −20 °C
     /// must read −4 °F and not −3.999999999999998, also after a swap.
+    /// What is left of a tiny negative number is a plain zero, never −0.
     static func degrees(_ value: Double) -> Double {
-        abs(value) < 9000 ? (value * 1e12).rounded() / 1e12 : value
+        abs(value) < 9000 ? (value * 1e12).rounded() / 1e12 + 0 : value
     }
 
     static let sets: [(String,[Self])] = [
@@ -60,39 +61,19 @@ struct WorkConversion {
     }
 }
 
-// The endpoints are the adjacent whole numbers in the destination unit, not
-// percentages. Values outside the readable range keep their exact text only.
-private struct WorkUnitScale:View {
-    let value:Double?
-    var body:some View {
-        if let value,value.isFinite,abs(value)<100_000 {
-            let left=floor(value)
-            let progress=value-left
-            HStack(spacing:9) {
-                Text(String(Int(left))).fixedSize()
-                GeometryReader {space in
-                    let track=max(0,space.size.width-6)
-                    ForEach(0...20,id:\.self) {i in
-                        Capsule().fill(i%5==0 ? WorkInk.gray:WorkInk.track)
-                            .frame(width:2,height:i%5==0 ? 13:6)
-                            .position(x:3+track*CGFloat(i)/20,y:13)
-                    }
-                    Capsule().fill(WorkInk.ice).frame(width:4,height:21)
-                        .position(x:3+track*progress,y:13)
-                        .workReading(progress,numeric:false)
-                }.frame(height:26)
-                Text(String(Int(left)+1)).fixedSize()
-            }.workType(12,WorkInk.gray,.medium).monospacedDigit()
-        }
-    }
-}
-
+/// One value above, the same amount in another unit below, like the card for currencies.
+/// The sentence under them carries every digit, so nothing has to be opened to read it.
 struct WorkConverter:View {
     @ObservedObject var tile:Tile
-    @State private var text="1"
+    @State private var text:String
     @State private var editing:OrbitFormat?
     @State private var base:Double?
-    @State private var details=false
+    @State private var turns=0
+    @FocusState private var typing:Bool
+    init(tile:Tile,text:String="1") {
+        self.tile=tile
+        _text=State(initialValue:text)
+    }
     private var group:Int {
         let index=Int(tile.options["group"] ?? "") ?? 0
         return WorkUnit.sets.indices.contains(index) ? index:0
@@ -133,71 +114,93 @@ struct WorkConverter:View {
         text=raw
     }
 
+    /// Large for the usual few digits. A field cannot shrink by itself, so a long number asks for a smaller size.
+    static func size(_ text:String,room:CGFloat)->CGFloat {min(40,max(17,room/(CGFloat(max(1,text.count))*0.62)))}
+    /// Both units of a group keep the same width, so the numbers begin in one place.
+    static func plate(_ units:[WorkUnit])->CGFloat {
+        let longest=units.map(\.title.count).max() ?? 0
+        return longest>6 ? 118:longest>4 ? 96:84
+    }
+    /// Every digit in one line: 1 m = 3,28083989501312 ft.
+    static func sentence(_ source:String,_ from:WorkUnit,_ output:WorkConversion?,_ to:WorkUnit)->String {
+        guard let output else {return orbitText("Geçerli bir sayı yaz.","Enter a valid number.")}
+        return source+" "+from.title+" = "+output.full+" "+to.title
+    }
+
     var body:some View {
-        let output=converted(to)
-        return VStack(spacing:8) {
-            HStack {
-                Text(orbitText("Birim çevirici","Unit converter")).workType(18,WorkInk.white,.semibold)
-                Spacer()
-                Picker("",selection:Binding(get:{group},set:{index in
+        let output=converted(to),plate=Self.plate(units),room=WidgetSize.square.content.width-plate-10
+        return VStack(spacing:0) {
+            WorkTitleMenu(title:WorkUnit.groupTitle(group),label:orbitText("Ölçü","Measurement"),detail:orbitText("Birim çevirici","Unit converter"),
+                          commands:WorkUnit.sets.indices.map {index in
+                WorkCommand(WorkUnit.groupTitle(index),checked:index==group) {
                     preserveSource()
                     tile.options["group"]=String(index)
-                })) {
-                    ForEach(WorkUnit.sets.indices,id:\.self) {i in Text(WorkUnit.groupTitle(i)).tag(i)}
-                }.fixedSize().labelsHidden().accessibilityLabel(orbitText("Ölçü","Measurement"))
-            }
-            block(from,source:true) {
-                // A preview takes no typing, and a field that is switched off is dimmer than the one on the desktop.
-                if tile.isPreview {
-                    Text(verbatim:sourceText).font(.system(size:28,weight:.medium)).monospacedDigit().lineLimit(1)
-                } else {
-                    TextField(orbitText("Değer","Value"),text:number).textFieldStyle(.plain)
-                        .font(.system(size:28,weight:.medium)).monospacedDigit().widgetInput()
-                        .onSubmit {if let canonical {base=canonical;editing=nil}}
                 }
-            }
-            HStack(spacing:14) {
-                WorkButton(orbitText("Yönü değiştir","Swap units"),WorkInk.ice,symbol:"arrow.up.arrow.down",iconOnly:true) {
-                    guard let canonical else{return}
-                    let pair=(from.name,to.name)
-                    var next=tile.options
-                    next["\(group)from"]=pair.1
-                    next["\(group)to"]=pair.0
-                    base=canonical
-                    editing=nil
-                    tile.options=next
+            })
+            HStack(spacing:10) {
+                choice(from,source:true,plate)
+                field(room).frame(maxWidth:.infinity,alignment:.trailing)
+            }.frame(height:52).padding(.top,12)
+            HStack(spacing:4) {
+                line
+                turn(output != nil)
+                line
+            }.padding(.top,6)
+            HStack(spacing:10) {
+                choice(to,source:false,plate)
+                let text=output?.short ?? "–"
+                Text(verbatim:text).clockType(Self.size(text,room:room),output == nil ? WorkInk.gray:WorkInk.ice,.semibold,minimum:0.6)
+                    .workReading(text).frame(maxWidth:.infinity,alignment:.trailing).help(output?.full ?? "")
+            }.frame(height:52).padding(.top,4)
+            Text(verbatim:Self.sentence(sourceText,from,output,to)).font(.system(size:13,weight:.medium)).foregroundStyle(WorkInk.gray)
+                .monospacedDigit().lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth:.infinity,alignment:.leading).padding(.top,14)
+            Spacer(minLength:0)
+            HStack {
+                Spacer(minLength:0)
+                WorkButton(orbitText("Kopyala","Copy"),WorkInk.ice,symbol:"doc.on.doc",size:.regular) {
+                    if let output {workCopy(output.full)}
                 }.disabled(output==nil)
-                WorkUnitScale(value:output?.value).frame(maxWidth:.infinity).accessibilityHidden(true)
-            }.frame(height:30)
-            block(to,source:false) {
-                Button {details.toggle()} label:{
-                    Text(output?.short ?? "—").workType(28,WorkInk.ice,.semibold,minimum:0.52).monospacedDigit()
-                }.buttonStyle(.plain).disabled(output==nil)
-                .help(output?.full ?? "—")
-                .popover(isPresented:$details) {
-                    Text((output?.full ?? "—")+" "+to.title).textSelection(.enabled).padding(14).frame(maxWidth:340)
-                }
             }
-            WorkButton(orbitText("Kopyala","Copy"),WorkInk.ice,symbol:"doc.on.doc") {
-                if let output {workCopy(output.full)}
-            }.disabled(output==nil)
         }
     }
-    private func block(_ unit:WorkUnit,source:Bool,@ViewBuilder content:()->some View)->some View {
-        let title=source ? orbitText("Kaynak","From"):orbitText("Hedef","To")
+    private func choice(_ unit:WorkUnit,source:Bool,_ width:CGFloat)->some View {
         let key="\(group)"+(source ? "from":"to")
-        return VStack(alignment:.leading,spacing:7) {
-            HStack {
-                Text(title).workType(13,WorkInk.gray)
-                Spacer()
-                Picker("",selection:Binding(get:{unit.name},set:{name in
-                    if source {preserveSource()}
-                    tile.options[key]=name
-                })) {
-                    ForEach(units,id:\.name) {item in Text(item.title).tag(item.name)}
-                }.fixedSize().labelsHidden().accessibilityLabel(title)
+        return MoneyChoice(source ? orbitText("Kaynak","From"):orbitText("Hedef","To"),code:unit.title,width:width,units.map {item in
+            WorkCommand(item.title,checked:item.name==unit.name) {
+                if source {preserveSource()}
+                tile.options[key]=item.name
             }
-            content().frame(maxWidth:.infinity,alignment:.leading)
-        }.padding(.horizontal,13).frame(height:82).background(WorkInk.plate,in:RoundedRectangle(cornerRadius:15))
+        })
+    }
+    @ViewBuilder private func field(_ room:CGFloat)->some View {
+        let size=Self.size(sourceText,room:room)
+        // A preview takes no typing, and a field that is switched off is dimmer than the one on the desktop.
+        if tile.isPreview {
+            Text(verbatim:sourceText).clockType(size,WorkInk.white,.semibold,minimum:1)
+        } else {
+            TextField(orbitText("Değer","Value"),text:number).textFieldStyle(.plain).multilineTextAlignment(.trailing)
+                .clockType(size,WorkInk.white,.semibold,minimum:1).disableAutocorrection(true).widgetInput().focused($typing)
+                .overlay(alignment:.bottom) {Capsule().fill(WorkInk.ice).frame(height:2).opacity(typing ? 1:0).allowsHitTesting(false)}
+                .onSubmit {if let canonical {base=canonical;editing=nil}}
+        }
+    }
+    private var line:some View {Rectangle().fill(WorkInk.track).frame(height:1).accessibilityHidden(true)}
+    private func turn(_ possible:Bool)->some View {
+        Button {
+            guard let canonical else{return}
+            let pair=(from.name,to.name)
+            var next=tile.options
+            next["\(group)from"]=pair.1
+            next["\(group)to"]=pair.0
+            base=canonical
+            editing=nil
+            tile.options=next
+            turns+=1
+        } label:{
+            Image(systemName:"arrow.up.arrow.down").font(.system(size:WidgetSize.symbol,weight:.semibold)).foregroundStyle(WorkInk.ice)
+                .rotationEffect(.degrees(Double(turns)*180)).workChange(turns)
+                .frame(width:WidgetSize.buttonHeight,height:WidgetSize.buttonHeight).background(WorkInk.plate,in:Circle()).contentShape(Circle())
+        }.buttonStyle(ClockPressure()).disabled(!possible)
+            .accessibilityLabel(orbitText("Yönü değiştir","Swap units")).help(orbitText("Yönü değiştir","Swap units"))
     }
 }

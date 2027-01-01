@@ -206,6 +206,8 @@ struct MoneyChoice: View {
     let commands: [WorkCommand]
     @State private var over = false
     @FocusState private var focused: Bool
+    /// The mark for the keyboard. A click takes the focus too, but needs no mark.
+    @State private var ring = false
 
     init(_ title: String, code: String, name: String = "", width: CGFloat = 84, _ commands: [WorkCommand]) {
         self.title = title
@@ -218,13 +220,14 @@ struct MoneyChoice: View {
         Menu { WorkCommandList(commands: commands) } label: { Color.clear.frame(width: width, height: WidgetSize.buttonHeight).contentShape(Rectangle()) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: width, height: WidgetSize.buttonHeight)
             .focused($focused)
+            .keyboardMark($ring, focused: focused)
             .overlay {
                 HStack(spacing: 6) {
                     Text(verbatim: code).workType(15, WorkInk.white, .semibold, minimum: 1)
                     Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(WorkInk.gray)
                 }
                 .frame(width: width, height: WidgetSize.buttonHeight).background(over ? WorkInk.track : WorkInk.plate, in: Capsule())
-                .overlay { Capsule().strokeBorder(WorkInk.ice, lineWidth: 2).opacity(focused ? 1 : 0) }
+                .overlay { Capsule().strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0) }
                 .allowsHitTesting(false).accessibilityHidden(true)
             }
             .widgetInput().onHover { over = $0 }

@@ -88,10 +88,36 @@ final class WorkCalculationTests:XCTestCase {
         XCTAssertEqual(shown(-20,0,1),"-4")
         XCTAssertEqual(shown(200,0,1),"392")
         XCTAssertEqual(shown(0.1,2,2),"0.1")
+        XCTAssertEqual(shown(-17.7777777777778,0,1),"0","A hair below zero is zero and has no sign")
         for value in stride(from:-100.0,through:400,by:1) {
             XCTAssertEqual(shown(value,1,1),WorkConversion(value,format:en)?.full)
         }
         XCTAssertNil(WorkConversion(.infinity,format:tr))
         XCTAssertEqual(WorkConversion(32,format:en)?.short,"32")
+    }
+
+    /// The sentence carries every digit, and a number that cannot be read says what to do.
+    @MainActor func testTheConverterSaysTheWholeResult() {
+        let saved=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=saved}
+        let metre=WorkUnit.sets[0].1[0],foot=WorkUnit.sets[0].1[1],gallon=WorkUnit.sets[5].1
+        OrbitLanguage.english=false
+        XCTAssertEqual(WorkConverter.sentence("1",metre,WorkConversion(metre.convert(1,to:foot),format:tr),foot),"1 m = 3,28083989501312 ft")
+        XCTAssertEqual(WorkConverter.sentence("12a",metre,nil,foot),"Geçerli bir sayı yaz.")
+        XCTAssertEqual(WorkConverter.plate(WorkUnit.sets[0].1),84)
+        XCTAssertEqual(WorkConverter.plate(gallon),118)
+        OrbitLanguage.english=true
+        XCTAssertEqual(WorkConverter.sentence("x",metre,nil,foot),"Enter a valid number.")
+    }
+
+    func testALongNumberAsksForASmallerSizeAndStaysReadable() {
+        for room in [CGFloat(160),194] {
+            let sizes=(1...30).map {WorkConverter.size(String(repeating:"8",count:$0),room:room)}
+            XCTAssertEqual(sizes,sizes.sorted(by:>))
+            XCTAssertEqual(sizes[0],40)
+            XCTAssertEqual(sizes[29],17)
+            for (n,size) in sizes.enumerated() where size>17 {XCTAssertLessThanOrEqual(CGFloat(n+1)*size*0.62,room+0.001)}
+        }
+        XCTAssertEqual(WorkConverter.size("",room:194),40)
     }
 }

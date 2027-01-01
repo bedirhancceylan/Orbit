@@ -2,6 +2,29 @@ import XCTest
 @testable import Desk
 
 final class WorkPrivateTests:XCTestCase {
+    @MainActor func testThePasswordSaysHowLongItIs() {
+        let saved=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=saved}
+        OrbitLanguage.english=false
+        XCTAssertEqual(WorkSecret.count(20),"20 karakter")
+        XCTAssertEqual(WorkSecret.label(20),"20 karakter")
+        OrbitLanguage.english=true
+        XCTAssertEqual(WorkSecret.count(32),"32 characters")
+        XCTAssertEqual(WorkSecret.label(32),"32 chars","The whole word was cut off on the card")
+        XCTAssertEqual(WorkSecret.lengths,8...32)
+    }
+
+    @MainActor func testTheClipboardSaysWhetherItListens() {
+        let saved=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=saved}
+        OrbitLanguage.english=false
+        XCTAssertEqual(WorkClipboard.state(active:true,count:3),"İzliyor · 3 metin")
+        XCTAssertEqual(WorkClipboard.state(active:false,count:1),"Durduruldu · 1 metin")
+        OrbitLanguage.english=true
+        XCTAssertEqual(WorkClipboard.state(active:true,count:1),"Recording · 1 text")
+        XCTAssertEqual(WorkClipboard.state(active:false,count:20),"Stopped · 20 texts")
+    }
+
     func testClipboardOptInAndTwenty() {
         var store=WorkClipboardHistory()
         XCTAssertFalse(store.receive("before",at:1,blocked:false))

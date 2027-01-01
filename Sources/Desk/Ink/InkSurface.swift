@@ -386,7 +386,7 @@ struct InkSurface: View {
                     if pending {
                         Text(value.renewal ?? "—").font(.system(size:16,weight:.semibold))
                     } else if showingReset {
-                        QuotaDetail(remaining:value.remaining,renewal:value.renewal,age:value.age).transition(.opacity)
+                        QuotaDetail(remaining:value.remaining,renewal:value.renewal).transition(.opacity)
                     } else {
                         // The word stands closer to the number than the countdown does.
                         VStack(spacing:5) {
@@ -416,11 +416,11 @@ struct InkSurface: View {
                     if !revealed.insert(window).inserted {revealed.remove(window);hoveredQuota=nil}
                 } label:{content}
                 .onHover {inside in
-                    withAnimation(.easeOut(duration:0.16)) {
+                    withAnimation(transitions ? .easeOut(duration:0.16):nil) {
                         if inside {hoveredQuota=window} else if hoveredQuota==window {hoveredQuota=nil}
                     }
                 }
             }
-        }.accessibilityLabel(value.spoken)
+        }.accessibilityLabel(value.spoken).help([value.spoken,value.age].compactMap {$0}.joined(separator:" · "))
     }
 }

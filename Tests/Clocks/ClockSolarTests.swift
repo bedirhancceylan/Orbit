@@ -97,4 +97,55 @@ final class ClockSolarTests:XCTestCase {
         XCTAssertEqual(interval.change(from:interval),"Unchanged")
         XCTAssertEqual(shorter.change(from:interval),"−1 min")
     }
+
+    /// The sentence counts between the two times that stand on the card.
+    @MainActor func testTheSentenceNamesWhatComesNext() throws {
+        let old=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=old}
+        OrbitLanguage.snapshot=OrbitFormat(choice:.turkish)
+        func moment(_ text:String) throws->Date {try XCTUnwrap(ISO8601DateFormatter().date(from:text+"Z"))}
+        let rise=try moment("2026-12-29T05:28:10"),set=try moment("2026-12-29T14:42:50")
+        let today=DateInterval(start:rise,end:set)
+        let before=DateInterval(start:rise-86_350,end:set-86_450),after=DateInterval(start:rise+86_420,end:set+86_450)
+        func next(_ now:Date)->ClockNextSun? {ClockNextSun(now,yesterday:before,today:today,tomorrow:after)}
+        XCTAssertEqual(next(try moment("2026-12-29T14:05:40"))?.words(from:try moment("2026-12-29T14:05:40")),"Gün batımına 38 dk")
+        XCTAssertEqual(next(set-5)?.words(from:set-5),"Gün batımına 1 dk")
+        XCTAssertEqual(next(rise-3600)?.rises,true)
+        XCTAssertEqual(next(rise)?.rises,false)
+        XCTAssertEqual(next(set)?.date,after.start,"After the sunset the next morning counts")
+        XCTAssertNil(ClockNextSun(set,yesterday:before,today:today,tomorrow:nil))
+        // In the north the Sun of yesterday sets after midnight.
+        let late=DateInterval(start:rise-86_400,end:rise-3600)
+        XCTAssertEqual(ClockNextSun(rise-7200,yesterday:late,today:today,tomorrow:after)?.date,late.end)
+        OrbitLanguage.snapshot=OrbitFormat(choice:.english)
+        XCTAssertEqual(next(rise-3670)?.words(from:rise-3670),"Sunrise in 1 h 1 min")
+    }
+
+    /// Shortly after midnight the Sun of yesterday is still up in Fairbanks, and in Vorkuta that of tomorrow rises before midnight.
+    func testTheDaylightAroundMidnightIsTheOneThatHoldsTheMoment() throws {
+        func days(_ noon:String,_ lat:Double,_ lon:Double) throws->[DateInterval] {
+            let noon=try XCTUnwrap(ISO8601DateFormatter().date(from:noon)).addingTimeInterval(lon*240)
+            return try [-86_400.0,0,86_400].map {try XCTUnwrap(ClockSun(noon.addingTimeInterval($0)).interval(lat,lon))}
+        }
+        func next(_ now:Date,_ days:[DateInterval])->ClockNextSun? {ClockNextSun(now,yesterday:days[0],today:days[1],tomorrow:days[2])}
+        // 00:10 on 20 June. The Sun sets at about 00:45 and rises again before 03:00.
+        let north=try days("2026-06-20T12:00:00-08:00",64.84,-147.72),late=try XCTUnwrap(ISO8601DateFormatter().date(from:"2026-06-20T00:10:00-08:00"))
+        XCTAssertEqual(next(late,north)?.light,north[0])
+        XCTAssertEqual(next(late,north)?.date,north[0].end)
+        XCTAssertNil(next(north[0].end,north)?.light)
+        XCTAssertEqual(next(north[1].start,north)?.light,north[1])
+        let east=try days("2026-05-28T12:00:00+03:00",67.5,64.04),early=try XCTUnwrap(ISO8601DateFormatter().date(from:"2026-05-28T23:50:00+03:00"))
+        XCTAssertEqual(next(early,east)?.light,east[2])
+        XCTAssertEqual(next(early,east)?.rises,false,"The Sun is up, so its next event is the sunset")
+    }
+
+    @MainActor func testADayWithoutMoonriseIsSaidInWords() {
+        let old=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=old}
+        OrbitLanguage.snapshot=OrbitFormat(choice:.turkish)
+        XCTAssertEqual(ClockTile.crossing("11:57"),"11:57")
+        XCTAssertEqual(ClockTile.crossing(nil),"Bugün yok")
+        OrbitLanguage.snapshot=OrbitFormat(choice:.english)
+        XCTAssertEqual(ClockTile.crossing(nil),"None today")
+    }
 }

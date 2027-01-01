@@ -152,8 +152,8 @@ struct InkShelf:View {
                 // Debounce fast browsing. A late callback cannot paint a
                 // different file or keep rendering after occlusion.
                 do {try await Task.sleep(for:.milliseconds(90))} catch{return}
-                let allowed=await Task.detached(priority:.utility){ShelfItems.previewable(target)}.value
-                guard allowed,!Task.isCancelled else{return}
+                let answer=await FileReach.shared.ask(target.path) {ShelfItems.previewable(URL(fileURLWithPath:$0,isDirectory:false))}
+                guard answer == .yes,!Task.isCancelled else{return}
                 let request=QLThumbnailGenerator.Request(fileAt:target,size:CGSize(width:112,height:112),
                     scale:max(scale,2)*max(1,tile.scale),representationTypes:.thumbnail)
                 await withTaskCancellationHandler {
@@ -218,14 +218,32 @@ struct InkShelf:View {
             if url.isFileURL {tile.unparkShelf(url)}
             else {links.removeAll{$0==url}}
         case .open,.quickLook,.reveal:
-            guard !url.isFileURL || FileManager.default.fileExists(atPath:url.path) else {
-                error=orbitText("Dosyaya ulaşılamıyor. Taşındıysa yeniden sürükle.","File unavailable. If moved, drag it here again.")
+            guard url.isFileURL else {
+                open(url)
                 return
             }
-            if action == .quickLook, url.isFileURL {preview=url}
-            else if action == .reveal, url.isFileURL { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-            else if !NSWorkspace.shared.open(url) {error=orbitText("Öğe açılamadı.","Couldn’t open item.")}
+            FileReach.shared.press(url.path,on:tile.id,shown:{[weak tile] in tile?.isOnDesk == true}) {answer in
+                guard writable,items.urls.contains(url) else{return}
+                switch answer {
+                case .yes:use(url,action)
+                case .no:error=orbitText("Dosyaya ulaşılamıyor. Taşındıysa yeniden sürükle.","File unavailable. If moved, drag it here again.")
+                case .silent:error=orbitText("Dosyaya ulaşılamıyor. Diski yanıt vermiyor.","File unavailable. Its disk doesn’t answer.")
+                }
+            }
         case .add:break
+        }
+    }
+    private func open(_ url:URL) {
+        if !NSWorkspace.shared.open(url) {error=orbitText("Öğe açılamadı.","Couldn’t open item.")}
+    }
+    private func use(_ url:URL,_ action:ShelfAction) {
+        switch action {
+        case .quickLook:
+            // A disk that took long answers for a file that is no longer the one in front.
+            let list=items
+            if list.urls[list.index(selected)]==url {preview=url}
+        case .reveal:NSWorkspace.shared.activateFileViewerSelecting([url])
+        default:open(url)
         }
     }
 }

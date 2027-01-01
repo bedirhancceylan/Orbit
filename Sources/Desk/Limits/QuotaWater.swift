@@ -376,11 +376,11 @@ struct QuotaLegibility: View {
     }
 }
 
-/// Takes the place of the percentage while the pointer rests on a ring.
+/// Takes the place of the percentage while the pointer rests on a ring: the moment of the
+/// reset and the share that is gone. How old the reading is stands in the help.
 struct QuotaDetail: View {
     let remaining: Double?
     let renewal: String?
-    let age: String?
 
     static func used(_ remaining: Double?) -> String? {
         guard let remaining, remaining.isFinite, (0...100).contains(remaining) else { return nil }
@@ -388,15 +388,12 @@ struct QuotaDetail: View {
         return orbitText("\(share) kullanıldı", "\(share) used")
     }
     var body: some View {
-        VStack(spacing: 2) {
-            Text(LimitWindowDisplay.left(remaining) ?? LimitWindowDisplay.percentage(remaining))
-                .font(.system(size: 14, weight: .bold, design: .rounded))
-            if let used = Self.used(remaining) { Text(used).font(.system(size: 11, weight: .semibold)).opacity(0.86) }
+        VStack(spacing: 3) {
             if let renewal {
-                Text(renewal.replacingOccurrences(of: " · ", with: "\n")).font(.system(size: 10.5, weight: .medium))
-                    .lineLimit(2).multilineTextAlignment(.center)
+                Text(orbitText("Yenilenir", "Resets")).font(.system(size: 12, weight: .semibold)).opacity(0.84)
+                Text(renewal.replacingOccurrences(of: " · ", with: " ")).font(.system(size: 15, weight: .bold, design: .rounded))
             }
-            if let age { Text(age).font(.system(size: 10, weight: .medium)).opacity(0.74) }
-        }.monospacedDigit().frame(width: 88).foregroundStyle(InkColor.white)
+            if let used = Self.used(remaining) { Text(used).font(.system(size: 12, weight: .semibold)).opacity(0.84) }
+        }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.74).frame(width: 94).foregroundStyle(InkColor.white)
     }
 }
