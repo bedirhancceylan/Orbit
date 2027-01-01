@@ -49,6 +49,17 @@ final class SceneMotionTests: XCTestCase {
         XCTAssertEqual(parts.map { Double($0.position.y) }, before)
     }
 
+    @MainActor func testTheLightOfTheStageGrowsFromThePaintedOne() {
+        for rest in [0.19, 0.31] {
+            for uptime in stride(from: 0.0, through: 7, by: 0.25) {
+                let share = StageGlow.dawn(uptime, rest: rest)
+                XCTAssertEqual(share * StageGlow.strength(uptime, rest: rest), rest, accuracy: 0.0001)
+                XCTAssertTrue((0.4..<1).contains(share), "It grows and never falls")
+            }
+        }
+        XCTAssertEqual(StageGlow.dawn(3, rest: 0), 0)
+    }
+
     @MainActor func testThePointerLeansTheModelAndNothingElse() {
         for kind in [Kind.mac, .landscape, .hourglass] {
             let model = IslandModel(kind: kind, tint: .systemBlue)

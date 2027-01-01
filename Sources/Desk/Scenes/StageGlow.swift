@@ -11,6 +11,8 @@ struct StageGlow: NSViewRepresentable {
 
     /// How strong the light is at a time of the system.
     static func strength(_ uptime: Double, rest: Double) -> Double { rest + 0.13 + 0.085 * sin(uptime * pace) }
+    /// The share of that strength at which the painted light stood before the music.
+    static func dawn(_ uptime: Double, rest: Double) -> Double { rest / strength(uptime, rest: rest) }
 
     func makeNSView(context: Context) -> StageGlowView { StageGlowView(frame: .zero) }
     func updateNSView(_ view: StageGlowView, context: Context) { view.show(color.resolve(in: context.environment), rest) }
@@ -27,6 +29,18 @@ struct StageGlow: NSViewRepresentable {
     override func layout() {
         super.layout()
         if room != bounds.size { rebuild() }
+    }
+    /// Music begins. The light grows from where the painted one stood and does not jump into its breath.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        // Without its strength it would begin in the dark.
+        guard window != nil, rest > 0 else { return }
+        let dawn = CABasicAnimation(keyPath: "opacity")
+        dawn.fromValue = StageGlow.dawn(EndlessMotion.moment.media, rest: rest)
+        dawn.toValue = 1
+        dawn.duration = 0.6
+        dawn.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
+        layer?.add(dawn, forKey: "dawn")
     }
 
     override func compose() {
