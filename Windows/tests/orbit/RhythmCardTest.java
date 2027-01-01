@@ -87,10 +87,19 @@ public final class RhythmCardTest {
             for(int goal:new int[]{0,1,minutes}){
                 if(goal*MIN>scale)continue;
                 var guides=RhythmPlot.Guides.of(scale,goal);
-                check(guides.lines().size()>=1&&guides.lines().size()<=2&&steps.contains(guides.lines().get(0)/MIN),"at most two round lines "+minutes+" "+guides);
-                for(long line:guides.lines())check(goal==0||Math.abs(RhythmPlot.Guides.height(line,scale)-guides.name())>=12.99,"the name of the goal has its own line "+minutes+" "+goal);
+                check(guides.lines().size()<=2&&guides.lines().stream().allMatch(line->steps.contains(line/MIN)||steps.contains(line/2/MIN)),"at most two round lines "+minutes+" "+guides);
+                check(goal>0||!guides.lines().isEmpty(),"a measure without a goal "+minutes);
+                // Two lines of text belong to the goal. A round value beside them would pass for it.
+                for(long line:guides.lines())check(goal==0||Math.abs(RhythmPlot.Guides.height(line,scale)-guides.goal())>=17.99,"the goal stands alone "+minutes+" "+goal);
             }
         }
+    }
+    private static void value(){
+        for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
+            Ui.activate(mode);boolean en=mode==Ui.Mode.EN;
+            same(en?List.of("45 min","1 h","1.5 h","1.75 h","10 h"):List.of("45 dk","1 sa","1,5 sa","1,75 sa","10 sa"),List.of(45,60,90,105,600).stream().map(RhythmPlot::goal).toList(),"one short unit");
+        }
+        Ui.activate(Ui.Mode.TR);
     }
     /** Whatever day or week is chosen, every control and every line of text stays in its place. */
     private static void still(){
@@ -124,7 +133,7 @@ public final class RhythmCardTest {
         card.press("before");same("27 Ara Paz",card.says("date"),"the same weekday");card.press("after");same("Bugün · 1 Oca Cum",card.says("date"),"a week ahead ends today");
         card.press("day0");card.press("before");same("21 Ara Pzt",card.says("date"),"week before");same("Bu günden kayıt yok",card.says("detail"),"before the first record");
         check(card.part("day0").getAccessibleContext().getAccessibleName().contains("Kayıt yok"),"in words too");
-        card.press("before");same("Hafta 0 dk",card.says("total"),"an empty week");card.press("today");same("Bugün · 1 Oca Cum",card.says("date"),"one press to today");
+        card.press("before");check(!card.part("total").isVisible(),"an empty week says so once");card.press("today");same("Bugün · 1 Oca Cum",card.says("date"),"one press to today");
         int stops=0;for(int i=0;i<7;i++)if(card.part("day"+i).isFocusable())stops++;same(1,stops,"one Tab for the whole chart");
         check(card.part("day4").getAccessibleContext().getAccessibleName().endsWith("seçili")&&card.part("week").getAccessibleContext().getAccessibleName().equals("Hafta, seçili"),"what is chosen, in words");
         card.press("hours");check(card.part("hours").getAccessibleContext().getAccessibleName().equals("Saatler, seçili")&&!card.part("day0").isShowing(),"hours");
@@ -143,6 +152,7 @@ public final class RhythmCardTest {
         var card=Shown.of(weeks(),120,at(DAY,14,0));
         same("Hedef 2 sa · 1 sa 25 dk kaldı",card.says("detail"),"what is left");same("Günlük hedef · 2 sa · %29",card.part("edit").getAccessibleContext().getAccessibleName(),"the ring in words");
         check(!card.part("link").isVisible(),"no invitation with a goal");
+        card.press("day0");same("Hedef 2 sa · 2 sa kaldı",card.says("detail"),"what is left");check(card.part("total").isVisible(),"the week has time");
         card.press("day1");same("Hedef 2 sa · tamam",card.says("detail"),"reached");
         card.press("edit");check(find(card.shell,"minutes")!=null,"the ring opens the editor");card.key("ESCAPE");same("29 Ara Sal",card.says("date"),"and the day is still chosen");
         card.host.dispose();
@@ -224,7 +234,7 @@ public final class RhythmCardTest {
             model();guides();var failure=new Throwable[1];
             SwingUtilities.invokeAndWait(()->{
                 Ui.activate(Ui.Mode.TR);
-                try{still();walking();goal();topics();marks();intervals();words();}catch(Throwable t){failure[0]=t;}
+                try{value();still();walking();goal();topics();marks();intervals();words();}catch(Throwable t){failure[0]=t;}
             });
             if(failure[0]!=null)throw new AssertionError(failure[0].getMessage(),failure[0]);
             System.out.println("Study card · weeks, hours, guides, places, keyboard, goal, topics, marks and words in both languages passed");
