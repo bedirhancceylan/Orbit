@@ -143,16 +143,24 @@ struct StudyTaskSession:View {
 }
 
 
+/// The task that the running session belongs to, on the list and on the wide card.
 struct StudyTaskActive:View {
     @ObservedObject var tile:Tile
     @ObservedObject var timer:Tile
     let row:StudyAction
+    var square=false
     @State private var choose=false
     @State private var resume=false
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var finished:Bool {timer.timer.phase == .finished}
     private var valid:Bool {
         guard let desk=tile.desktop,desk.linkedStudyTimer(for:tile) === timer else{return false}
         return timer.options["inkTaskID"]==row.id.uuidString && desk.validTask(row,on:tile)
+    }
+    /// A full minute keeps its zeros, so no digit changes its place.
+    nonisolated static func clock(_ seconds:Int)->String {
+        let left=max(0,seconds)
+        return String(format:"%d:%02d",left/60,left%60)
     }
     private func releaseLink() {
         timer.options["inkTaskCardID"]=nil
@@ -161,43 +169,68 @@ struct StudyTaskActive:View {
         tile.desktop?.save()
     }
     var body:some View {
-        VStack(alignment:.leading,spacing:9) {
-            HStack {
-                Text(row.title).font(.system(size:16,weight:.semibold)).lineLimit(1)
-                Spacer(minLength:4)
-                Button {resume=true} label:{Image(systemName:"doc.text")}
-                    .buttonStyle(.plain).help(StudyResumeEditor.title).accessibilityLabel(StudyResumeEditor.title)
+        VStack(alignment:.leading,spacing:0) {
+            if square,!row.course.isEmpty {Text(row.course).cardText(.label).padding(.bottom,6)}
+            HStack(alignment:.top,spacing:8) {
+                Text(row.title).font(CardLook.Role.title.font).foregroundStyle(InkColor.hex(CardLook.text))
+                    .lineLimit(square ? 3:1).fixedSize(horizontal:false,vertical:true)
+                Spacer(minLength:0)
+                Button {resume=true} label:{
+                    Image(systemName:"doc.text").font(.system(size:14)).foregroundStyle(InkColor.hex(CardLook.quiet))
+                        .frame(width:28,height:28).contentShape(Rectangle())
+                }.buttonStyle(CardPress()).help(StudyResumeEditor.title).accessibilityLabel(StudyResumeEditor.title)
                     .popover(isPresented:$resume) {
                         StudyResumeEditor(tile:tile,id:row.id){ _ in if valid && finished {choose=true} }
-                    }
+                    }.padding(.trailing,-7).padding(.vertical,-5)
             }
+            if square {Spacer(minLength:0)}
             InkReadings(minimumInterval:1,paused:!timer.timer.running) {_ in
-                let now=tile.desktop?.focus.now() ?? .now
-                Text(DurationText.display(max(0,Int(ceil(timer.timer.remaining(at:now))))))
-                    .font(.system(size:34,weight:.semibold,design:.rounded)).monospacedDigit()
-            }
-            HStack(spacing:7) {
-                if finished {
-                    Button(orbitText("Tamamla","Complete")) {
-                        guard valid else{return}
-                        tile.studySession.mark(row,done:true)
-                        if tile.studySession.resumeRow(row.id)?.finished != nil {releaseLink()}
-                    }
-                    Button(orbitText("Devam et","Continue")) {if valid {choose=true}}
-                    Button {if valid {releaseLink()}} label:{Image(systemName:"xmark")}
-                        .accessibilityLabel(orbitText("Kapat","Close"))
-                } else {
-                    Button(timer.timerActionLabel) {if valid {timer.toggleInstalledTimer()}}
-                    if !timer.timer.ringing {
-                        Button(orbitText("Tura dön","Return to session")) {
-                            if valid {tile.desktop?.revealInkFocus(timer)}
-                        }
-                    }
-                }
-            }.buttonStyle(.bordered).controlSize(.small)
-        }.frame(maxWidth:.infinity,alignment:.leading)
+                clock(at:tile.desktop?.focus.now() ?? .now)
+            }.padding(.top,4)
+            Spacer(minLength:0)
+            controls
+        }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).cardInset()
         .disabled(!valid)
         .counterAlert(for:timer)
         .popover(isPresented:$choose) {StudyTaskSession(tile:tile,row:row)}
+    }
+    /// What is left, and below it how much of the session has passed.
+    private func clock(at now:Date)->some View {
+        let text=Self.clock(Int(ceil(timer.timer.remaining(at:now))))
+        return VStack(alignment:.leading,spacing:10) {
+            HStack(spacing:12) {
+                RollingDigits(text:text,height:44,still:reduced)
+                    .font(CardLook.Role.hero.font).tracking(CardLook.Role.hero.tracking).monospacedDigit().lineLimit(1).fixedSize()
+                    .foregroundStyle(InkColor.hex(timer.timer.paused ? CardLook.quiet:CardLook.text)).frame(height:44)
+                // Draws itself once, at the end of the session.
+                CheckMark().trim(from:0,to:finished ? 1:0)
+                    .stroke(InkColor.hex(CardLook.accent),style:.init(lineWidth:3,lineCap:.round,lineJoin:.round)).frame(width:20,height:16)
+                    .animation(CardLook.motion(.arrive,reduced:reduced)?.delay(0.2),value:finished).accessibilityHidden(true)
+            }
+            SystemBar(value:1-timer.timer.fraction(at:now),color:InkColor.hex(CardLook.accent),height:4)
+        }
+    }
+    private var controls:some View {
+        let height:CGFloat=square ? 36:28
+        return HStack(spacing:8) {
+            if finished {
+                Button(orbitText("Tamamla","Complete")) {
+                    guard valid else{return}
+                    tile.studySession.mark(row,done:true)
+                    if tile.studySession.resumeRow(row.id)?.finished != nil {releaseLink()}
+                }.buttonStyle(PlateButton(main:true,height:height))
+                Button(orbitText("Devam et","Continue")) {if valid {choose=true}}
+                Button {if valid {releaseLink()}} label:{Image(systemName:"xmark")}
+                    .help(orbitText("Kapat","Close")).accessibilityLabel(orbitText("Kapat","Close"))
+            } else {
+                Button(timer.timerActionLabel) {if valid {timer.toggleInstalledTimer()}}
+                    .buttonStyle(PlateButton(main:!timer.timer.running,height:height))
+                if !timer.timer.ringing {
+                    Button(orbitText("Tura dön","Return to session")) {
+                        if valid {tile.desktop?.revealInkFocus(timer)}
+                    }
+                }
+            }
+        }.buttonStyle(PlateButton(height:height))
     }
 }
