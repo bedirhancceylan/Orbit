@@ -333,12 +333,6 @@ enum ForecastLabels {
                     "Extremely poor":"Son derece kötü","Low":"Düşük","High":"Yüksek","Very high":"Çok yüksek","Extreme":"Aşırı"]
         return orbitText(labels[name] ?? name,name)
     }
-
-    static func ultraviolet(_ model:AtmosphereReading) -> String {
-        guard let value=model.uvValue else {return "–"}
-        let level = value < 3 ? "Low" : value < 6 ? "Moderate" : value < 8 ? "High" : value < 11 ? "Very high" : "Extreme"
-        return OrbitFormat.current.number(value,digits:1) + " · " + quality(level)
-    }
 }
 
 /// The labels already refer to the forecast city's wall clock. Missing amounts
