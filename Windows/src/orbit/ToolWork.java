@@ -63,11 +63,12 @@ final class ToolWork {
     static final class Rolling extends CardStyle.Words {
         private final RollingDigits digits=new RollingDigits();
         private final ResultMotion motion=ResultMotion.of(this);
-        Rolling(int size,Color color){
+        /** One that is typed follows a field while somebody writes into it. */
+        Rolling(int size,Color color,boolean typed){
             putClientProperty("html.disable",true);setFont(font(size));setForeground(color);
             addPropertyChangeListener("text",e->{
                 var cause=EventQueue.getCurrentEvent();
-                if(cause instanceof java.awt.event.KeyEvent||cause instanceof java.awt.event.InputMethodEvent)motion.stop();else motion.start();
+                if(typed&&(cause instanceof java.awt.event.KeyEvent||cause instanceof java.awt.event.InputMethodEvent))motion.stop();else motion.start();
             });
         }
         boolean moving(){return motion.running();}
@@ -556,7 +557,7 @@ final class ToolWork {
     private static void calculator(Card c){
         JTextField field=input(c.preview?"128 + 24":"","İşlem");field.setFont(font(22));field.setHorizontalAlignment(SwingConstants.RIGHT);
         // The result is the one number of the card. It stands over the last digit that was written.
-        var result=new Rolling(15,faint);result.setHorizontalAlignment(SwingConstants.RIGHT);
+        var result=new Rolling(15,faint,true);result.setHorizontalAlignment(SwingConstants.RIGHT);
         Locale[] editing={Ui.format()};
         Runnable preview=()->{
             String raw=field.getText();

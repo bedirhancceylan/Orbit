@@ -66,7 +66,9 @@ public final class SpendingTest {
             var look=CardWordsTest.look("budget","used",new Cards.Surface(full,0));check(look.faults().isEmpty(),"words "+look.faults());
             check(form.amount.getY()==form.note.getY()&&form.note.getY()==form.save.getY()&&form.note.getX()>form.amount.getX(),"one line");
             int large=look.words().stream().mapToInt(w->w.font().getSize()).max().orElse(0);
-            check(look.words().stream().filter(w->w.font().getSize()==large).allMatch(w->w.text().contains("₺"))&&large>=24,"one large number "+large);full.dispose();
+            // The digits of the sum roll, so each of them is painted on its own.
+            String sum=look.words().stream().filter(w->w.font().getSize()==large).map(w->w.text().strip()).collect(java.util.stream.Collectors.joining());
+            check(sum.matches("[0-9.,]+₺")&&large>=24,"one large number "+large+" "+sum);full.dispose();
         }
         Ui.activate(Ui.Mode.TR);
     }

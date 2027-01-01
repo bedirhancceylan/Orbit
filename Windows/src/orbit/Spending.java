@@ -15,7 +15,7 @@ final class Spending {
     private final Card card;
     private final Supplier<YearMonth> clock;
     private final RowList rows=new RowList(31,3);
-    private final JLabel month=text("",14,white),total=result("",30,white),status=text("",12,faint);
+    private final JLabel month=text("",14,white),total=new ToolWork.Rolling(30,white,false),status=text("",12,faint);
     final JTextField amount=input("","Tutar (₺)"),note=input("","Açıklama");
     final JButton undo=button("Geri al",this::undo),save=button("Ekle",this::add);
     private final JButton before=arrow("Önceki","Önceki ay",-1),after=arrow("Sonraki","Sonraki ay",1);
