@@ -114,7 +114,7 @@ final class ClockCoverageTests:XCTestCase {
         var last:Int?,shown:ClockBreakReminder?,log=[String]()
         for second in seconds {
             if sleep.contains(second) {last=nil;continue}
-            if let cue=ClockBreakCue(previous:last,elapsed:second,eyes:eyes,stand:stand,active:true,snooze:ClockSnooze(options),
+            if let cue=ClockBreakCue(previous:last,elapsed:second,eyes:eyes,stand:stand,active:true,from:ClockBreakStart(options),snooze:ClockSnooze(options),
                                      shown:shown,soundEnabled:true,studyBreak:false) {
                 shown=cue.reminder
                 log.append("\(second) \(cue.reminder)"+(cue.sound ? "":" silent"))
@@ -127,13 +127,13 @@ final class ClockCoverageTests:XCTestCase {
     func testASnoozeReallyWaitsFiveMinutes() {
         var options=["eyes":"20"]
         // Put off after 10 seconds, taken when it comes back.
-        let log=session(&options,eyes:1200,stand:3000,seconds:1...2500) {second,reminder,options in
+        let log=session(&options,eyes:1200,stand:3000,seconds:1...2800) {second,reminder,options in
             if second==1210 {ClockSnooze.postpone(reminder,at:second,&options);return true}
-            if second==1520 {ClockSnooze.finish(reminder,&options);return true}
+            if second==1520 {ClockBreakStart.take(reminder,at:second,&options);return true}
             return false
         }
-        XCTAssertEqual(log,["1200 eye","1510 eye","2400 eye"])
-        XCTAssertEqual(options,["eyes":"20"])
+        XCTAssertEqual(log,["1200 eye","1510 eye","2720 eye"],"The next 20 minutes start with the break")
+        XCTAssertEqual(options,["eyes":"20","eyeFrom":"1520"])
         // An interval below five minutes must not end the wait early.
         let short=session(&options,eyes:60,stand:7200,seconds:1...400) {second,reminder,options in
             if second==60 {ClockSnooze.postpone(reminder,at:second,&options);return true}
@@ -141,11 +141,46 @@ final class ClockCoverageTests:XCTestCase {
         }
         XCTAssertEqual(short,["60 eye","360 eye"])
     }
+    func testTheNextIntervalStartsWhenTheBreakWasTaken() {
+        // Three minutes until somebody answers. Then it is twenty minutes to the next one, not seventeen.
+        var options=[String:String]()
+        let log=session(&options,eyes:1200,stand:3000,seconds:1...4400) {second,reminder,options in
+            guard second%60==0,second>1200 else{return false}
+            if [1380,3060].contains(second) {ClockBreakStart.take(reminder,at:second,&options);return true}
+            return false
+        }
+        // The eyes come at 1200 and again 1200 after the answer. Nobody answers, so standing up joins them.
+        XCTAssertEqual(log,["1200 eye","2580 eye","3000 both","4260 eye"])
+        XCTAssertEqual(ClockBreakStart(options),ClockBreakStart(["eyeFrom":"3060","standFrom":"3060"]))
+        // One kind does not move the other.
+        options=[:]
+        ClockBreakStart.take(.eye,at:1380,&options)
+        let from=ClockBreakStart(options)
+        XCTAssertEqual(ClockBreakWait(elapsed:1380,period:1200,from:from.eye,back:nil).left,1200)
+        XCTAssertEqual(ClockBreakWait(elapsed:1380,period:3000,from:from.stand,back:nil).left,1620)
+        // The same second cannot bring it a second time.
+        XCTAssertNil(ClockBreakCue(previous:1379,elapsed:1380,eyes:1200,stand:3000,active:true,from:from,soundEnabled:true,studyBreak:false))
+        // A clock that was set back counts from the start, and nonsense is no beginning.
+        XCTAssertEqual(ClockBreakWait(elapsed:60,period:1200,from:9000,back:nil).left,1140)
+        XCTAssertEqual(ClockBreakStart(["eyeFrom":"nan","standFrom":"-4"]),ClockBreakStart())
+    }
+    func testAReminderCanBePutOffAgainAndAgain() {
+        var options=[String:String]()
+        let log=session(&options,eyes:1200,stand:7200,seconds:1...3500) {second,reminder,options in
+            if second<2200 {ClockSnooze.postpone(reminder,at:second,&options);return true}
+            ClockBreakStart.take(reminder,at:second,&options)
+            return true
+        }
+        XCTAssertEqual(log,["1200 eye","1500 eye","1800 eye","2100 eye","2400 eye"])
+        XCTAssertEqual(options,["eyeFrom":"2400"])
+        // While it waits the card says how long.
+        XCTAssertEqual(ClockBreakWait(elapsed:1640,period:1200,back:1800).left,160)
+    }
     func testASnoozeSurvivesSleepAndComesOnceWithoutASound() {
         var options=[String:String]()
         let log=session(&options,eyes:1200,stand:3000,seconds:1...2300,sleep:1300..<2000) {second,reminder,options in
             if second==1200 {ClockSnooze.postpone(reminder,at:second,&options);return true}
-            if second==2030 {ClockSnooze.finish(reminder,&options);return true}
+            if second==2030 {ClockBreakStart.take(reminder,at:second,&options);return true}
             return false
         }
         XCTAssertEqual(log,["1200 eye","2000 eye silent"])
@@ -165,7 +200,7 @@ final class ClockCoverageTests:XCTestCase {
         options=[:]
         let apart=session(&options,eyes:1200,stand:1300,seconds:1...1600) {second,reminder,options in
             if second==1200 {ClockSnooze.postpone(reminder,at:second,&options);return true}
-            if second==1310 {ClockSnooze.finish(reminder,&options);return true}
+            if second==1310 {ClockBreakStart.take(reminder,at:second,&options);return true}
             return false
         }
         XCTAssertEqual(apart,["1200 eye","1300 stand","1500 eye"])
@@ -189,6 +224,10 @@ final class ClockCoverageTests:XCTestCase {
         // A clock that was set back must not hold the reminder for hours.
         XCTAssertTrue(ClockSnooze.due(1500,at:3))
         XCTAssertFalse(ClockSnooze.due(1500,at:1200))
+        // The beginning of an interval belongs to the session like the rest of it.
+        ClockBreakStart.take(.stand,at:1250,&options)
+        XCTAssertEqual(options["standFrom"],"1250")
+        XCTAssertNil(options["standSnooze"])
         ClockRun.reset(&options)
         XCTAssertEqual(options,[:])
         XCTAssertEqual(ClockSnooze(["eyeSnooze":"nan","standSnooze":"-4"]),ClockSnooze())
