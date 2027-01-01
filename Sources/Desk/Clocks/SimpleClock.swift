@@ -20,19 +20,23 @@ struct SimpleClock: View {
         let index = ClockTypeChoice.index(tile.options["design"]), shown = over || focused || choosing
         ZStack(alignment: .bottomTrailing) {
             Button(action: open) {
-                ZStack {
-                    ClockWriting(text: text, index: index, twelveHour: twelveHour, moving: moving && !still).id(index).transition(.opacity)
+                Arriving(ready: moving) { run in
+                    ZStack {
+                        ClockWriting(text: text, index: index, twelveHour: twelveHour, moving: moving && !still).id(index).transition(.opacity)
+                    }
+                    .animation(CardLook.motion(.change, reduced: !moving || still), value: index)
+                    .opacity(run).scaleEffect(0.96 + 0.04 * run)
+                    .animation(CardLook.motion(.arrive, reduced: !moving), value: run)
                 }
-                .animation(moving && !still ? .easeOut(duration: 0.18) : nil, value: index)
                 .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
             }
-            .focused($focused).help(title)
+            .buttonStyle(CardPress()).focused($focused).help(title)
             .accessibilityLabel(title).accessibilityValue(text)
             .popover(isPresented: $choosing) { TypefacePanel(tile: tile) { choosing = false } }
             // The pointer sees that the time opens something. The keyboard has the time itself.
             WorkButton(title, symbol: "textformat.size", iconOnly: true, size: .small, action: open)
                 .focusable(false).accessibilityHidden(true).allowsHitTesting(shown)
-                .opacity(shown ? 1 : 0).animation(still ? nil : .easeOut(duration: 0.12), value: shown)
+                .opacity(shown ? 1 : 0).animation(CardLook.motion(.press, reduced: still), value: shown)
         }
         .onHover { over = $0 }
         .onChange(of: choosing) { _, open in
@@ -64,12 +68,12 @@ struct ClockWriting: View {
                 .font(.system(size: ClockTypeChoice.size(index, twelveHour: twelveHour), weight: ClockTypeChoice.weight(index).font, design: ClockTypeChoice.design(index).font))
                 .tracking(-3).padding(.trailing, 3).lineLimit(1).minimumScaleFactor(0.6).monospacedDigit().foregroundStyle(ClockInk.white)
                 .contentTransition(moving ? .number : .identity)
-                .animation(moving ? .easeOut(duration: 0.18) : nil, value: reading.digits)
+                .animation(CardLook.motion(.change, reduced: !moving), value: reading.digits)
             if let after = reading.after { period(after) }
         }
     }
     private func period(_ name: String) -> some View {
-        Text(verbatim: name).font(.system(size: 20, weight: .semibold)).foregroundStyle(ClockInk.gray).fixedSize()
+        Text(verbatim: name).font(.system(size: 17, weight: .medium)).foregroundStyle(ClockInk.gray).fixedSize()
     }
 }
 

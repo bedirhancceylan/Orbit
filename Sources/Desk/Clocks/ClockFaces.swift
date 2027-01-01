@@ -188,21 +188,25 @@ struct ClockFigure:View {
         guard dial else {return 64}
         return seconds && twelveHour ? 30:seconds || twelveHour ? 38:44
     }
-    /// 10:46:05 is 10:46 and 05.
-    nonisolated static func parts(_ digits:String)->(main:String,seconds:String?) {
-        let groups=digits.split(separator:":").map(String.init)
-        return (groups.prefix(2).joined(separator:":"),groups.count>2 ? groups[2]:nil)
-    }
     var body:some View {
-        let reading=ClockDigits(text),parts=Self.parts(reading.digits)
+        let reading=ClockDigits(text),groups=reading.digits.split(separator:":").map(String.init)
         HStack(alignment:.firstTextBaseline,spacing:4) {
             if let before=reading.before {small(before)}
-            RollingDigits(text:parts.main,height:size,down:false,still:!moving)
-                .font(.system(size:size,weight:.medium)).tracking(-size*0.02)
-            if let seconds=parts.seconds {small(seconds)}
+            HStack(alignment:.firstTextBaseline,spacing:0) {
+                digits(groups.first ?? text)
+                if groups.count>1 {
+                    // A font lifts the colon to the middle of the digits only inside one text.
+                    Text(verbatim:":").offset(y:-size*0.09)
+                    digits(groups[1])
+                }
+            }.font(.system(size:size,weight:.medium)).tracking(-size*0.02)
+            if groups.count>2 {small(groups[2])}
             if let after=reading.after {small(after)}
         }.monospacedDigit().lineLimit(1).fixedSize().foregroundStyle(ClockInk.white).frame(height:size)
             .accessibilityElement(children:.ignore).accessibilityLabel(text)
+    }
+    private func digits(_ text:String)->some View {
+        RollingDigits(text:text,height:size,down:false,still:!moving)
     }
     private func small(_ text:String)->some View {
         Text(text).font(.system(size:size>60 ? 24:size>30 ? 17:15,weight:.medium)).foregroundStyle(ClockInk.gray)
