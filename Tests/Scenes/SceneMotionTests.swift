@@ -37,6 +37,21 @@ final class SceneMotionTests: XCTestCase {
         }
     }
 
+    @MainActor func testASceneStaysBehindItsCurtainUntilItsFirstPicture() async throws {
+        guard SceneMotion.supports3D else { throw XCTSkip("Needs a Metal device.") }
+        let model = IslandModel(kind: .mac, tint: .systemBlue), view = SCNView(frame: .init(x: 0, y: 0, width: 288, height: 178))
+        view.scene = model.scene
+        XCTAssertTrue(model.show(.init(), still: true))
+        model.arrive(in: view)
+        let curtain = try XCTUnwrap(view.delegate as? SceneCurtain)
+        XCTAssertLessThan(model.scene.rootNode.opacity, 0.01)
+        XCTAssertGreaterThan(model.scene.rootNode.opacity, 0, "A part without any opacity would not be prepared")
+        curtain.renderer(view, didRenderScene: model.scene, atTime: 0)
+        for _ in 0..<100 where model.scene.rootNode.opacity < 1 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(model.scene.rootNode.opacity, 1, accuracy: 0.0001)
+        XCTAssertNil(view.delegate, "It opens once")
+    }
+
     @MainActor func testTheMusicStageLeansAndKeepsTheTurnOfItsSlider() {
         let rig = StageRig(), parts = rig.parts, before = parts.map { Double($0.position.y) }
         XCTAssertEqual(parts.count, 6, "The platform with its edge, the ribbon and the two speakers")

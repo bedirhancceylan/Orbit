@@ -83,7 +83,8 @@ enum SceneBuild {
         self.view = view
         self.open = open
         super.init()
-        scene.rootNode.opacity = 0
+        // Too little to be seen. Without any opacity the parts would not be drawn and the first picture would prepare nothing.
+        scene.rootNode.opacity = 0.002
         view.delegate = self
         // A scene never stays away, even where no picture is reported.
         Task { @MainActor [weak self] in
