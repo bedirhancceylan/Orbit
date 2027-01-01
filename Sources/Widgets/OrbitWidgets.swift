@@ -62,7 +62,7 @@ extension SystemWidget {
         switch self {
         case .study: return orbitText("Bugünün çalışma süresi, haftan ve konularının renkleri.", "Today’s study time, your week and the colors of your topics.")
         case .nova: return orbitText("Odak süreni buradan başlat, duraklat ve sürdür.", "Start, pause and resume your focus time from here.")
-        case .tasks: return orbitText("Bugünün üç işi. Bitirdiğini tek tıkla işaretle.", "Three things for today. Tick one off with a click.")
+        case .tasks: return orbitText("Bugünün üç görevi. Bitirdiğini tek tıkla işaretle.", "Three tasks for today. Tick one off with a click.")
         case .limits: return orbitText("Bağladığın hesapların kalan kullanım hakkı.", "What is left of the limits of your connected accounts.")
         case .countdown: return orbitText("Orbit’te belirlediğin tarihe kalan süre.", "The time left until a date you set in Orbit.")
         case .day: return orbitText("Nehir kıyısında günün ne kadarı geçti.", "How much of the day has passed, by the river.")

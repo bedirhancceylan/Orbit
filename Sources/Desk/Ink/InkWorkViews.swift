@@ -81,8 +81,8 @@ struct InkTaskList:View {
         VStack(spacing:0){
             if rows.isEmpty {
                 InkPrompt(title:orbitText("Bugün ne yapalım?","What shall we do today?"),
-                          detail:orbitText("Bir iş ekle veya serbest başla","Add a task or start a free focus session"),
-                          button:orbitText("İş ekle","Add task"),action:action)
+                          detail:orbitText("Bir görev ekle veya serbest başla","Add a task or start a free focus session"),
+                          button:orbitText("Görev ekle","Add task"),action:action)
             }
             ForEach(Array(rows.prefix(3).enumerated()),id:\.element.key) {i,task in
                 row(task,i).overlay(alignment:.top) {if i>0 {line}}.arrives(run,i,of:3)
@@ -92,7 +92,7 @@ struct InkTaskList:View {
                 Button {action(.configure)} label:{
                     HStack(spacing:0) {
                         Image(systemName:"plus").font(.system(size:14,weight:.medium)).frame(width:44).padding(.trailing,12)
-                        Text(orbitText("İş ekle","Add task")).cardText(.title,C.gray)
+                        Text(orbitText("Görev ekle","Add task")).cardText(.title,C.gray)
                         Spacer(minLength:0)
                     }.foregroundStyle(C.gray).frame(height:46).contentShape(Rectangle())
                 }.buttonStyle(CardPress()).overlay(alignment:.top) {line}.arrives(run,rows.count,of:3)

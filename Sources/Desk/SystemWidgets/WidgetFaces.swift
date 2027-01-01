@@ -391,7 +391,7 @@ struct TasksWidgetFace: View {
     var body: some View {
         Group {
             if feed.tasks.isEmpty {
-                Invitation(title: orbitText("Bugünün Üçü", "Today’s Three"), text: orbitText("Orbit’teki karta bugünün üç işini ekle.", "Add three things for today on the card in Orbit."),
+                Invitation(title: orbitText("Bugünün Üçü", "Today’s Three"), text: orbitText("Orbit’teki karta bugünün üç görevini ekle.", "Add three tasks for today on the card in Orbit."),
                            symbol: "checklist")
             } else if space == .small { single } else { list }
         }.widgetInset(textBelow: below)
@@ -411,7 +411,7 @@ struct TasksWidgetFace: View {
                         Text(verbatim: name(next)).widgetText(.title, lines: 3, minimum: 0.85)
                     }.id(next.id)
                 } else {
-                    Text(verbatim: orbitText("Bugünün işleri tamam", "Everything for today is done")).widgetText(.title, lines: 3)
+                    Text(verbatim: orbitText("Bugünün görevleri tamam", "All tasks for today are done")).widgetText(.title, lines: 3)
                 }
             }.transition(follow)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
