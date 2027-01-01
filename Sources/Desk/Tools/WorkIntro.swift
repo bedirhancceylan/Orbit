@@ -66,7 +66,7 @@ struct WorkIntro<Slot: View>: View {
         case .drawing(let kind, let active): WorkInputDrawing(kind: kind, active: active, height: 76).frame(maxWidth: .infinity)
         case .symbol(let name, let color):
             Image(systemName: name).font(.system(size: style == .failure ? 34 : 40, weight: style == .failure ? .medium : .light))
-                .foregroundStyle(style == .failure ? WorkInk.ember : color).frame(maxWidth: .infinity).frame(height: 76).accessibilityHidden(true)
+                .foregroundStyle(style == .failure ? WorkInk.ember : color).frame(maxWidth: .infinity).frame(height: 76).workArrival().accessibilityHidden(true)
         }
     }
 }
