@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import ImageIO
+import SwiftUI
 import XCTest
 @testable import Desk
 
@@ -255,6 +256,23 @@ final class PlaybackTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(left,deck.left.center.x+TapeGeometry.rim+6)
         XCTAssertLessThanOrEqual(right,deck.right.center.x-TapeGeometry.rim-6)
         XCTAssertLessThanOrEqual(42+TapeLabelLayout.side/2,TapeGeometry.rail-10)
+    }
+
+    /// A cover that is no square is cut at its sides. It is neither stretched nor framed by bars.
+    @MainActor func testAWideCoverFillsItsPlace() throws {
+        let space = CGColorSpaceCreateDeviceRGB(), wide = try XCTUnwrap(CGContext(data:nil,width:300,height:100,bitsPerComponent:8,bytesPerRow:1200,
+            space:space,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue))
+        for (x,color) in [(0,[1,0,0,1]),(100,[0,0,1,1]),(200,[1,0,0,1])] as [(Int,[CGFloat])] {
+            wide.setFillColor(CGColor(colorSpace:space,components:color)!)
+            wide.fill(CGRect(x:x,y:0,width:100,height:100))
+        }
+        let side = TapeLabelLayout.side
+        let picture = try CardSheetTests.image(TapeSleeve(cover:wide.makeImage(),example:false),CGSize(width:side,height:side),scale:2,settle:0.5)
+        for (x,y) in [(44,6),(44,82),(6,44),(82,44),(44,44)] {
+            let pixel = try XCTUnwrap(picture.colorAt(x:x,y:y)?.usingColorSpace(.deviceRGB))
+            XCTAssertGreaterThan(pixel.blueComponent,0.7,"\(x) \(y)")
+            XCTAssertLessThan(pixel.redComponent,0.35,"\(x) \(y)")
+        }
     }
 
     @MainActor func testFailedSeekKeepsTrackAndShowsFeedback() async throws {
