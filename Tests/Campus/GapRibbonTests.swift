@@ -124,7 +124,7 @@ final class GapRibbonTests:XCTestCase {
             XCTAssertEqual(GapLead.length(minutes),english)
             XCTAssertEqual(GapLead.free(minutes),english+" free")
         }
-        XCTAssertEqual(GapLead.choices(GapPlan.longest),[15,25,50,90,150])
+        XCTAssertEqual(GapLead.choices(GapPlan.longest),[5,15,25,50,90,150])
         XCTAssertEqual(GapLead.choices(100),[5,15,25,50,90])
         XCTAssertEqual(GapLead.choices(18),[5,15])
         XCTAssertEqual(GapLead.choices(0),[])
