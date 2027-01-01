@@ -161,6 +161,33 @@ final class WorkFilesTests: XCTestCase {
         XCTAssertTrue(list.missing.isEmpty)
         XCTAssertNil(list.notice)
     }
+    /// The person takes another file off the shelf while a disk is asked. Without the line for it the file could not come back.
+    @MainActor func testALateAnswerLeavesTheLineThatBringsAFileBack() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
+        let share = "/Volumes/\(UUID().uuidString)/Rapor.pdf", other = "/Ders/Ek.pdf"
+        let tile = Tile(Record(kind: .dropZone))
+        tile.workItems = [share, other]
+        let list = FileList(tile, room: ShelfBoards.perPage, reach: FileReach(patience: 0.2, hint: 0.05) { path in
+            if path == share { gate.wait() }
+            return true
+        })
+        list.open(share)
+        list.remove(other)
+        let line = try XCTUnwrap(list.notice)
+        XCTAssertTrue(line.undoes)
+        // By now the disk was called slow and given up.
+        try await Task.sleep(for: .milliseconds(700))
+        XCTAssertEqual(list.notice?.id, line.id)
+        line.action()
+        XCTAssertEqual(tile.workItems, [share, other])
+        // A line that was there before the press does not hide what came of it.
+        list.remove(other)
+        list.reveal(share)
+        for _ in 0..<200 where list.notice?.undoes == true { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(list.notice?.tone, .bad)
+    }
+
     /// The share of the first file is gone, and the second file was moved. Nothing opens in this test.
     @MainActor func testADiskThatDoesNotAnswerIsNotAFileThatMoved() async throws {
         let saved = OrbitLanguage.snapshot, gate = DispatchSemaphore(value: 0)
