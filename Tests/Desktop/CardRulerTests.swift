@@ -234,7 +234,7 @@ final class CardRulerTests: XCTestCase {
         }
         for (look, name) in [(NSAppearance.Name.aqua, "light"), (NSAppearance.Name.darkAqua, "dark")] {
             NSApp.appearance = NSAppearance(named: look)
-            for (kind, area) in [(Kind.convert, CGRect(x: 28, y: 88, width: 18, height: 30)), (Kind.calendar, CGRect(x: 70, y: 270, width: 60, height: 24))] {
+            for (kind, area) in [(Kind.convert, CGRect(x: 284, y: 74, width: 20, height: 32)), (Kind.calendar, CGRect(x: 70, y: 270, width: 60, height: 24))] {
                 let example = try brightest(AnyView(CatalogArtwork(tile: CatalogEntry.tool(kind).draft(in: desk))), area, "field-\(kind.rawValue)-\(name)-catalog")
                 let card = try brightest(AnyView(DesktopFace(tile: Tile(Record(kind: kind)), desk: desk, chrome: PanelChrome())), area, "field-\(kind.rawValue)-\(name)-desktop")
                 XCTAssertEqual(example, card, accuracy: 12, "\(kind.rawValue) on a \(name) Mac")
