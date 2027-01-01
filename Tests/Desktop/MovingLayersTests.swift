@@ -452,9 +452,11 @@ private struct CountedPatch: View, Animatable {
         let stages: [(String, NSView)] = [("hands", hands), ("light", light), ("record", record), ("bars", bars), ("dial", dial), ("river", river)]
         second()
         let before = stages.map { motions($0.1) }
+        // The end of a hand moves by less than six points in a second.
+        func pace(_ name: String) -> Float { ["hands", "dial"].contains(name) ? 15 : 30 }
         for (stage, motions) in zip(stages, before) {
             XCTAssertFalse(motions.isEmpty, stage.0)
-            XCTAssertTrue(motions.allSatisfy { $0.preferredFrameRateRange.maximum == 30 }, stage.0)
+            XCTAssertTrue(motions.allSatisfy { $0.preferredFrameRateRange.maximum == pace(stage.0) }, stage.0)
         }
         Cadence.held = true
         NotificationCenter.default.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
@@ -462,7 +464,7 @@ private struct CountedPatch: View, Animatable {
         second()
         for (stage, old) in zip(stages, before) {
             let new = motions(stage.1)
-            XCTAssertTrue(new.allSatisfy { $0.preferredFrameRateRange.maximum == 15 }, stage.0)
+            XCTAssertTrue(new.allSatisfy { $0.preferredFrameRateRange.maximum == pace(stage.0) / 2 }, stage.0)
             XCTAssertEqual(new.map(\.beginTime), old.map(\.beginTime), stage.0)
         }
     }

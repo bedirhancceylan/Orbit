@@ -14,7 +14,7 @@ struct InkLayers:NSViewRepresentable {
 @MainActor final class InkLayerHost:LayerStage {
     private let scene=CALayer()
     /// The run that the hand or the flower shows. `lead` is the distance of the two clocks.
-    private var timer:(end:Date,lead:Double,progress:Double)?
+    private var timer:(end:Date,lead:Double,progress:Double,frames:Double)?
     private var signature=""
     private var moving=[CALayer]()
     private var arm:CALayer?
@@ -159,6 +159,8 @@ struct InkLayers:NSViewRepresentable {
         motion.duration=duration;motion.repeatCount = .infinity
         motion.beginTime=layer.convertTime(CACurrentMediaTime(),from:nil)-delay
         motion.timingFunction=CAMediaTimingFunction(name:.linear)
+        let pace=Float(1/Cadence.interval(Cadence.scene))
+        motion.preferredFrameRateRange=CAFrameRateRange(minimum:min(15,pace),maximum:pace,preferred:pace)
         layer.add(motion,forKey:key)
     }
     /// Called with every second of the counter. The hand goes round once in a minute and the
@@ -168,22 +170,25 @@ struct InkLayers:NSViewRepresentable {
         let moment=EndlessMotion.moment
         let left=max(0,end.timeIntervalSinceReferenceDate-moment.date),elapsed=max(0,total-left)
         let lead=moment.media-moment.date,progress=min(1,elapsed/max(1,total))
-        if let timer,abs(timer.end.timeIntervalSince(end))<0.05,abs(timer.lead-lead)<0.05,
+        let size=bounds.width>0 ? Double(bounds.width/320*zoom):1,frames=Cadence.pace((study ? Self.sway:Self.sweep)*size)
+        if let timer,abs(timer.end.timeIntervalSince(end))<0.05,abs(timer.lead-lead)<0.05,timer.frames==frames,
            !study || abs(timer.progress-progress)<0.002 {return}
-        timer=(end,lead,progress)
+        timer=(end,lead,progress,frames)
         if study {
             for (i,ring) in moving.enumerated() {
-                EndlessMotion.play(ring,"transform",every:Self.breath,began:moment.media-elapsed,steps:24) {
+                EndlessMotion.play(ring,"transform",every:Self.breath,began:moment.media-elapsed,frames:frames,steps:24) {
                     NSValue(caTransform3D:CATransform3DMakeAffineTransform(Self.petal(i,progress:progress,wave:$0*2 * .pi)))
                 }
             }
         } else if let hand=moving.first {
             // It counts down and points up whenever whole minutes are left.
             EndlessMotion.play(hand,"transform.rotation.z",every:60,began:moment.media+left.truncatingRemainder(dividingBy:60)-60,
-                               frames:Cadence.drift,steps:1) { ($0*2-0.5) * .pi }
+                               frames:frames,steps:1) { ($0*2-0.5) * .pi }
         }
     }
     static let breath=6.0
+    /// Points in a second, at most, for the end of the hand and for the edge of the open flower.
+    static let sweep=2 * Double.pi*55/60,sway=7.4
     /// Place of one ring of petals. The flower opens with the progress of the session.
     static func petal(_ ring:Int,progress p:Double,wave:Double)->CGAffineTransform {
         func smooth(_ x:Double)->Double {let t=min(1,max(0,x));return t*t*(3-2*t)}
