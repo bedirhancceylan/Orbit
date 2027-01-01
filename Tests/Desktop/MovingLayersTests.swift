@@ -206,8 +206,13 @@ import XCTest
             let size = CGSize(width: 128, height: 128)
             let moving = try picture(PrecisionDial(now: date, seconds: true, moving: true), size)
             let result = distance(moving, try picture(PrecisionDial(now: date, seconds: true, moving: false), size))
-            XCTAssertLessThan(result.worst, 0.45, "\(time)")
+            // The two ways of smoothing differ by up to half the light of one pixel on the edge of a thin hand.
+            XCTAssertLessThan(result.worst, 0.5, "\(time)")
             XCTAssertLessThan(result.mean, 0.005, "\(time)")
+            // A hand that points one second too far is far beyond that, so the limits still tell them apart.
+            let late = distance(moving, try picture(PrecisionDial(now: date + 1, seconds: true, moving: false), size))
+            XCTAssertGreaterThan(late.worst, 0.75, "\(time)")
+            XCTAssertGreaterThan(late.mean, 2 * result.mean, "\(time)")
         }
     }
 
