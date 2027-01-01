@@ -142,6 +142,12 @@ public final class HistoryRecoveryTest {
         Files.delete(file);Files.createDirectory(file);history.save(entry(NEXT,1,"Şiir"));
         check(history.pending()&&history.warning(),"waits");Files.delete(file);Files.write(file,bytes);
         check(history.flush()&&history.flush()&&earlier(file)==4&&!history.warning(),"written once");
+        // A line that nobody can read must not hold back what was studied since.
+        file=file(utf(START+"bad row\n"));history=new TimeHistory(file.getParent());bytes=Files.readAllBytes(file);
+        Files.delete(file);Files.createDirectory(file);history.save(entry(NEXT,1,"Şiir"));
+        check(history.pending(),"waits beside a foreign line");Files.delete(file);Files.write(file,bytes);
+        history.save(entry(LAST,3,"Çalış"));
+        check(!history.pending()&&Files.readString(file).equals(START+"bad row\n"+line(entry(NEXT,1,"Şiir"))+line(entry(LAST,3,"Çalış"))),"written beside a foreign line");
     }
     private static void words(){
         for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
