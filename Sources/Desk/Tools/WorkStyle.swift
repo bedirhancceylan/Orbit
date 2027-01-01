@@ -110,6 +110,8 @@ struct WorkButton:View {
         if quiet {return .clear}
         return over ? WorkInk.track:plate
     }
+    /// The main action has the brightest plate already. The pointer makes it a little lighter.
+    private var gleam:Color {Color.white.opacity(over && color != nil ? 0.18:0)}
     var body:some View {
         Button {if !busy {action()}} label:{
             HStack(spacing:5) {
@@ -122,8 +124,7 @@ struct WorkButton:View {
             }.workType(13,ink)
                 .padding(.horizontal,iconOnly ? 0:quiet ? 0:size == .classic ? 11:12)
                 .frame(minWidth:size.drawn,minHeight:size.drawn)
-                // The main action has the brightest plate already. The pointer makes it a little lighter.
-                .background(.white.opacity(over && color != nil ? 0.18:0),in:CardLook.corner(size.drawn))
+                .background(gleam,in:CardLook.corner(size.drawn))
                 .workPlate(ground,height:size.drawn,edged:!quiet)
                 .overlay(alignment:.topTrailing) {
                     if automatic {Circle().fill(WorkInk.ice).frame(width:6,height:6).padding(3)}
