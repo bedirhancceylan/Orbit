@@ -141,7 +141,7 @@ struct PersonalPlayer: View {
     private var note:String? {example ? nil:player.link.note}
     private var artwork:some View {
         ZStack(alignment:.bottom) {
-            PlaybackWheel(reel:false,moving:moving,cover:example ? nil:player.cover,example:example)
+            PlaybackWheel(moving:moving,cover:example ? nil:player.cover,example:example)
                 .frame(width:100,height:100)
             if example || tile.musicSource != nil {
                 if example {
@@ -292,71 +292,33 @@ enum MusicPresentation:Equatable {
                                          elapsed:76,duration:209,sampled:.distantFuture)
 }
 
-/// A stopped turntable keeps its orientation. Only the spinning layer samples
-/// the display clock, and only while it is visible and playing.
-private struct PlaybackWheel:View {
-    let reel:Bool
-    var right=false
+/// A stopped turntable keeps its orientation. It turns only while it is visible and playing.
+struct PlaybackWheel:View {
     let moving:Bool
     var cover:CGImage?=nil
     var example=false
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @Environment(\.catalogTurn) private var turn
     @State private var phase:Double=0
     @State private var start:Date?
     private var active:Bool {moving && !reduced}
     private func degrees(_ time:Date) -> Double {
-        (phase+(start.map{max(0,time.timeIntervalSince($0))} ?? 0)*(reel ? 57:31)).truncatingRemainder(dividingBy:360)
+        (phase+(start.map{max(0,time.timeIntervalSince($0))} ?? 0)*TurningLabel.speed).truncatingRemainder(dividingBy:360)
     }
 
     var body:some View {
-        TimelineView(.animation(minimumInterval:1/30,paused:!active)) { clock in
-            let angle=degrees(clock.date)+(reel ? turn*45:0)
-            ZStack {
-                Canvas { c,size in
-                    let r=min(size.width,size.height)*0.5
-                    c.translateBy(x:r,y:r)
-                    c.scaleBy(x:r/65,y:r/65)
-                    func disk(_ radius:CGFloat)->Path { Path(ellipseIn:CGRect(x:-radius,y:-radius,width:radius*2,height:radius*2)) }
-                    if reel {
-                        let tint=Color.rgb(right ? 0xff7369:0xbc4b50)
-                        c.fill(disk(63),with:.radialGradient(.init(colors:[tint.opacity(0.36),tint]),
-                            center:.zero,startRadius:10,endRadius:65))
-                        for n in 0..<8 {
-                            c.stroke(disk(32+CGFloat(n)*4),with:.color(.black.opacity(0.23)),lineWidth:1.1)
-                        }
-                        c.fill(disk(30),with:.color(.rgb(0x150d12)))
-                        c.rotate(by:.degrees(angle))
-                        for _ in 0..<8 {
-                            c.fill(Path(roundedRect:.init(x:-2.3,y:-23,width:4.6,height:9.5),cornerRadius:2.3),
-                                   with:.color(right ? .white:.rgb(0xffa098)))
-                            c.rotate(by:.degrees(45))
-                        }
-                    } else {
-                        let highlights:[Color]=[.rgb(0x191b27),.rgb(0x66647e),.rgb(0x1b1b28),.rgb(0x0b0c11),.rgb(0x49495a),.rgb(0x191b27)]
-                        c.fill(disk(64),with:.conicGradient(.init(colors:highlights),center:.zero,angle:.degrees(-23)))
-                        for j in 0..<27 {
-                            c.stroke(disk(24+CGFloat(j)*1.49),with:.color(.white.opacity(j%6==0 ? 0.22:0.1)),lineWidth:0.57)
-                        }
-                        c.stroke(disk(64),with:.color(.white.opacity(0.24)),lineWidth:1)
-                        c.rotate(by:.degrees(angle))
-                        c.fill(disk(23),with:.linearGradient(.init(colors:[.rgb(0xffd787),.rgb(0xff8466),.rgb(0xb05cff)]),
-                            startPoint:CGPoint(x:-16,y:-14),endPoint:CGPoint(x:16,y:20)))
-                        for row in 0...3 {
-                            let y=CGFloat(row)*3.4+4
-                            c.fill(Path(roundedRect:.init(x:-13+CGFloat(row)*2,y:y,width:26-CGFloat(row)*4,height:1.5),cornerRadius:0.75),
-                                   with:.color(.white.opacity(0.82)))
-                        }
-                        c.fill(disk(4),with:.color(Color.rgb(0x101219)))
-                    }
-                }
-                if example {
-                    SunlitSleeve().frame(width:52,height:52).clipShape(Circle())
-                } else if let cover {
+        ZStack {
+            RecordPlate()
+            if active,let start {
+                TurningLabel(image:example ? nil:cover,phase:phase,start:start)
+            } else {
+                let angle=degrees(.now)
+                RecordLabel().rotationEffect(.degrees(angle))
+                if let cover,!example {
                     Image(decorative:cover,scale:2).resizable().scaledToFill()
-                        .frame(width:52,height:52).clipShape(Circle()).rotationEffect(.degrees(angle))
+                        .frame(width:TurningLabel.cover,height:TurningLabel.cover).clipShape(Circle()).rotationEffect(.degrees(angle))
                 }
             }
+            if example {SunlitSleeve().frame(width:TurningLabel.cover,height:TurningLabel.cover).clipShape(Circle())}
         }
         .onChange(of:active,initial:true){_,next in
             let now=Date.now

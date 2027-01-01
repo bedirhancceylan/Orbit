@@ -162,6 +162,15 @@ import XCTest
         }
     }
 
+    func testTheRecordTurnsLikeThePaintedRecord() throws {
+        let size = CGSize(width: TurningLabel.side, height: TurningLabel.side), moment = hold()
+        let start = Date(timeIntervalSinceReferenceDate: moment.date - 2.4), angle = 15 + 2.4 * TurningLabel.speed
+        let moving = try picture(ZStack { RecordPlate(); TurningLabel(image: nil, phase: 15, start: start) }, size)
+        let result = distance(moving, try picture(ZStack { RecordPlate(); RecordLabel().rotationEffect(.degrees(angle)) }, size))
+        XCTAssertLessThan(result.worst, 0.35)
+        XCTAssertLessThan(result.mean, 0.008)
+    }
+
     func testTheHandsOfTheDialPointLikeThePaintedHands() throws {
         // 08:17:42 and, for the long way of the hour hand, 23:59:00.
         for time in [29_862.0, 86_340] {
