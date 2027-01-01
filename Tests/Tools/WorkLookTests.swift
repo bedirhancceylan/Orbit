@@ -26,4 +26,7 @@ final class WorkLookTests: XCTestCase {
     @MainActor func testTheCalculatorKeepsItsDistanceToTheEdge() throws {
         try inBothLanguages { try check(WorkCalculator(example: true), "calculator " + $0, .square) }
     }
+    @MainActor func testTheConverterKeepsItsDistanceToTheEdge() throws {
+        try inBothLanguages { try check(WorkConverter(tile: Tile(Record(kind: .convert), preview: true)), "converter " + $0, .square) }
+    }
 }
