@@ -154,68 +154,85 @@ extension ClockTile {
         let cities=ClockTowns.rows(tile.options,preview:tile.isPreview)
         let reference=ClockReference(instant:now,zone:.current)
         let stage:[String]=cities+[notice?.id.uuidString ?? ""]
-        return VStack(spacing:6) {
-            ZStack {
-                if let notice {
-                    WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id).focused($spot,equals:.undo)
+        return Arriving(ready:visible) {run in
+            VStack(spacing:8) {
+                worldHeader(cities,reference).frame(height:34)
+                if cities.isEmpty {
+                    Spacer()
+                    ClockWorldChooser(tile:tile,cities:cities,replacing:nil).focused($spot,equals:.add)
+                    Spacer()
+                } else if cities.count<=4 {
+                    zones(cities,reference:reference,run)
                 } else {
-                    HStack {
-                        VStack(alignment:.leading,spacing:1) {
-                            Text(orbitText("Dünya saatleri","World clocks")).clockType(18)
-                            Text(reference.label(twelveHour:twelveHour))
-                                .clockType(13,C.gray,.medium).help(reference.zone.identifier)
-                        }
-                        Spacer()
-                        if !cities.isEmpty {ClockWorldChooser(tile:tile,cities:cities,replacing:nil).focused($spot,equals:.add)}
-                    }
+                    ScrollView {zones(cities,reference:reference,run).scrollTargetLayout()}
+                        .frame(maxHeight:.infinity).scrollIndicators(.automatic).scrollTargetBehavior(.viewAligned)
                 }
-            }.frame(height:36)
-            if cities.isEmpty {
-                Spacer()
-                ClockWorldChooser(tile:tile,cities:cities,replacing:nil).focused($spot,equals:.add)
-                Spacer()
-            } else if cities.count<=4 {
-                zones(cities,reference:reference)
-            } else {
-                ScrollView {zones(cities,reference:reference).scrollTargetLayout()}
-                    .frame(maxHeight:.infinity).scrollIndicators(.automatic).scrollTargetBehavior(.viewAligned)
-            }
-        }.frame(maxHeight:.infinity,alignment:.top)
-            .keyboardPass($spot,when:stage) {$0.world(cities,notice)}
+            }.padding(.top,-3).frame(height:280,alignment:.top).padding(.horizontal,4)
+        }.keyboardPass($spot,when:stage) {$0.world(cities,notice)}
     }
-
-    private func zones(_ cities:[String],reference:ClockReference)->some View {
-        let now=reference.instant
-        return VStack(spacing:0) {
-            ForEach(cities,id:\.self) {code in
-                let zone=TimeZone(identifier:ClockTowns.zone(code))
-                let city=OverlapCity.label(code)
-                HStack(spacing:7) {
-                    if let zone {
-                        let delta=reference.difference(to:zone)
-                        CityDial(date:now,zone:zone).frame(width:42,height:42).accessibilityHidden(true)
-                        VStack(alignment:.leading,spacing:4) {
-                            Text(city).clockType(16,C.white,.semibold,minimum:0.71).help(city)
-                            Text(delta).clockType(13,C.gray,.medium).help(delta)
-                                .contentTransition(moving ? .opacity:.identity)
-                                .animation(moving ? .easeOut(duration:0.18):nil,value:delta)
-                        }
-                        Spacer(minLength:0)
-                        Text(time(now,zone:zone)).clockType(23,C.white,.medium,minimum:0.59)
-                            .frame(width:twelveHour ? 92:70,alignment:.trailing)
-                    } else {
-                        Text(orbitText("Şehir bulunamadı","City unavailable")).clockType(15,C.gray)
-                        Spacer(minLength:2)
-                        ClockWorldChooser(tile:tile,cities:cities,replacing:code)
+    private func worldHeader(_ cities:[String],_ reference:ClockReference)->some View {
+        ZStack {
+            if let notice {
+                WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id).focused($spot,equals:.undo)
+            } else {
+                HStack {
+                    VStack(alignment:.leading,spacing:2) {
+                        Text(orbitText("Dünya saatleri","World clocks")).cardText(.title,C.white)
+                        Text(reference.label(twelveHour:twelveHour)).cardText(.note,C.gray).help(reference.zone.identifier)
                     }
-                    // A dash would read like a missing value here.
-                    button("xmark",orbitText("\(city) şehrini kaldır","Remove \(city)"),color:C.gray,fill:.clear,size:28) {
-                        remove(code,city:city)
-                    }.focused($spot,equals:.city(code))
-                }.frame(height:60)
-                .overlay(alignment:.bottom){if cities.last != code {Divider()}}
+                    Spacer()
+                    if !cities.isEmpty {ClockWorldChooser(tile:tile,cities:cities,replacing:nil).focused($spot,equals:.add)}
+                }
             }
         }
+    }
+
+    /// The towns below each other. All days have one length, so the marks show who is ahead.
+    private func zones(_ cities:[String],reference:ClockReference,_ run:Double)->some View {
+        // A town that comes or goes moves its neighbours. What a key did is there at once.
+        let change=NSApp?.currentEvent?.type == .keyDown ? nil:CardLook.travel(reduced:!moving)
+        return VStack(spacing:0) {
+            ForEach(Array(cities.enumerated()),id:\.element) {index,code in
+                row(code,cities:cities,reference:reference,run).frame(height:60)
+                    .opacity(run).offset(y:6*(1-run))
+                    .animation(CardLook.motion(.arrive,reduced:!moving)?.delay(CardLook.wave(index,of:cities.count)),value:run)
+                    .transition(.opacity.combined(with:.scale(scale:0.96)))
+            }
+        }.animation(change,value:cities)
+    }
+    private func row(_ code:String,cities:[String],reference:ClockReference,_ run:Double)->some View {
+        let city=OverlapCity.label(code),zone=TimeZone(identifier:ClockTowns.zone(code))
+        return VStack(spacing:4) {
+            HStack(spacing:10) {
+                if let zone {
+                    town(city,zone,reference,run)
+                } else {
+                    Text(orbitText("Şehir bulunamadı","City unavailable")).cardText(.label,C.gray)
+                    Spacer(minLength:2)
+                    ClockWorldChooser(tile:tile,cities:cities,replacing:code)
+                }
+                // A dash would read like a missing value here.
+                button("xmark",orbitText("\(city) şehrini kaldır","Remove \(city)"),color:C.gray,fill:.clear,size:28) {
+                    remove(code,city:city)
+                }.focused($spot,equals:.city(code)).padding(.trailing,-8)
+            }.frame(height:42)
+            if let zone {
+                let passed=ClockZones.passed(reference.instant,in:zone)
+                ClockDayLine(fraction:passed,run:run).animation(CardLook.travel(reduced:!moving),value:passed)
+            }
+        }
+    }
+    @ViewBuilder private func town(_ city:String,_ zone:TimeZone,_ reference:ClockReference,_ run:Double)->some View {
+        let now=reference.instant,delta=reference.difference(to:zone)
+        CityDial(date:now,zone:zone,run:run).frame(width:36,height:36).accessibilityHidden(true)
+        VStack(alignment:.leading,spacing:2) {
+            Text(city).cardText(.title,C.white,minimum:0.71).help(city)
+            Text(delta).cardText(.note,C.gray).help(delta)
+                .contentTransition(moving ? .opacity:.identity)
+                .animation(CardLook.motion(.change,reduced:!moving),value:delta)
+        }
+        Spacer(minLength:0)
+        ClockFigure(text:time(now,zone:zone),size:24,moving:moving)
     }
 }
 
@@ -241,13 +258,13 @@ private struct ClockWorldChooser:View {
         let title=replacing==nil ? orbitText("Şehir ekle","Add city"):orbitText("Yeniden seç","Choose again")
         return Button {search="";open=true} label:{
             if replacing != nil || cities.isEmpty {
-                Text(title).clockType(14,ClockInk.black).padding(.horizontal,16)
-                    .frame(height:34).background(ClockInk.ice,in:Capsule())
+                Text(title).cardText(.label,ClockInk.black).padding(.horizontal,16)
+                    .frame(height:36).background(ClockInk.mint,in:RoundedRectangle(cornerRadius:12,style:.continuous))
             } else {
-                Image(systemName:"plus").clockType(16,ClockInk.black)
-                    .frame(width:31,height:31).background(ClockInk.ice,in:Circle())
+                Image(systemName:"plus").font(.system(size:13,weight:.semibold)).foregroundStyle(ClockInk.mint)
+                    .frame(width:28,height:28).background(ClockInk.plate,in:RoundedRectangle(cornerRadius:9,style:.continuous))
             }
-        }.help(title).accessibilityLabel(title)
+        }.buttonStyle(CardPress()).help(title).accessibilityLabel(title)
         .disabled(replacing==nil && cities.count>=12)
         .popover(isPresented:$open) {
             let ids=OverlapCity.matches(search,excluding:"").filter{!cities.contains($0)}
@@ -331,6 +348,14 @@ enum ClockZones {
         default:return (difference>0 ? "+":"−")+"\(abs(difference))"+orbitText(" gün"," days")+" · "+offset
         }
     }
+    /// How much of its day a town has behind it, in whole minutes. A day can have 23 or 25 hours.
+    static func passed(_ date:Date,in zone:TimeZone)->Double {
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone=zone
+        guard let day=calendar.dateInterval(of:.day,for:date),day.duration>0 else{return 0}
+        let whole=(date.timeIntervalSince(day.start)/60).rounded(.down)*60
+        return min(1,max(0,whole/day.duration))
+    }
     static func delta(_ zone:TimeZone,at date:Date,relativeTo reference:TimeZone = .autoupdatingCurrent)->String {
         let shift=(zone.secondsFromGMT(for:date)-reference.secondsFromGMT(for:date))/60
         if shift==0 {return orbitText("Aynı saat","Same time")}
@@ -338,30 +363,35 @@ enum ClockZones {
     }
 }
 
-private struct CityDial:View {
+/// A small dial, light between six and eighteen and dark at night. Its hands come from twelve with the card.
+private struct CityDial:View,Animatable {
     let date:Date
     let zone:TimeZone
+    var run=1.0
+    var animatableData:Double {
+        get {run}
+        set {run=newValue}
+    }
     var body:some View {
         let p=Calendar.current.dateComponents(in:zone,from:date)
-        let h=Double(p.hour ?? 0),m=Double(p.minute ?? 0)
+        let h=Double(p.hour ?? 0),m=Double(p.minute ?? 0),time=(h*60+m)*60
         let light=(6..<18).contains(h)
-        let ink=light ? Color.rgb(0x151920):.white
+        let ink=light ? Color.rgb(CardLook.onAccent):Color.rgb(CardLook.text)
+        let hour=DialArms.turn(.hour,time,run:run,0)*2 * .pi,minute=DialArms.turn(.minute,time,run:run,1)*2 * .pi
         return Canvas {ctx,size in
             let r=size.width/2
             ctx.translateBy(x:r,y:r)
             let face=Path(ellipseIn:CGRect(x:-r,y:-r,width:2*r,height:2*r))
-            ctx.fill(face,with:.color(light ? Color.rgb(0xffde9c):Color.rgb(0x28304a)))
+            ctx.fill(face,with:.color(Color.rgb(light ? 0xd9dbdf:CardLook.active)))
             func line(_ angle:Double,_ start:Double,_ end:Double,_ width:Double,_ color:Color) {
                 var arm=Path()
                 arm.move(to:.init(x:start*sin(angle),y:-start*cos(angle)))
                 arm.addLine(to:.init(x:end*sin(angle),y:-end*cos(angle)))
                 ctx.stroke(arm,with:.color(color),style:.init(lineWidth:width,lineCap:.round))
             }
-            for n in 0..<12 {
-                line(Double(n)*(.pi/6),r-5,r-3,n%3==0 ? 1.8:1,ink.opacity(n%3==0 ? 1:0.5))
-            }
-            line((h+m/60)*(.pi/6),0,r*0.49,2.8,ink)
-            line(m*(.pi/30),0,r*0.68,1.9,ink)
+            for n in 0..<4 {line(Double(n)*(.pi/2),r-5,r-3,1,ink.opacity(0.5))}
+            line(hour,0,r*0.49,2.5,ink)
+            line(minute,0,r*0.72,1.6,ink)
         }
     }
 }
