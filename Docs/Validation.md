@@ -1,5 +1,30 @@
 # Orbit doğrulaması
 
+## 1 Ocak 2027 · [Masaüstü kartları](Showcase/KartGuncellemesi.md)
+
+**Kart görünümü.** macOS 27.3.1 üzerinde 116 kartın Türkçe ve İngilizce sürümlerini, ardından saatle değişen görünümleri aynı örnek veriler ve sabitlenmiş zamanla karşılaştırdık. Katalog ile masaüstü arasındaki 254 çiftin tamamı görsel eşikleri geçti. Bu testte canlı sağlayıcı hesapları kullanılmadı.
+
+**İşlemci kullanımı.** On kartın her birini görünür ve gizli durumda, standart hareketle ve Hareketi Azalt açıkken ölçtük. Tablodaki değerler her koşul için ikişer saniyelik üç örneğin ortancasıdır. %100, bir işlemci çekirdeğinin tamamına karşılık gelir.
+
+| Kart | Görünür | Gizli | Hareketi Azalt açık, görünür | Hareketi Azalt açık, gizli |
+| --- | ---: | ---: | ---: | ---: |
+| Nova | %1,03 | %0,04 | %0,42 | %0,01 |
+| Pil | %0,01 | %0,03 | %0,01 | %0,02 |
+| İşlemci | %0,13 | %0,01 | %0,12 | %0,01 |
+| Ağ | %0,12 | %0,01 | %0,13 | %0,02 |
+| AI limitleri, örnek veri | %0,01 | %0,01 | %0,01 | %0,01 |
+| Müzik | %0,33 | %0,01 | %0,37 | %0,01 |
+| Plak | %0,39 | %0,01 | %0,39 | %0,02 |
+| Kaset | %5,19 | %0,02 | %0,44 | %0,02 |
+| Yağış | %0,02 | %0,02 | %0,01 | %0,02 |
+| Hava durumu | %0,01 | %0,03 | %0,01 | %0,02 |
+
+Pil ve işlemci kartları gizlendikten sonraki ilk örnekte sırasıyla %10,63 ve %9,86 ölçüldü. Sonraki iki örnek %0,03 veya altında kaldı. Ölçüm tek kartı barındıran test sürecini kapsar. GPU yükü, ekranın kare hızı ve gerçek hesaplarla açık bir masaüstünün toplam tüketimi ayrıca ölçülmelidir.
+
+Tekrar ölçmek için macOS üzerinde proje kökünde `ORBIT_QA_CARD_ENERGY=repeat python3 -IB Tools/check.py qa ink-energy` çalıştır.
+
+**Windows.** Taşınabilir paketin 58 test programı, paket içi öz sınaması ve önizleme denetimi geçti. Türkçe görev uyarısı, uzun ay adları ve saatin hareketli önizlemesi bu denetime dahil.
+
 ## 30 Aralık 2026 · Son karşılaştırma
 
 **Orbit 4.4.0 (15)** · 116 Mac ve 47 Windows görünümü [kart rehberinde](Showcase/KartGorunumleri.md) yer alır. Son Mac kaynaklarıyla 668 XCTest ve güncelleme yardımcısının 19 testi geçti. Her iki sürüm karşılaştırılırken aynı örnek veriler ve geçici uygulama klasörleri kullanıldı.
