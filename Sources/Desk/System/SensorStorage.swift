@@ -267,7 +267,12 @@ struct SensorDevices: View {
     let compact: Bool
     var refresh: (() -> Void)?
     @State private var page = 0
+    @State private var way = PageWay()
+    /// How often the arrow has gone round.
+    @State private var turns = 0.0
+    @State private var over = false
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var p: SystemPalette { .init(scheme) }
     enum DeviceGroup: CaseIterable {
         case all, usb, display, power
@@ -305,91 +310,137 @@ struct SensorDevices: View {
         }
     }
 
+    /// What makes a row the same device. Its speed or its free space may change.
+    nonisolated static func key(_ row: MeterReadings.Device) -> String {
+        [row.name, "\(row.icon)", row.service.map { String($0) } ?? ""].joined(separator: " ")
+    }
+    private var rows: [MeterReadings.Device] { compact ? data.devices : data.connections.filter(group.matches) }
+    private var limit: Int { compact ? 4 : 3 }
+    private var count: Int { (rows.count + limit - 1) / limit }
+    private var first: Int { max(0, min(page, count - 1)) * limit }
+
     var body: some View {
-        let rows = compact ? data.devices : data.connections.filter(group.matches)
-        let limit = compact ? 4 : 3
-        let count = (rows.count + limit - 1) / limit
-        let start = max(0, min(page, count - 1)) * limit
-        let palette = [p.aqua, p.lilac, p.warm, p.mint]
-        VStack(spacing: compact ? 11 : 6) {
-            HStack(spacing: 4) {
-                Text(compact ? orbitText("Bağlı aygıtlar", "Connected devices") : orbitText("USB ve ekranlar", "USB & displays"))
-                    .font(.system(size: 16, weight: .bold))
-                Spacer(minLength: 2)
-                if !compact {
-                    SystemPages(count: count, page: $page)
-                    if refresh != nil {
-                        Button { chooseGroup.toggle() } label: {
-                            HStack(spacing: 5) {
-                                Text(group.name)
-                                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
-                            }.font(.system(size: 12, weight: .medium)).padding(.horizontal, 10).frame(height: 24)
-                                .background(p.plate, in: Capsule())
-                        }.buttonStyle(.plain)
-                            .popover(isPresented: $chooseGroup) {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    ForEach(DeviceGroup.allCases, id: \.self) { item in
-                                        Button {
-                                            group = item
-                                            page = 0
-                                            chooseGroup = false
-                                        } label: {
-                                            HStack {
-                                                Text(item.name)
-                                                Spacer()
-                                                if item == group { Image(systemName: "checkmark") }
-                                            }.frame(height: 24).contentShape(Rectangle())
-                                        }.buttonStyle(.plain)
-                                    }
-                                }.padding(12).frame(width: 154)
-                            }
-                    }
-                }
-                if let refresh {
-                    Button(action: refresh) {
-                        Image(systemName: "arrow.clockwise").font(.system(size: 13, weight: .semibold))
-                            .frame(width: 24, height: 24).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityLabel(orbitText("Yenile", "Refresh"))
-                }
-            }
-            if rows.isEmpty {
-                let unknown = data.connectionsUnavailable || (compact && data.volumesUnavailable)
-                Text(unknown ? orbitText("Aygıtlar okunamadı", "Devices unavailable") : orbitText("Aygıt bulunamadı", "No devices found"))
-                    .font(.system(size: 14, weight: .medium)).foregroundStyle(p.sub)
-            }
-            ForEach(start..<min(rows.count, start + limit), id: \.self) { index in
-                let row = rows[index]
-                let name = row.localizedName
-                let value = row.localizedValue
-                HStack(spacing: 11) {
-                    Image(systemName: symbol(row)).font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(palette[index % 4]).frame(width: 31, height: 31)
-                        .background(p.plate, in: RoundedRectangle(cornerRadius: 9))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 9)
-                                .strokeBorder(p.mint, lineWidth: row.fresh ? 1.5 : 0)
-                                .readingChange(row.fresh)
-                        }
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(name).font(.system(size: 14, weight: .medium)).truncationMode(.middle)
-                        if row.fresh {
-                            Text(orbitText("Yeni", "New")).font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(p.mint)
-                        }
-                    }
-                    Spacer(minLength: 2)
-                    if let value {
-                        Text(value).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub).layoutPriority(1)
-                    }
-                }.help([name, value].compactMap { $0 }.joined(separator: " · "))
-            }
-            Spacer(minLength: 0)
-            if compact { SystemPages(count: count, page: $page) }
-        }.padding(compact ? 14 : 2).lineLimit(1).minimumScaleFactor(0.78).foregroundStyle(p.text)
+        Group {
+            if compact { card.cardInset().inCardPoints(.square) }
+            // The card of a tool already leaves 16 points around its content.
+            else { card.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, 1).padding(.bottom, CardLook.inset - WidgetSize.inset) }
+        }.foregroundStyle(p.text).buttonStyle(CardPress())
             .onChange(of: rows) { _, latest in
                 page = latest.first?.fresh == true ? 0 : min(page, max(0, count - 1))
             }
     }
+
+    private var card: some View {
+        Arriving(ready: true) { run in
+            VStack(spacing: 0) {
+                header.frame(height: 20).padding(.top, -2)
+                if rows.isEmpty {
+                    let unknown = data.connectionsUnavailable || (compact && data.volumesUnavailable)
+                    Text(unknown ? orbitText("Aygıtlar okunamadı", "Devices unavailable") : orbitText("Aygıt bulunamadı", "No devices found"))
+                        .cardText(.label, p.sub).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 14)
+                } else {
+                    ZStack(alignment: .top) {
+                        list(run).id(first).transition(PagePassage(way: way))
+                    }.padding(.top, compact ? 22 : 13)
+                }
+                Spacer(minLength: 0)
+                // The dots stand in the middle of a taller place for the pointer.
+                if compact { pages.padding(.bottom, -6) }
+            }
+        }
+    }
+
+    private var pages: some View {
+        SystemPages(count: count, page: Binding(get: { page }, set: { next in
+            way.side = next < page ? -1 : 1
+            withTransaction(PagePassage.change(still: reduced, after: NSApp?.currentEvent?.type)) { page = next }
+        }))
+    }
+
+    private var header: some View {
+        HStack(spacing: 4) {
+            Text(compact ? orbitText("Bağlı aygıtlar", "Connected devices") : orbitText("USB ve ekranlar", "USB & displays")).cardText(.title, p.text)
+            Spacer(minLength: 4)
+            if !compact {
+                pages
+                if refresh != nil { chooser }
+            }
+            if let refresh {
+                Button {
+                    withAnimation(CardLook.travel(reduced: reduced)) { turns += 1 }
+                    refresh()
+                } label: {
+                    Image(systemName: "arrow.clockwise").font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
+                        .rotationEffect(.degrees(turns * 360)).frame(width: 28, height: 28).contentShape(Rectangle())
+                }.accessibilityLabel(orbitText("Yenile", "Refresh")).help(orbitText("Yenile", "Refresh")).padding(.trailing, -7)
+            }
+        }
+    }
+
+    private var chooser: some View {
+        Button { chooseGroup.toggle() } label: {
+            HStack(spacing: 4) {
+                Text(group.name).cardText(.label, over ? p.text : p.sub)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(p.sub)
+            }.fixedSize().padding(.horizontal, 6).frame(height: 28).contentShape(Rectangle())
+        }.onHover { over = $0 }.animation(CardLook.motion(.press, reduced: reduced), value: over)
+            .popover(isPresented: $chooseGroup) {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(DeviceGroup.allCases, id: \.self) { item in
+                        Button {
+                            group = item
+                            page = 0
+                            chooseGroup = false
+                        } label: {
+                            HStack {
+                                Text(item.name)
+                                Spacer()
+                                if item == group { Image(systemName: "checkmark") }
+                            }.font(CardLook.Role.label.font).frame(height: 24).contentShape(Rectangle())
+                        }.buttonStyle(CardPress()).accessibilityAddTraits(item == group ? [.isSelected] : [])
+                    }
+                }.padding(12).frame(width: 154)
+            }
+    }
+
+    /// A device that connects slides in and the others make room. One that leaves closes its gap.
+    private func list(_ run: Double) -> some View {
+        let all = rows, keys = RowKeys.unique(all.map(Self.key)), last = min(first + limit, all.count)
+        let shown = Array(Array(zip(keys, all))[first..<last])
+        return VStack(spacing: compact ? (count > 1 ? 13 : 21) : 8) {
+            ForEach(Array(shown.enumerated()), id: \.element.0) { index, row in
+                line(row.1).modifier(RowWave(run: run, index: index, count: shown.count))
+                    .transition(.offset(x: PagePassage.room).combined(with: .opacity))
+            }
+        }.animation(CardLook.travel(reduced: reduced), value: keys)
+    }
+
+    private func line(_ row: MeterReadings.Device) -> some View {
+        let name = row.localizedName, value = row.localizedValue, side: CGFloat = compact ? 44 : 28
+        let plate = RoundedRectangle(cornerRadius: compact ? 12 : 9, style: .continuous)
+        return HStack(spacing: 12) {
+            Image(systemName: symbol(row)).font(.system(size: compact ? 18 : 13, weight: .medium)).foregroundStyle(p.text)
+                .frame(width: side, height: side).background(p.plate, in: plate)
+                .overlay { plate.strokeBorder(p.mint, lineWidth: 1.5).opacity(row.fresh ? 1 : 0) }
+            if compact {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).cardText(.title, p.text).truncationMode(.middle)
+                    if let value { Text(value).cardText(.label, p.sub) }
+                }
+                Spacer(minLength: 0)
+                if row.fresh { fresh.transition(.opacity) }
+            } else {
+                Text(name).cardText(.label, p.text).truncationMode(.middle)
+                if row.fresh { fresh.transition(.opacity) }
+                Spacer(minLength: 0)
+                if let value { Text(value).cardText(.label, p.sub).layoutPriority(1) }
+            }
+        }
+        .frame(height: side).animation(CardLook.motion(.change, reduced: reduced), value: row.fresh)
+        .accessibilityElement(children: .combine)
+        .help([name, value].compactMap { $0 }.joined(separator: " · "))
+    }
+    private var fresh: some View { Text(orbitText("Yeni", "New")).cardText(.label, p.mint).fixedSize() }
 }
 
 struct SensorBackup: View {
