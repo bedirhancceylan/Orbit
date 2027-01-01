@@ -484,8 +484,8 @@ private struct CountedPatch: View, Animatable {
         let stages: [(String, NSView)] = [("hands", hands), ("light", light), ("record", record), ("bars", bars), ("dial", dial), ("vinyl", vinyl), ("river", river)]
         second()
         let before = stages.map { motions($0.1) }
-        // The end of a hand moves by less than six points in a second, and a bar only breathes.
-        func pace(_ name: String) -> Float { ["hands", "dial", "bars"].contains(name) ? 15 : 30 }
+        // The end of a hand moves by less than six points in a second, a bar only breathes and the river is calm.
+        func pace(_ name: String) -> Float { ["hands", "dial", "bars", "river"].contains(name) ? 15 : 30 }
         for (stage, motions) in zip(stages, before) {
             XCTAssertFalse(motions.isEmpty, stage.0)
             XCTAssertTrue(motions.allSatisfy { $0.preferredFrameRateRange.maximum == pace(stage.0) }, stage.0)
