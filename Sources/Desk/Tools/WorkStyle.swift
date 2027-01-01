@@ -35,10 +35,29 @@ extension View {
         font(.system(size:size,weight:CardLook.weight(weight,at:size))).foregroundStyle(color)
             .lineLimit(1).minimumScaleFactor(minimum)
     }
+    /// The plate of a control with the corner that its height asks for.
+    func workPlate(_ fill:Color=WorkInk.plate,height:CGFloat=WidgetSize.buttonHeight,edged:Bool=true)->some View {
+        modifier(WorkPlate(fill:fill,height:height,edged:edged))
+    }
     func workHideSensitive(_ action:@escaping ()->Void)->some View {
         onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.willSleepNotification)){_ in action()}
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.sessionDidResignActiveNotification)){_ in action()}
             .onReceive(DistributedNotificationCenter.default().publisher(for:.init("com.apple.screenIsLocked"))){_ in action()}
+    }
+}
+
+/// A calm plate is only a little lighter than the card. Who asked macOS for more contrast also sees its edge.
+private struct WorkPlate:ViewModifier {
+    let fill:Color
+    let height:CGFloat
+    let edged:Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+    func body(content:Content)->some View {
+        let shape=CardLook.corner(height)
+        content.background(fill,in:shape)
+            .overlay {
+                if edged,contrast == .increased {shape.strokeBorder(WorkInk.gray,lineWidth:1).allowsHitTesting(false)}
+            }
     }
 }
 
@@ -92,7 +111,6 @@ struct WorkButton:View {
         return over ? WorkInk.track:plate
     }
     var body:some View {
-        let shape=CardLook.corner(size.drawn)
         Button {if !busy {action()}} label:{
             HStack(spacing:5) {
                 if busy {ProgressView().controlSize(size == .small ? .mini:.small).frame(width:16,height:16)}
@@ -105,8 +123,8 @@ struct WorkButton:View {
                 .padding(.horizontal,iconOnly ? 0:quiet ? 0:size == .classic ? 11:12)
                 .frame(minWidth:size.drawn,minHeight:size.drawn)
                 // The main action has the brightest plate already. The pointer makes it a little lighter.
-                .background(.white.opacity(over && color != nil ? 0.18:0),in:shape)
-                .background(ground,in:shape)
+                .background(.white.opacity(over && color != nil ? 0.18:0),in:CardLook.corner(size.drawn))
+                .workPlate(ground,height:size.drawn,edged:!quiet)
                 .overlay(alignment:.topTrailing) {
                     if automatic {Circle().fill(WorkInk.ice).frame(width:6,height:6).padding(3)}
                 }

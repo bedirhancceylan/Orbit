@@ -230,7 +230,7 @@ struct WorkField: View {
             }
         }
         .padding(.leading, 12).padding(.trailing, clear == nil ? 12 : 4).frame(height: WidgetSize.buttonHeight)
-        .background(WorkInk.plate, in: CardLook.corner(WidgetSize.buttonHeight))
+        .workPlate()
         .overlay { CardLook.corner(WidgetSize.buttonHeight).strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0) }
         .widgetInput().textEntry()
     }
