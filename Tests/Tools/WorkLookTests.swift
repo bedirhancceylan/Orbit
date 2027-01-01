@@ -29,4 +29,7 @@ final class WorkLookTests: XCTestCase {
     @MainActor func testTheConverterKeepsItsDistanceToTheEdge() throws {
         try inBothLanguages { try check(WorkConverter(tile: Tile(Record(kind: .convert), preview: true)), "converter " + $0, .square) }
     }
+    @MainActor func testThePasswordKeepsItsDistanceToTheEdge() throws {
+        try inBothLanguages { try check(WorkSecret(example: true), "password " + $0, .wide) }
+    }
 }
