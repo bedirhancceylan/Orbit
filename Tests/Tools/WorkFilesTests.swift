@@ -218,6 +218,27 @@ final class WorkFilesTests: XCTestCase {
         XCTAssertEqual(lost, "Ek.pdf bulunamadı")
         XCTAssertEqual(list.missing, [moved])
     }
+    /// The folder, files and photos cards and the dock ask this before a late answer opens something.
+    @MainActor func testARemovedCardIsNotOnTheDeskAnyMore() throws {
+        let saved = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = saved }
+        for everywhere in [false, true] {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let desk = Desktop(file: LayoutFile(url: folder.appendingPathComponent("layout.json"))), tile = Tile(Record(kind: .folder))
+            defer {
+                desk.hasStarted = false
+                try? FileManager.default.removeItem(at: folder)
+            }
+            desk.restore()
+            XCTAssertFalse(tile.isOnDesk)
+            desk.track(tile, restoring: true)
+            desk.board.current.put(OrbitLocation(tile.record))
+            desk.flush()
+            XCTAssertTrue(tile.isOnDesk)
+            XCTAssertTrue(desk.commitRemoval(tile, everywhere: everywhere, ending: nil))
+            XCTAssertFalse(tile.isOnDesk, everywhere ? "Deleted" : "Taken off this profile")
+        }
+    }
     @MainActor func testSomethingElseThanAnAppIsRefused() {
         let tile = Tile(Record(kind: .apps))
         let list = FileList(tile, room: AppGrid.perPage)

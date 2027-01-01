@@ -81,6 +81,8 @@ struct FolderTile: View {
         var entered: Date?
         var click = SingleClick()
     }
+    /// For all folder cards together, so two of them never wait for the same share twice.
+    private static let reader = DiskReader(FolderReading.read)
     @ObservedObject var tile: Tile
     @State private var reading: FolderReading
     @State private var notice: WorkNotice?
@@ -263,7 +265,7 @@ struct FolderTile: View {
     /// The disk is asked away from the main thread, because it may not answer.
     private func find(_ path: String, _ check: @escaping FileReach.Check, lost: @escaping () -> Void, then go: @escaping () -> Void) {
         let name = (path as NSString).lastPathComponent, folder = source, note = WorkNotice.waiting(name)
-        FileReach.shared.press(path, on: tile.id, check, slow: { notice = note }, then: { answer in
+        FileReach.shared.press(path, on: tile.id, shown: { [weak tile] in tile?.isOnDesk == true }, check, slow: { notice = note }, then: { answer in
             if notice?.id == note.id { notice = nil }
             // The card shows another folder by now.
             guard folder == source else { return }
@@ -288,8 +290,7 @@ struct FolderTile: View {
     private func watch(_ target: Key) async {
         guard target.visible, !target.path.isEmpty else { return }
         while !Task.isCancelled {
-            let answer = await Task.detached(priority: .utility) { FolderReading.read(target.path) }.value
-            guard !Task.isCancelled, target == key else { return }
+            guard let answer = await Self.reader.read(target.path), !Task.isCancelled, target == key else { return }
             var next = reading
             next.take(answer, source: target.path, last: moments.read)
             if next.loss == nil { moments.read = .now }

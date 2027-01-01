@@ -12,6 +12,14 @@ struct WorkPhotoMotion:Equatable {
 }
 
 struct WorkPhotos:View {
+    /// For all photo cards together, so two of them never wait for the same share twice.
+    private static let lists=DiskReader{try? WorkFileIndex.photos($0)}
+    private static let pictures=DiskReader {file in
+        let image=WorkFileIndex.thumbnail(file)
+        return Picture(image:image,gone:image==nil && !FileReach.readable(file))
+    }
+    /// A damaged photo is there and is not read again. One that is gone may come back with its disk.
+    private struct Picture {let image:CGImage?;let gone:Bool}
     @ObservedObject var tile:Tile
     @State private var paths:[String]
     @State private var current:Int
@@ -21,6 +29,8 @@ struct WorkPhotos:View {
     @State private var visible=false
     @State private var shield=Set<String>()
     @State private var revision=UUID()
+    /// Counts the times that a photo was there and its disk then gave no answer.
+    @State private var attempt=0
     @Environment(\.accessibilityReduceMotion) private var reduced
     init(tile:Tile) {
         self.tile=tile
@@ -32,7 +42,7 @@ struct WorkPhotos:View {
     }
     private enum Phase {case unselected,loading,failed,unreachable,empty,ready}
     private struct Load:Equatable {let source:String;let revision:UUID;let live:Bool}
-    private struct Selection:Equatable {let load:Load;let path:String?}
+    private struct Selection:Equatable {let load:Load;let path:String?;let attempt:Int}
     private var source:String {tile.options["source"] ?? ""}
     private var load:Load {Load(source:source,revision:revision,live:visible && shield.isEmpty && !tile.isPreview)}
     private var path:String? {paths.indices.contains(current) ? paths[current]:nil}
@@ -103,6 +113,11 @@ struct WorkPhotos:View {
         .onReceive(DistributedNotificationCenter.default().publisher(for:.init("com.apple.screenIsLocked"))){_ in shield.insert("lock");clear()}
         .onReceive(DistributedNotificationCenter.default().publisher(for:.init("com.apple.screenIsUnlocked"))){_ in shield.remove("lock")}
         .onDisappear{clear();tile.motionAvailable=false}
+        // A share that macOS has connected again. Nothing asks for it before.
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.didMountNotification)){note in
+            let volume=(note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL)?.path
+            if load.live,state == .failed || state == .unreachable,FileReach.disk(source)==volume {revision=UUID()}
+        }
         .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in
             if load.live,!source.isEmpty {revision=UUID()}
         }
@@ -112,22 +127,22 @@ struct WorkPhotos:View {
             clear()
             guard key.live,!key.source.isEmpty else{state = .unselected;return}
             state = .loading
-            let files=await Task.detached(priority:.utility){try? WorkFileIndex.photos(key.source)}.value
-            guard !Task.isCancelled,key==load else{return}
+            guard let files=await Self.lists.readWhenBack(key.source,late:{if key==load {lose(key.source)}},empty:{$0==nil}),
+                  !Task.isCancelled,key==load else{return}
             guard let files else{state = .failed;return}
             paths=files
             current=files.firstIndex(where:{$0==selected}) ?? 0
             if files.isEmpty {state = .empty}
         }
-        .task(id:Selection(load:load,path:path)) {
+        .task(id:Selection(load:load,path:path,attempt:attempt)) {
             let key=load
             guard key.live,let file=path else{return}
             if selected != file {photo=nil;state = .loading}
-            let image=await Task.detached(priority:.utility){WorkFileIndex.thumbnail(file)}.value
-            guard !Task.isCancelled,key==load,path==file else{return}
+            guard let found=await Self.pictures.readWhenBack(file,late:{if key==load,path==file {lose(file)}},empty:{$0.gone}),
+                  !Task.isCancelled,key==load,path==file else{return}
             selected=file
-            photo=image
-            state=image==nil ? .failed:.ready
+            photo=found.image
+            state=found.image==nil ? .failed:.ready
         }
         .task(id:motion) {
             let config=motion
@@ -153,12 +168,20 @@ struct WorkPhotos:View {
         current=0
         photo=nil
     }
+    /// A share holds the read. A photo on this Mac can take long too, while it is downloaded, but it is not out of reach.
+    private func lose(_ place:String) {
+        guard place.hasPrefix("/Volumes/") else{return}
+        photo=nil
+        state = .unreachable
+    }
     private func open(_ file:String) {
-        FileReach.shared.press(file,on:tile.id,FileReach.readable) {answer in
+        FileReach.shared.press(file,on:tile.id,shown:{[weak tile] in tile?.isOnDesk == true},FileReach.readable) {answer in
             guard path==file else{return}
             if answer == .silent {
                 photo=nil
                 state = .unreachable
+                // Waits for the disk and brings the photo back with its answer.
+                attempt += 1
             } else if answer == .no || !NSWorkspace.shared.open(URL(fileURLWithPath:file)) {
                 clear()
                 state = .failed
