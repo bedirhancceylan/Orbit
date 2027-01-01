@@ -112,6 +112,12 @@ final class CardSheetTests:XCTestCase {
         } else {try? data.write(to:url)}
     }
 
+    /// The largest differences so far. Every run prints them, also one that keeps no pictures.
+    @MainActor private static var kept=(pairs:0,region:0,changed:0.0,mean:0.0,faint:0.0)
+    @MainActor private static func report() {
+        print(String(format:"CARDS %d pairs, at most region %d changed %.5f mean %.5f faint %.2f",kept.pairs,kept.region,kept.changed,kept.mean,kept.faint))
+    }
+
     /// The image of the catalog and the view that the window on the desktop hosts, from two separate
     /// tiles at the same size. Nothing is added to the card, or the comparison would hide what it lacks.
     @MainActor private static func match(_ entry:CatalogEntry,in desk:Desktop,_ name:String,at instant:Instant=Instant()) throws->NSBitmapImageRep {
@@ -149,6 +155,11 @@ final class CardSheetTests:XCTestCase {
         }
         // The log shows how far below the limits each card stays and that a scene has colour.
         note("DRAWN \(name) \(difference.words)")
+        kept.pairs+=1
+        kept.region=max(kept.region,difference.region)
+        kept.changed=max(kept.changed,difference.changed)
+        kept.mean=max(kept.mean,difference.mean)
+        kept.faint=max(kept.faint,difference.faint)
         XCTAssertTrue(difference.same,"\(name) \(difference.words)")
         XCTAssertGreaterThan(difference.painted,0.004,name+" is blank")
         return art
@@ -182,6 +193,7 @@ final class CardSheetTests:XCTestCase {
                 }
             }
         }
+        Self.report()
         XCTAssertTrue(desk.items.isEmpty)
     }
 
@@ -207,6 +219,7 @@ final class CardSheetTests:XCTestCase {
                 XCTAssertGreaterThan(moved.max() ?? 0,0,"\(entry.dragKey) never moved, so the instants did not reach it")
             }
         }
+        Self.report()
         XCTAssertTrue(desk.items.isEmpty)
     }
 
