@@ -214,7 +214,7 @@ struct CatalogActions:View {
         let add=orbitText("Masaüstüne ekle","Add to desktop")
         Button {entry.toggleFavorite(in:desk)} label:{
             Image(systemName:favorite ? "star.fill":"star").font(.system(size:15,weight:.medium))
-                .foregroundStyle(favorite ? style.gold:style.muted).frame(width:32,height:32).contentShape(Rectangle())
+                .foregroundStyle(favorite ? style.accent:style.muted).frame(width:32,height:32).contentShape(Rectangle())
         }.animation(reduce ? nil:.easeOut(duration:0.12),value:favorite).disabled(!desk.writable).help(star).accessibilityLabel(entry.actionLabel(star))
             .accessibilityAddTraits(favorite ? .isSelected:[])
         Button {
