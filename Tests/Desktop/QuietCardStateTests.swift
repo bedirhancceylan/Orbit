@@ -176,4 +176,16 @@ extension CardStateTests {
             return cells
         }
     }
+
+    @MainActor func testUnitConverterStates() throws {
+        try sheet("units", .square) { _ in
+            func face(_ options: [String: String], _ text: String) -> AnyView {
+                let tile = Tile(Record(kind: .convert), preview: true)
+                tile.options = options
+                return AnyView(WorkConverter(tile: tile, text: text).padding(WidgetSize.inset))
+            }
+            return [("Length", face([:], "12")), ("Temperature", face(["group": "2"], "-20")), ("Long unit and number", face(["group": "5", "5from": "m³", "5to": "gal (ABD)"], "1234567")),
+                    ("Very small", face(["group": "6", "6to": "hafta"], "1")), ("Not a number", face([:], "12a"))]
+        }
+    }
 }
