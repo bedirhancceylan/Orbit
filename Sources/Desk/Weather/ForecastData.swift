@@ -32,7 +32,7 @@ struct ForecastHour {
 struct WeatherReading {
     let place: String, condition: String, now: Int, currentCode: Int, feels: Int, minimum: Int, maximum: Int
     let hours: [ForecastHour], days: [ForecastDay]
-    let times: [String], temperatures: [Double], rise: String, set: String, sun: Double?
+    let rise: String, set: String, sun: Double?
     // Interval start in the forecast location, paired with the following hour’s total.
     var hourlyRain: [(hour:String, mm:Double?)] = []
 
@@ -93,7 +93,8 @@ enum ForecastExamples {
     static let coordinates = "47.57, 10.29"
     static let weather = WeatherReading(
         place: "Rettenberg", condition: "Overcast", now: 28, currentCode: 3, feels: 26, minimum: 22, maximum: 31,
-        hours: zip(["Now","11","12","13","14"], zip([3,3,3,61,63], [28,29,30,30,29])).map {
+        hours: zip(["Now","11","12","13","14","15","16","17","18","19","20"],
+                   zip([3,3,3,61,63,63,63,61,61,61,61], [28,29,30,30,29,30,31,30,29,27,26])).map {
             ForecastHour(name: $0, icon: $1.0, degrees: $1.1)
         },
         days: [
@@ -105,8 +106,6 @@ enum ForecastExamples {
             .init(name: "Sun", icon: 61, low: 19, high: 26),
             .init(name: "Mon", icon: 3, low: 21, high: 29)
         ],
-        times: ["Now","12","14","16","18","20"],
-        temperatures: [28,29.4,30,29.8,29.5,28.7,28.6,27.8,27.3,26.6,26.2,26,25.1,24.9,24.5,24,23,22.9],
         rise: "06:30", set: "20:45", sun: 0.26,
         hourlyRain: zip((10...20).map {String($0)+":00"}, [0,0,0,0.4,1.2,2.1,3.2,1.8,1.1,0.5,0.2]).map {($0,$1)})
     static let air = AtmosphereReading(
@@ -263,17 +262,19 @@ struct ForecastWebProvider: ForecastProviding {
             ?? (root["utc_offset_seconds"] as? Int).flatMap { TimeZone(secondsFromGMT:$0) }
             ?? .gmt // Preserve the supplied wall time when no zone was sent.
         city.dateFormat="yyyy-MM-dd'T'HH:mm"
-        let temperatures = try (0..<5).map { i -> ForecastHour in
+        let ahead = try (0..<11).map { i -> ForecastHour in
             guard let t = number(period[i]) else { throw SourceProblem.missing }
             let perceived = apparent?.count == times.count ? number(apparent?[index+i]) : nil
             let dayFlag = i == 0 ? number(now["is_day"]) : (daylight?.count == times.count ? number(daylight?[index+i]) : nil)
             let stamp=i == 0 ? local:times[index+i]
-            guard let date=city.date(from:stamp),city.string(from:date)==stamp else {throw OrbitNetworkError.malformed}
+            // An hour that the clocks of the city skip has no moment. Only the measured one has to have it.
+            let date=city.date(from:stamp).flatMap {city.string(from:$0)==stamp ? $0:nil}
+            guard i>0 || date != nil else {throw OrbitNetworkError.malformed}
             let key=String(stamp.prefix(10))
             let bounds=dates.firstIndex(of:key).map { Int(lows[$0].rounded())...Int(highs[$0].rounded()) }
             return .init(name:names[i],icon:i == 0 ? code : icons[index+i],degrees:i == 0 ? current : t,
                          feels:i == 0 ? feels : perceived,night:dayFlag == 0,
-                         cityTime:.init(instant:date,zone:city.timeZone,day:key),dayRange:bounds)
+                         cityTime:date.map {ForecastCityTime(instant:$0,zone:city.timeZone,day:key)},dayRange:bounds)
         }
         // Each hourly precipitation value covers the preceding hour.
         day.dateFormat = "yyyy-MM-dd'T'HH:mm"
@@ -303,8 +304,7 @@ struct ForecastWebProvider: ForecastProviding {
         }
         return .weather(.init(place:coordinates, condition:condition,now:current,currentCode:code,feels:feels,
                               minimum:lo, maximum:hi,
-                              hours:temperatures, days:week, times:stride(from:0,through:10,by:2).map { names[$0] },
-                              temperatures:period, rise:(rise as? String).map { String($0.suffix(5)) } ?? "–",
+                              hours:ahead, days:week, rise:(rise as? String).map { String($0.suffix(5)) } ?? "–",
                               set:(set as? String).map { String($0.suffix(5)) } ?? "–",sun:sun,
                               hourlyRain:rain))
     }
@@ -348,6 +348,13 @@ enum RainWindow {
         guard let mm else {return "–"}
         let value=SourceFormatting.number(mm,format:.current,digits:0...6)
         return value+" mm"
+    }
+
+    /// The rain of one hour in words: how strong it is and how much falls.
+    static func hour(_ mm:Double?) -> String {
+        guard let mm else {return orbitText("Yağış bilgisi yok","No rain data")}
+        guard let strength=RainScale.strength(mm) else {return orbitText("Bu saatte yağış görünmüyor","No rain forecast this hour")}
+        return strength.name+orbitText(" yağış"," rain")+" · "+amount(mm)
     }
 
     static func summary(hours:[String],amounts:[Double?]) -> String {
