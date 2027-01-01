@@ -32,6 +32,7 @@ struct WorkClipboard:View {
     /// The row that was just copied. It says so itself.
     @State private var copied:String?
     @State private var notice:WorkNotice?
+    @Environment(\.workStill) private var still
     init(example:Bool=false,history:WorkClipboardHistory?=nil,copied:String?=nil) {
         self.example=example
         _history=State(initialValue:history ?? (example ? CardSamples.clipboard:.init()))
@@ -55,16 +56,16 @@ struct WorkClipboard:View {
                 WorkInputDrawing(kind:.clipboard,height:84).frame(maxWidth:.infinity,alignment:.center)
                 Text(orbitText("Başlattıktan sonra kopyaladığın son 20 metin bellekte kalır. Hassas bilgiler görünebilir.",
                                "The last 20 texts copied after you start are kept in memory. Sensitive content may appear."))
-                    .font(.system(size:16,weight:.medium)).foregroundStyle(WorkInk.white)
+                    .font(CardLook.Role.label.font).foregroundStyle(WorkInk.gray)
                     .fixedSize(horizontal:false,vertical:true)
                     .multilineTextAlignment(.center).frame(maxWidth:.infinity,alignment:.center).padding(.top,10)
                 Spacer()
-                WorkButton(orbitText("İzlemeyi başlat","Start monitoring"),WorkInk.violet,symbol:"play.fill",size:.regular){start()}
+                WorkButton(orbitText("İzlemeyi başlat","Start monitoring"),WorkInk.ice,symbol:"play.fill",size:.regular){start()}
                     .frame(maxWidth:.infinity,alignment:.leading)
             } else {
                 WorkHeader(orbitText("Pano geçmişi","Clipboard history"),detail:detail,hint:orbitText("En çok 20 metin tutulur","Keeps up to 20 texts"),notice:$notice) {
                     if !history.active {
-                        WorkButton(orbitText("Sürdür","Resume"),WorkInk.violet,symbol:"play.fill",iconOnly:true,size:.regular){start()}
+                        WorkButton(orbitText("Sürdür","Resume"),WorkInk.ice,symbol:"play.fill",iconOnly:true,size:.regular){start()}
                     }
                     WorkMenu(orbitText("Seçenekler","Options"),[
                         history.active ? WorkCommand(orbitText("Durdur, liste kalsın","Stop and keep the list"),"stop.fill") {history.stop();skipped=false}
@@ -76,15 +77,19 @@ struct WorkClipboard:View {
                 }
                 if history.items.isEmpty {
                     Spacer()
-                    Text(orbitText("Bir metin kopyala.","Copy some text.")).workType(17)
-                    Text(orbitText("Kilit ve uyku listeyi siler.","Lock and sleep delete the list.")).workType(14,WorkInk.gray).padding(.top,6)
+                    Text(orbitText("Bir metin kopyala","Copy some text")).cardText(.title,WorkInk.white)
+                    Text(orbitText("Kilit ve uyku listeyi siler","Lock and sleep delete the list")).cardText(.label,WorkInk.gray).padding(.top,4)
                     Spacer()
                 } else {
                     ScrollView {
+                        // A new text comes in from above and moves the others down. One that leaves does so at once,
+                        // because no picture of a private text may stay in a transition.
                         LazyVStack(alignment:.leading,spacing:0) {
-                            ForEach(history.items,id:\.self) {item in row(item)}
-                        }
-                    }.scrollIndicators(.never).widgetInput(scrollOnly:true).padding(.top,8)
+                            ForEach(history.items,id:\.self) {item in
+                                row(item).transition(.asymmetric(insertion:.offset(y:-12).combined(with:.opacity),removal:.identity))
+                            }
+                        }.animation(CardLook.travel(reduced:still),value:history.items)
+                    }.transition(.identity).scrollIndicators(.never).widgetInput(scrollOnly:true).padding(.top,8)
                 }
             }
         }
@@ -119,10 +124,9 @@ struct WorkClipboard:View {
             history.skip(to:NSPasteboard.general.changeCount)
         } label:{
             HStack(spacing:10) {
-                Text(String(item.prefix(170))).font(.system(size:15,weight:.medium)).foregroundStyle(WorkInk.white)
+                Text(String(item.prefix(170))).font(CardLook.Role.label.font).foregroundStyle(WorkInk.white)
                     .lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth:.infinity,alignment:.leading)
-                Image(systemName:done ? "checkmark":"doc.on.doc").font(.system(size:13,weight:.semibold))
-                    .foregroundStyle(done ? WorkInk.mint:WorkInk.gray).frame(width:18).workReading(done,numeric:false)
+                CopySign(done:done,quiet:WorkInk.gray,lit:WorkInk.mint)
             }.padding(.vertical,8).frame(minHeight:38)
                 .overlay(alignment:.bottom) {if item != history.items.last {Rectangle().fill(WorkInk.track).frame(height:1)}}
                 .contentShape(Rectangle())
