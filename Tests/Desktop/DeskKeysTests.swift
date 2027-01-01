@@ -34,6 +34,17 @@ final class DeskKeysTests:XCTestCase {
         XCTAssertTrue(DeskKeys.late(press:8,key:0.5),"Somebody types in another app by now")
         XCTAssertTrue(DeskKeys.late(press:.infinity,key:4),"Nobody has pressed this card")
     }
+    func testTheKeysAreSpareOnceWhatOpenedHasClosed() {
+        func spare(navigation:Bool=false,key:Bool=true,open:Bool=false,focused:Bool=false,dragging:Bool=false)->Bool {
+            DeskKeys.spare(navigation:navigation,key:key,open:open,focused:focused,dragging:dragging)
+        }
+        XCTAssertTrue(spare())
+        XCTAssertFalse(spare(navigation:true),"Tab goes on from there")
+        XCTAssertFalse(spare(key:false),"Somebody has gone elsewhere")
+        XCTAssertFalse(spare(open:true),"One question follows another")
+        XCTAssertFalse(spare(focused:true),"Somebody types or uses the arrows")
+        XCTAssertFalse(spare(dragging:true),"Esc ends the move")
+    }
     func testEscapeTakesOneStepAtATime() {
         for navigation in [false,true] {
             for typing in [false,true] {
@@ -227,6 +238,22 @@ final class DeskKeysTests:XCTestCase {
             panel.cancelOperation(nil)
             RunLoop.main.run(until:Date()+0.1)
             XCTAssertNil(desk.cardPanel)
+            XCTAssertEqual(returned,1)
+        }
+    }
+    @MainActor func testAPopoverGivesTheKeysBackWhenItCloses() throws {
+        try card(navigation:false) {first,_ in
+            try click(first)
+            let popover=NSPopover(),page=NSViewController()
+            page.view=NSView(frame:CGRect(x:0,y:0,width:80,height:40))
+            popover.contentViewController=page
+            popover.animates=false
+            popover.show(relativeTo:CGRect(x:0,y:0,width:20,height:20),of:try XCTUnwrap(first.contentView),preferredEdge:.maxY)
+            RunLoop.main.run(until:Date()+0.4)
+            guard first.isKeyWindow || page.view.window?.isKeyWindow==true else{popover.close();throw XCTSkip("No window of this process gets the keys here")}
+            XCTAssertEqual(returned,0,"It is still open")
+            popover.close()
+            RunLoop.main.run(until:Date()+0.4)
             XCTAssertEqual(returned,1)
         }
     }
