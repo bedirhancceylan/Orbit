@@ -17,6 +17,8 @@ struct OrbitGapBars: NSViewRepresentable {
     func updateNSView(_ view: OrbitGapBarStage, context: Context) { view.show(self) }
 }
 
+/// From one frame to the next a bar grows by less than a tenth of a point and its light changes
+/// by about a hundredth, so it does with the frames of clouds.
 @MainActor final class OrbitGapBarStage: LayerStage {
     private var bars: OrbitGapBars?
     private let done = CAShapeLayer()
@@ -67,12 +69,12 @@ struct OrbitGapBars: NSViewRepresentable {
                 one.position = CGPoint(x: CGFloat(unit) * width, y: 22)
                 row.addSublayer(one)
                 if cap {
-                    EndlessMotion.play(one, "position.y", every: period, began: began, frames: Cadence.drift, steps: 16) { 22 - half($0) + 1.25 }
+                    EndlessMotion.play(one, "position.y", every: period, began: began, frames: Cadence.sky, steps: 16) { 22 - half($0) + 1.25 }
                 } else {
-                    EndlessMotion.play(one, "bounds.size.height", every: period, began: began, frames: Cadence.drift, steps: 16) { 2 * half($0) }
+                    EndlessMotion.play(one, "bounds.size.height", every: period, began: began, frames: Cadence.sky, steps: 16) { 2 * half($0) }
                 }
                 if let opacity {
-                    EndlessMotion.play(one, "opacity", every: period, began: began, frames: Cadence.drift, steps: 24) {
+                    EndlessMotion.play(one, "opacity", every: period, began: began, frames: Cadence.sky, steps: 24) {
                         Float(opacity(0.5 + 0.5 * cos(2 * .pi * (unit - 0.07 - $0))))
                     }
                 }

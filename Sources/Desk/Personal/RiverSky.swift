@@ -59,8 +59,8 @@ extension RiverBrush {
             loop(47, from: -7, steps: 47 * 4, name: "bird \(i)") { way in
                 let p = min(1, wrap(way.time + 7, 47) / 18)
                 way.at(-26 + 330 * p - rank * 9, 64 - 12 * sin(p * 2.4) + side * rank * 4.2, opacity: p < 1 ? 1 : 0).swing(0.9, "air \(i)") { air in
-                    air.at(0, sin(air.time * 0.9 + Double(i))).swing(8.2, "wings \(i)", steps: 12) { bird in
-                        let lift = sin(bird.time * 8.2 + Double(i) * 1.1) * 2.6
+                    air.at(0, sin(air.time * 0.9 + Double(i))).swing(6, "wings \(i)", steps: 12) { bird in
+                        let lift = sin(bird.time * 6 + Double(i) * 1.1) * 2.6
                         var wings = Path()
                         wings.move(to: CGPoint(x: -4.6, y: -lift))
                         wings.addQuadCurve(to: .zero, control: CGPoint(x: -2.2, y: -1.8 - lift * 0.4))
@@ -133,13 +133,14 @@ extension RiverBrush {
 
     private func fish() {
         // Every jump begins at another place. The fish moves there while nobody sees it.
+        let leap = 1.6
         loop(41 * 40, from: -11, steps: 40 * 10, name: "fish") { lake in
             lake.at(34 + wrap(floor((lake.time + 11) / 41) * 23, 40), 182).loop(41, from: -11, steps: 41 * 20, name: "jump") { jump in
-                let p = min(1, wrap(jump.time + 11, 41) / 0.95)
+                let p = min(1, wrap(jump.time + 11, 41) / leap)
                 let body = jump.at(20 * p, -60 * p * (1 - p), turn: atan2(-60 * (1 - 2 * p), 20) * 180 / .pi, opacity: p < 1 ? 1 : 0)
                 body.shape("-5 0 m -2 -3 3 -2.6 5.5 0 c 3 2.6 -2 3 -5 0 c h -4 0 m -8 -2.6 l -7 0 l -8 2.6 l h", tone(0x4e8fb0, 0xffc98f, 0x9fd6da))
                 body.oval(0.6, -0.7, 3, 0.7, light.opacity(0.8))
-                for (center, begin) in [(0.0, 0.0), (20, 0.95)] {
+                for (center, begin) in [(0.0, 0.0), (20, leap)] {
                     let age = min(1, max(0, wrap(jump.time + 11, 41) - begin) / 2.2)
                     for ring in 0..<2 {
                         let r = age * (13 - 5 * Double(ring))

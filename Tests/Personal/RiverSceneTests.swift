@@ -131,15 +131,41 @@ final class RiverSceneTests: XCTestCase {
         let sip = RiverPose(time: 0)
         XCTAssertEqual(sip.nose.y, 166, accuracy: 0.5)
         XCTAssertGreaterThan(sip.nose.x, 154)
-        XCTAssertLessThan(RiverPose(time: 3.5).nose.y, 112)
+        XCTAssertLessThan(RiverPose(time: 6.4).nose.y, 112)
         var last = sip.nose
         for frame in 1...600 {
             let pose = RiverPose(time: Double(frame) / 60)
-            XCTAssertLessThan(hypot(last.x - pose.nose.x, last.y - pose.nose.y), 2.6)
+            XCTAssertLessThan(hypot(last.x - pose.nose.x, last.y - pose.nose.y), 0.5)
             XCTAssertLessThan(pose.nose.y, 166.5)
             XCTAssertTrue((0...1).contains(pose.blink))
             last = pose.nose
         }
+    }
+
+    /// The layers show fifteen moments of a second. On a card of the usual size a body, a muzzle
+    /// and a beak move by about one and a half points of the display between two of them.
+    func testNobodyLeapsFromFrameToFrame() {
+        let frame = 1.0 / 15, most = 1.6 / (320.0 / 252 * 0.68)
+        for way in [RiverVisit.Way.walk, .swim, .sink] {
+            for i in 0..<Int(RiverVisit.round * 15) {
+                let a = RiverVisit(Double(i) * frame, way), b = RiverVisit(Double(i + 1) * frame, way)
+                // Out of sight a visitor changes its side.
+                if a.away && b.away { continue }
+                XCTAssertLessThan(abs(a.offset - b.offset), most, "\(way) at \(Double(i) * frame)")
+                // A diver goes down by 66 points.
+                XCTAssertLessThan(abs(a.depth - b.depth) * (way == .sink ? 66 : 11), most, "\(way) at \(Double(i) * frame)")
+            }
+        }
+        for i in 0..<Int(RiverVisit.round * 15) {
+            func pose(_ i: Int) -> RiverPose { RiverPose(time: Double(i) * frame, RiverVisit(Double(i) * frame, .walk)) }
+            let a = pose(i), b = pose(i + 1)
+            XCTAssertLessThan(hypot(a.nose.x - b.nose.x, a.nose.y - b.nose.y), most, "A muzzle at \(a.time)")
+            // The beak of a wading bird stands 70 points from its shoulder and turns by 120 degrees.
+            XCTAssertLessThan(abs(a.dip - b.dip) * 120 * .pi / 180 * 70, most, "A beak at \(a.time)")
+            XCTAssertLessThan(abs(a.crouch - b.crouch) * 62 * .pi / 180 * 45, most, "A throat at \(a.time)")
+        }
+        // Nobody is still bowing when it is time to turn around.
+        XCTAssertLessThan(RiverPose(time: RiverVisit.turn - 1.6).sip, 0.01)
     }
 
     func testAVisitorComesDrinksAndLeavesWithoutJumping() {

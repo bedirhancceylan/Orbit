@@ -6,9 +6,9 @@ import Foundation
 enum Cadence {
     /// Ribbons and lines that move a few points in a second.
     static let drift = 30.0
-    /// Water, animals and other scenes.
+    /// Water and other scenes.
     static let scene = 30.0
-    /// Clouds need fewer frames than legs.
+    /// Clouds, and the river with all its animals. They move so calmly that it is enough.
     static let sky = 15.0
 
     /// Frames for something that moves this many points of the display in a second. From one to
