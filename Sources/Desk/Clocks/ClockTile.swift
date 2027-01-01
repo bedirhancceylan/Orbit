@@ -168,12 +168,12 @@ enum ClockInk {
         })
     }
     // One accent for every card. What is good and what can be pressed do not compete in two greens.
-    static let black=ink(CardLook.ground,0xffffff),white=ink(CardLook.text,0x151920),gray=ink(CardLook.quiet,0x505969)
-    static let plate=ink(CardLook.raised,0xebedf1),track=ink(CardLook.active,0xc6cad2),mint=ink(CardLook.accent,0x096b58)
-    static let ember=ink(CardLook.critical,0xbd431f),gold=ink(CardLook.caution,0x996010),ice=ink(CardLook.accent,0x096b58)
+    static let black=ink(CardLook.ground,CardLook.Light.onAccent),white=ink(CardLook.text,CardLook.Light.text),gray=ink(CardLook.quiet,CardLook.Light.quiet)
+    static let plate=ink(CardLook.raised,CardLook.Light.raised),track=ink(CardLook.active,CardLook.Light.active),mint=ink(CardLook.accent,CardLook.Light.accent)
+    static let ember=ink(CardLook.critical,CardLook.Light.critical),gold=ink(CardLook.caution,CardLook.Light.caution),ice=ink(CardLook.accent,CardLook.Light.accent)
     static let violet=ink(0xc0a8ff,0x6b42b9),lime=ink(0xc3ef78,0x486d09),pink=ink(0xff96be,0xb23a70)
     /// Details and footers, one step behind the gray of a label.
-    static let faint=ink(CardLook.faint,0x5f6878)
+    static let faint=ink(CardLook.faint,CardLook.Light.faint)
     static func percent(_ value:Double)->String {
         let tenths=min(999,Int((min(1,max(0,value))*1000).rounded()))
         return OrbitFormat.current.percent(Double(tenths)/10,digits:1)
