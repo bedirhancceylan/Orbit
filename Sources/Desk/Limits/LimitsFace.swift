@@ -142,7 +142,7 @@ private struct ActiveLimitsFace:View {
     }
     /// How old the numbers are, or why they are. The time stands still until a new reading comes.
     private func state(_ reading:LimitReading,at now:Date)->some View {
-        let stamp=OrbitFormat.current.time(reading.date),stale=reading.isStale(at:now)
+        let stamp=LimitClock.stamp(reading.date,at:now),stale=reading.isStale(at:now)
         return HStack(alignment:.bottom,spacing:8) {
             if let warning {
                 Text(LimitClock.retry(session.retryAt,at:now) ?? warning.message(for:provider)).font(.system(size:12,weight:.medium))
