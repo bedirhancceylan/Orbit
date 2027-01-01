@@ -111,6 +111,29 @@ public final class InteractionTest {
             Cards.dispose(key,view);
         }
     }
+    /** The study cards show what is used in every round. The rest waits in one menu, for the keyboard and a screen reader too. */
+    static void more(){
+        for(String key:List.of("pomodoro","ink.pomodoro")){
+            var view=Cards.create(key,new Properties(),()->{},false);view.setSize(Cards.size(key));
+            var said=new HashSet<String>();
+            for(int y=1;y<view.getHeight();y+=3)for(int x=1;x<view.getWidth();x+=3)
+                said.add(view.getToolTipText(new MouseEvent(view,MouseEvent.MOUSE_MOVED,1,0,x,y,0,false)));
+            check(said.contains("Kart işlemleri")&&said.contains("Başlat / devam et")&&said.contains("Konuya göre günlük çalışma"),"on the card "+key+" "+said);
+            check(!said.contains("Sıfırla")&&!said.contains("Sonraki aşamaya geç"),"not on the card "+key+" "+said);
+            var menu=new ArrayList<String>();
+            for(var part:TimeCards.more(view).getComponents())menu.add(part instanceof JMenuItem item?item.getText():"-");
+            check(menu.equals(List.of("Süre, konu ve alarm sesi","Sonraki aşamaya geç","-","Sıfırla")),"in the menu "+menu);
+            for(String stroke:List.of("CONTEXT_MENU","shift F10"))check(view.getActionForKeyStroke(KeyStroke.getKeyStroke(stroke))!=null,"menu of the keyboard "+stroke);
+            var words=new ArrayList<String>();var actions=view.getAccessibleContext().getAccessibleAction();
+            for(int i=0;i<actions.getAccessibleActionCount();i++)words.add(actions.getAccessibleActionDescription(i));
+            check(words.contains("Sıfırla")&&words.contains("Sonraki aşamaya geç"),"every command for a screen reader "+words);
+            ((JMenuItem)TimeCards.more(view).getComponent(1)).doClick(0);
+            check(view.getAccessibleContext().getAccessibleName().startsWith("Mola"),"the next stage "+view.getAccessibleContext().getAccessibleName());
+            ((JMenuItem)TimeCards.more(view).getComponent(0)).doClick(0);check(TimeCards.editing(view),"the editor");
+            Cards.dispose(key,view);
+        }
+        var timer=Cards.create("timer",new Properties(),()->{},false);check(TimeCards.more(timer).getComponentCount()==0,"other clocks show all they have");Cards.dispose("timer",timer);
+    }
     static void weather(){
         String current="\"current\":{\"temperature_2m\":9.2,\"relative_humidity_2m\":62,\"wind_speed_10m\":8.3}";
         String hourly="\"hourly\":{\"time\":[\"2026-02-03T23:00\",\"2026-02-04T00:00\"],\"temperature_2m\":[9.2,8.1],\"precipitation_probability\":[15,42]}";
@@ -155,7 +178,7 @@ public final class InteractionTest {
     }
     public static void main(String[] args)throws Exception{
         Path base=Files.createTempDirectory("orbit-actions-");
-        try{SwingUtilities.invokeAndWait(()->{model();editors();files(base);entries();weather();});}
+        try{SwingUtilities.invokeAndWait(()->{model();editors();files(base);entries();more();weather();});}
         finally{Files.delete(base);}
         System.out.println("Interactions · "+checks+" checks passed");
     }
