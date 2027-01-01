@@ -293,7 +293,7 @@ final class TaskList {
                 footer.add(button("Tekrar dene",focus::retry),BorderLayout.SOUTH);
             }else if(stage==TaskFocus.Stage.UNVERIFIED){
                 if(leaving){
-                    footer.add(text("Yarım kalan tur silinsin mi? Geçmişin korunur.",13,faint),BorderLayout.NORTH);
+                    footer.add(text("Yarım kalan tur silinsin mi? Geçmişin korunur.",12,faint),BorderLayout.NORTH);
                     footer.add(grid(1,2,button("Vazgeç",this::escape),button("Turu sil",()->{leaving=false;focus.discard();})));
                 }else{
                     var words=text(focus.again()?"Süre kaydedilemedi.":"Kayıt doğrulanamadı.",14,coral);var leave=button("Turu bırak",()->{leaving=true;controls();});

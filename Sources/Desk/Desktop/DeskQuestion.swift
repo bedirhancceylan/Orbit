@@ -66,7 +66,13 @@ import AppKit
         guard Self.due===self else{return}
         Self.due=nil
         guard (NSApp.keyWindow as? DeskPanel)?.needsKeys != true else{return}
-        let held=holder.flatMap{$0.isVisible ? $0:nil}
+        // A contextual menu may briefly make the mouse-only card key.
+        // Preserve real editors, keyboard navigation and other windows.
+        let held=holder.flatMap { window -> NSWindow? in
+            guard window.isVisible else{return nil}
+            if let card=window as? DeskPanel,former != nil,!DeskPanel.navigation(),!card.needsKeys {return nil}
+            return window
+        }
         handOver(held)
         guard former != nil,held==nil else{return}
         Self.watched=self

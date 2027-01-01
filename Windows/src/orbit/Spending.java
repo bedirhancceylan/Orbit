@@ -35,6 +35,8 @@ final class Spending {
         var arrows=panel(new GridLayout(1,2));arrows.add(before);arrows.add(after);
         var ways=panel(new BorderLayout(4,0));ways.add(back);ways.add(arrows,BorderLayout.EAST);
         var head=panel(new BorderLayout());
+        // Allow for the negative left bearing of month names such as January.
+        month.setBorder(BorderFactory.createEmptyBorder(0,2,0,0));
         head.add(row(month,ways),BorderLayout.NORTH);head.add(total);
         total.setPreferredSize(new Dimension(10,total.getFontMetrics(font(30)).getHeight()));
         status.setPreferredSize(new Dimension(10,undo.getPreferredSize().height));
@@ -174,7 +176,12 @@ final class Spending {
         undo.setVisible(last.containsKey(selected));
         String all=readable?currency(sum):"—";
         int size=30;while(size>18&&total.getFontMetrics(font(size)).stringWidth(all)>CardLook.ROOM)size--;
-        total.setFont(font(size));total.setText(all);month.setText(selected.format(Ui.pattern("LLLL uuuu")));
+        total.setFont(font(size));total.setText(all);
+        String heading=selected.format(Ui.pattern("LLLL uuuu"));
+        int room=CardLook.ROOM-8-56-4-2-(earlier()?back.getPreferredSize().width:0);
+        int headingSize=14;
+        while(headingSize>12&&CardStyle.room(month.getFontMetrics(font(headingSize)),heading)>room)headingSize--;
+        month.setFont(font(headingSize));month.setText(heading);
         after.setEnabled(earlier());after.setForeground(earlier()?white:CardLook.ACTIVE);back.setVisible(earlier());
         // The month is said with everything that belongs to it.
         for(var part:new JComponent[]{before,after,amount,note,save,undo})part.getAccessibleContext().setAccessibleDescription(month.getText());
