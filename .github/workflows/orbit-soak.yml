@@ -1,0 +1,38 @@
+# Takes the river card apart on a disposable Mac and measures each part. Changes nothing.
+name: Orbit soak
+on:
+  push:
+    branches: ['check/**']
+    paths: ['.github/measure/**']
+permissions:
+  contents: read
+concurrency:
+  group: orbit-soak-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  river:
+    if: github.repository == 'bedirhancceylan/Orbit'
+    strategy:
+      fail-fast: false
+      matrix:
+        hour: [4, 9]
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          ORBIT_MEASURE: ${{ runner.temp }}/measure
+        run: |
+          mkdir -p "$ORBIT_MEASURE"
+          swiftc -swift-version 5 -O .github/measure/desk.swift -o /tmp/desk && /tmp/desk mode
+          bash .github/measure/river.sh ${{ matrix.hour }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: orbit-river-${{ matrix.hour }}
+          path: ${{ runner.temp }}/measure
+          if-no-files-found: warn
+          retention-days: 1
