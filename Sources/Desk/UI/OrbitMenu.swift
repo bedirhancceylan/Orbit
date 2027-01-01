@@ -181,14 +181,14 @@ private struct LimitAccountSettings:View {
             HStack {
                 Label(orbitText("\(model.provider.name) bağlı","\(model.provider.name) connected"),systemImage:"checkmark.circle")
                 Spacer()
-                Button(orbitText("Çıkış yap…","Sign out…")){confirm=true}.disabled(model.busy)
+                Button(orbitText("Çıkış yap…","Sign out…")){confirm=true}.buttonStyle(ShellButton()).disabled(model.busy)
             }.alert(model.provider.signOutQuestion,isPresented:$confirm){
                 Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
                 Button(orbitText("Çıkış yap","Sign out"),role:.destructive){model.perform(.logout)}
             } message:{
                 Text(model.provider.signOutNote)
             }
-            if let failure=model.failure {Text(failure.message(for:model.provider)).font(.caption).foregroundStyle(.secondary)}
+            if let failure=model.failure {Text(failure.message(for:model.provider)).font(ShellStyle.note).foregroundStyle(.secondary)}
         }
     }
 }
