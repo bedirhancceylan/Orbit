@@ -26,6 +26,8 @@ extension FileList {
 /// The popover with the three rules of a submission.
 struct ShelfRulesPanel: View {
     private enum Field { case formats, count, limit }
+    /// The fields, and beside the last one the longest size.
+    private static let room: CGFloat = 156
     let current: ShelfRules?
     /// Nothing takes the rules away.
     let save: (ShelfRules?) -> Void
@@ -33,11 +35,11 @@ struct ShelfRulesPanel: View {
     @State private var draft: ShelfRuleDraft
     @FocusState private var focused: Field?
 
-    init(current: ShelfRules?, save: @escaping (ShelfRules?) -> Void, close: @escaping () -> Void) {
+    init(current: ShelfRules?, draft: ShelfRuleDraft? = nil, save: @escaping (ShelfRules?) -> Void, close: @escaping () -> Void) {
         self.current = current
         self.save = save
         self.close = close
-        _draft = State(initialValue: ShelfRuleDraft(current))
+        _draft = State(initialValue: draft ?? ShelfRuleDraft(current))
     }
     private var ready: Bool { draft.rules.map { !$0.isEmpty || current != nil } ?? false }
 
@@ -45,11 +47,17 @@ struct ShelfRulesPanel: View {
         VStack(alignment: .leading, spacing: 13) {
             Text(orbitText("Teslim kontrolü", "Submission check")).font(.system(size: 15, weight: .semibold))
             VStack(spacing: 8) {
-                row(orbitText("Biçim", "Format")) { field("pdf, docx", $draft.formats, .formats, 136, orbitText("Biçim", "Format")) }
+                row(orbitText("Biçim", "Format")) { field("pdf, docx", $draft.formats, .formats, Self.room, orbitText("Biçim", "Format")) }
                 row(orbitText("Dosya sayısı", "Number of files")) { field("3", $draft.count, .count, 60, orbitText("Dosya sayısı", "Number of files")) }
                 row(orbitText("Dosya başına en fazla", "Largest size per file")) {
                     field("10", $draft.limit, .limit, 60, orbitText("Dosya başına en fazla, megabayt", "Largest size per file, megabytes"))
-                    Text(verbatim: "MB").accessibilityHidden(true)
+                    // 10,125 and 10.125 look alike, so the field says what it has understood.
+                    if let size = draft.understood {
+                        Text(verbatim: size).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+                            .accessibilityLabel(orbitText("Anlaşılan boyut", "Understood size") + " " + size.dropFirst(2))
+                    } else {
+                        Text(verbatim: "MB").accessibilityHidden(true)
+                    }
                 }
             }
             Text(draft.rules == nil ? orbitText("Biçime pdf gibi bir uzantı, diğer alanlara sıfırdan büyük bir sayı yaz.", "Enter an ending like pdf for the format and a number above zero in the other fields.")
@@ -72,7 +80,7 @@ struct ShelfRulesPanel: View {
     private func row<Fields: View>(_ name: String, @ViewBuilder _ fields: () -> Fields) -> some View {
         HStack(spacing: 6) {
             Text(verbatim: name).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
-            HStack(spacing: 6) { fields() }.frame(width: 136, alignment: .leading)
+            HStack(spacing: 6) { fields() }.frame(width: Self.room, alignment: .leading)
         }
     }
     private func field(_ example: String, _ text: Binding<String>, _ place: Field, _ width: CGFloat, _ label: String) -> some View {
