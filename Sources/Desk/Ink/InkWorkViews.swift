@@ -153,41 +153,122 @@ struct InkTaskList:View {
     }
 }
 
+/// The large words of an entry: the time that is left, which counts down, or the day.
+private struct InkEventLead:View {
+    let minutes:Int?
+    /// Says what the time is, on the line of its last unit.
+    var left=""
+    let words:String
+    var color:Color?
+    @Environment(\.campusRun) private var run
+    private func number(_ value:Int,_ unit:String)->some View {
+        CardNumber(run:run,value:Double(value),unit:unit) {OrbitFormat.current.number($0)}
+    }
+    var body:some View {
+        if let minutes {
+            HStack(alignment:.firstTextBaseline,spacing:8) {
+                if minutes>=60 {number(minutes/60,orbitText("sa","h")+(minutes%60==0 ? left:""))}
+                if minutes<60 || minutes%60>0 {number(minutes%60,orbitText("dk","min")+left)}
+            }
+        } else {
+            Text(words).cardText(.hero,color,minimum:0.6).frame(height:44).arrives(run,0,of:2)
+        }
+    }
+}
+
+/// The hour before an entry as one line. The mark of now travels on it and reaches the entry at its end.
+struct InkLastHour:View,Animatable {
+    var position:Double
+    var run=1.0
+    var animatableData:AnimatablePair<Double,Double> {
+        get {.init(position,run)}
+        set {(position,run)=(newValue.first,newValue.second)}
+    }
+    /// A spring may shoot over its goal. The mark never leaves the line.
+    nonisolated static func place(_ position:Double,in width:CGFloat)->CGFloat {width*CGFloat(min(1,max(0,position)))}
+    var body:some View {
+        GeometryReader {room in
+            let x=Self.place(position,in:room.size.width)
+            ZStack(alignment:.leading) {
+                Capsule().fill(InkColor.hex(CardLook.track)).frame(height:4)
+                Capsule().fill(InkColor.hex(0xC9CCD2)).frame(width:x,height:4)
+                NowMark(value:room.size.height/2).offset(x:x-4)
+            }.frame(height:room.size.height)
+                .mask {PartShape(share:CardArrival.share(run)).fill(.black).padding(.horizontal,-4)}
+        }.accessibilityHidden(true)
+    }
+}
+
+/// The place in the list, and that a press leads on.
+private struct InkEventPage:View {
+    let event:InkEvent
+    var body:some View {
+        if event.count>1 {
+            HStack(spacing:5) {
+                Text("\(event.page) / \(event.count)").cardText(.label)
+                Image(systemName:"chevron.right").font(.system(size:10,weight:.medium)).foregroundStyle(InkColor.gray).accessibilityHidden(true)
+            }
+        }
+    }
+}
+
 struct InkAssignmentView:View {
     @ObservedObject var tile:Tile
     let event:InkEvent
     let assignment:CampusEvent
     let next:()->Void
+    @State private var way=PageWay()
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var warns:Bool {event.denied || event.partial}
+    private var late:Bool {assignment.pastDue(at:.now)}
+    private var day:String {
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone=assignment.zone
+        if calendar.isDateInToday(assignment.start) {return orbitText("Bugün","Today")}
+        // The year is needed only when the day could repeat.
+        let far=abs(assignment.start.timeIntervalSinceNow)>300*86400
+        return CampusClock.format(assignment.start,far ? "d MMM yyyy":"d MMM",zone:assignment.zone)
+    }
+    /// What the large words leave open: the day and the time, or that it is too late.
+    private var note:String {
+        if late {return assignment.allDay ? event.detail:assignment.timeLabel+" · "+event.detail}
+        return event.minutes == nil ? assignment.timeLabel:event.stamp
+    }
     var body:some View {
-        VStack(alignment:.leading,spacing:5) {
+        VStack(alignment:.leading,spacing:0) {
             Button(action:next) {
-                VStack(alignment:.leading,spacing:5) {
-                    HStack {
-                        Text(event.title).font(.system(size:19,weight:.semibold))
-                        Spacer(minLength:4)
-                        if event.count>1 {Text("\(event.page) / \(event.count) →").font(.caption)}
-                    }
-                    Text(event.stamp).font(.system(size:15,weight:.medium)).monospacedDigit()
-                    if !event.detail.isEmpty {
-                        Text(event.detail).font(.system(size:14,weight:.medium)).foregroundStyle(InkColor.orange)
-                    }
-                }.lineLimit(1).minimumScaleFactor(0.82).frame(maxWidth:.infinity,alignment:.leading)
-                    .contentShape(Rectangle())
-            }.buttonStyle(.plain).help(event.help).accessibilityValue(event.origin ?? "").accessibilityHint(event.navigationHint)
+                ZStack(alignment:.topLeading) {
+                    VStack(alignment:.leading,spacing:5) {
+                        HStack(spacing:12) {
+                            Text(event.title).cardText(.title)
+                            Spacer(minLength:0)
+                            InkEventPage(event:event)
+                        }.frame(height:18)
+                        HStack(alignment:.firstTextBaseline,spacing:12) {
+                            InkEventLead(minutes:event.minutes,words:day,color:late ? InkColor.hex(CardLook.critical):nil)
+                            Spacer(minLength:0)
+                            Text(note).cardText(.label,late ? InkColor.hex(CardLook.critical):nil)
+                        }.frame(height:44)
+                    }.id(event.key).transition(PagePassage(way:way))
+                }.contentShape(Rectangle())
+            }.buttonStyle(CardPress()).help(event.help).accessibilityLabel([event.title,event.stamp,event.detail].filter{!$0.isEmpty}.joined(separator:", "))
+                .accessibilityValue(event.origin ?? "").accessibilityHint(event.navigationHint)
+                .animation(CardLook.travel(reduced:reduced),value:event.key)
             Spacer(minLength:0)
-            HStack {
-                CampusTaskButton(tile:tile,event:assignment)
+            HStack(spacing:8) {
+                CampusTaskButton(tile:tile,event:assignment,plate:true)
                 Spacer(minLength:4)
                 Button {tile.desktop?.show(tile)} label:{
-                    Image(systemName:event.denied || event.partial ? "exclamationmark.triangle.fill":"ellipsis")
-                        .frame(width:30,height:28).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel(orbitText("Kaynağı kontrol et","Check the source"))
-            }
-            if event.partial || event.denied {
+                    Image(systemName:warns ? "exclamationmark.triangle.fill":"ellipsis").font(.system(size:14,weight:.medium))
+                        .foregroundStyle(InkColor.hex(warns ? CardLook.caution:CardLook.text)).frame(width:30,height:28).contentShape(Rectangle())
+                }.buttonStyle(CardPress()).help(orbitText("Kaynağı kontrol et","Check the source"))
+                    .accessibilityLabel(orbitText("Kaynağı kontrol et","Check the source")).padding(.trailing,-8)
+            }.frame(height:28)
+            if warns {
                 Text(event.partial ? orbitText("Kısmi takvim","Partial calendar"):orbitText("Takvim erişimi yok","Calendar unavailable"))
-                    .font(.caption).foregroundStyle(InkColor.orange)
+                    .cardText(.note,InkColor.hex(CardLook.caution)).padding(.top,10)
             }
-        }.padding(.horizontal,23).padding(.vertical,17).frame(width:320,height:168)
+        }.cardInset(textBelow:warns).frame(width:320,height:168)
             .foregroundStyle(.white).background(InkColor.black).environment(\.colorScheme,.dark)
     }
 }
@@ -196,59 +277,47 @@ struct InkEventView:View {
     typealias C=InkColor
     let event:InkEvent
     let action:(InkAction)->Void
+    @State private var way=PageWay()
+    @Environment(\.campusRun) private var run
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var warns:Bool {event.denied || event.partial}
+    /// An entry that has begun has no time left. It is what counts now.
+    private var begun:Bool {event.minutes == nil && event.position == 1}
+    private var hint:String {
+        if event.partial {return orbitText("Kısmi takvim","Partial calendar")}
+        return event.denied ? orbitText("Takvim erişimi yok","Calendar unavailable"):orbitText("Kayıt ekle","Add event")
+    }
     var body:some View {
-        let gold=C.hex(0xffb861)
         ZStack {
             Button {action(.next)} label:{
-                ZStack {
-                    if let position=event.position {
-                        Canvas { ctx,_ in
-                            let d=InkDrawing(ctx:ctx,time:0)
-                            func y(_ x:Double)->Double {70+43*pow((x-160)/136,2)}
-                            let marker=24+272*position
-                            for i in 0...4 {
-                                var path=Path()
-                                for x in stride(from:24.0,through:296,by:2) {
-                                    let p=CGPoint(x:x,y:y(x)+Double(i)*4.2)
-                                    if x==24 {path.move(to:p)} else {path.addLine(to:p)}
-                                }
-                                ctx.stroke(path,with:.color(gold.opacity(i==0 ? 0.66:0.2)),lineWidth:i==0 ? 2:1.4)
-                            }
-                            for i in 0...60 {
-                                let x=24+Double(i)*272/60,h=i%5==0 ? 10.0:4
-                                d.line(x,y(x)-3,x+(x-160)*h/220,y(x)-h-3,gold.opacity(x<=marker ? 1:0.35),i%5==0 ? 1.4:0.9)
-                            }
-                            d.dot(24,113,4,gold);d.dot(296,113,3,gold.opacity(0.5))
-                            let point=CGPoint(x:marker,y:y(marker))
-                            ctx.fill(Path(CGRect(x:0,y:0,width:320,height:138)),with:.radialGradient(Gradient(colors:[C.orange.opacity(0.68),.clear]),center:point,startRadius:1,endRadius:60))
-                            d.line(marker,point.y,marker,124,gold.opacity(0.4),1)
-                            d.dot(marker,point.y,16,gold.opacity(0.25))
-                            d.fill(.init(x:marker-11,y:point.y-11,width:22,height:22),11,d.gradient(point.y-11,point.y+11,[C.hex(0xffedaa),C.orange]))
-                        }
-                    } else {
-                        Label(orbitText("Tüm gün","All day"),systemImage:"calendar").font(.system(size:20)).foregroundStyle(gold)
+                VStack(alignment:.leading,spacing:0) {
+                    ZStack(alignment:.topLeading) {
+                        VStack(alignment:.leading,spacing:5) {
+                            HStack(spacing:12) {
+                                Text(event.title).cardText(.title)
+                                Spacer(minLength:0)
+                                Text(event.stamp).cardText(.label).fixedSize()
+                            }.frame(height:18)
+                            InkEventLead(minutes:event.minutes,left:orbitText(" kaldı"," left"),words:event.detail,color:begun ? C.mint:nil)
+                                .frame(height:44)
+                        }.id(event.key).transition(PagePassage(way:way))
                     }
-                    VStack {
-                        HStack {
-                            Text(event.title).font(.system(size:21,weight:.semibold))
-                            Spacer()
-                            Text(event.stamp).font(.system(size:17,weight:.medium)).foregroundStyle(gold)
-                        }
-                        Spacer()
-                        HStack {
-                            Text(event.detail).foregroundStyle(gold)
-                            Spacer()
-                            if event.count>1 {Text("\(event.page) / \(event.count) →").foregroundStyle(C.gray)}
-                            Spacer().frame(width:22)
-                        }.font(.system(size:15,weight:.medium))
-                    }.frame(width:278,height:130)
-                }.lineLimit(1).minimumScaleFactor(0.66).contentShape(Rectangle())
-            }.help(event.help).accessibilityValue(event.origin ?? "").accessibilityHint(event.navigationHint)
+                    Group {
+                        if let position=event.position {
+                            InkLastHour(position:position,run:run).animation(CardLook.travel(reduced:reduced),value:position)
+                        } else {Text(orbitText("Tüm gün","All day")).cardText(.label)}
+                    }.frame(height:16).padding(.top,3)
+                    Spacer(minLength:0)
+                    InkEventPage(event:event)
+                }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).cardInset(textBelow:true).contentShape(Rectangle())
+                    .animation(CardLook.travel(reduced:reduced),value:event.key)
+            }.buttonStyle(CardPress()).help(event.help).accessibilityLabel([event.title,event.stamp,event.detail].joined(separator:", "))
+                .accessibilityValue(event.origin ?? "").accessibilityHint(event.navigationHint)
             Button {action(.configure)} label:{
-                Image(systemName:event.denied || event.partial ? "exclamationmark.triangle.fill":"plus.circle")
-                    .foregroundStyle(event.denied || event.partial ? gold:C.gray).frame(width:36,height:36).contentShape(Rectangle())
-            }.accessibilityLabel(event.partial ? orbitText("Kısmi takvim","Partial calendar"):event.denied ? orbitText("Takvim erişimi yok","Calendar unavailable"):orbitText("Kayıt ekle","Add event")).position(x:294,y:139)
-        }
+                Image(systemName:warns ? "exclamationmark.triangle.fill":"plus").font(.system(size:14,weight:.medium))
+                    .foregroundStyle(warns ? C.hex(CardLook.caution):C.white).frame(width:36,height:36).contentShape(Rectangle())
+            }.buttonStyle(CardPress()).help(hint).accessibilityLabel(hint).position(x:293,y:142)
+        }.frame(width:320,height:168)
     }
 }
 
