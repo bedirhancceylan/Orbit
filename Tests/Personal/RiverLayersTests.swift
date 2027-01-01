@@ -26,7 +26,8 @@ import XCTest
                 for ((part, reel), start) in zip(all, first) {
                     let place = part.place.matrix, x = Double(place.tx), y = Double(place.ty)
                     // The sheet of a whole animal has no edge of its own.
-                    let wide = part.kind == .picture ? Double(part.rect.width) / 2 : 50, tall = part.kind == .picture ? Double(part.rect.height) / 2 : 50
+                    let edged = part.kind == .picture || part.kind == .film
+                    let wide = edged ? Double(part.rect.width) / 2 : 50, tall = edged ? Double(part.rect.height) / 2 : 50
                     // What has no track may not move.
                     func still(_ key: String) -> Bool { !part.tracks.contains { $0.key == key } }
                     if still("position.x") { XCTAssertEqual(x, Double(start.matrix.tx), accuracy: 0.05) }
@@ -129,7 +130,6 @@ import XCTest
                     XCTAssertEqual(a.part.rect, b.part.rect)
                     XCTAssertEqual(a.part.place.matrix, b.part.place.matrix)
                     XCTAssertEqual(a.part.place.opacity, b.part.place.opacity)
-                    XCTAssertEqual(a.part.tint, b.part.tint)
                     XCTAssertEqual(a.part.image?.width, b.part.image?.width)
                     XCTAssertEqual(a.part.image?.height, b.part.image?.height)
                 }
@@ -255,7 +255,9 @@ import XCTest
             let all = layers(try XCTUnwrap(stage.layer)), empty = all.filter(\.isHidden)
             XCTAssertGreaterThan(empty.count, 10, "\(hour)")
             XCTAssertTrue(empty.allSatisfy { $0.contents == nil && $0.animationKeys() == nil }, "\(hour)")
-            XCTAssertTrue(all.allSatisfy { $0.isHidden || $0.sublayers != nil || $0.contents != nil || $0 is CAShapeLayer }, "\(hour)")
+            XCTAssertTrue(all.allSatisfy { $0.isHidden || $0.sublayers != nil || $0.contents != nil }, "\(hour)")
+            // A line that changes would be drawn again for every frame.
+            XCTAssertFalse(all.contains { $0 is CAShapeLayer }, "\(hour)")
         }
     }
 

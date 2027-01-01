@@ -23,11 +23,13 @@ import QuartzCore
         layer.setValue(value(passed - passed.rounded(.down)), forKeyPath: key)
     }
     /// Plays a round of uneven steps. `times` are shares of it, and between two of them every
-    /// value moves evenly. Who calls gives the layer its state.
+    /// value moves evenly. A `leaping` one stays until the next, and `times` then also has the
+    /// end of the last. Who calls gives the layer its state.
     static func play(_ layer: CALayer, _ key: String, every period: TimeInterval, began: TimeInterval, frames: Double = Cadence.scene,
-                     values: [Any], at times: [Double]) {
+                     values: [Any], at times: [Double], leaping: Bool = false) {
         let motion = CAKeyframeAnimation(keyPath: key)
         motion.values = values
+        if leaping { motion.calculationMode = .discrete }
         motion.keyTimes = times.map { NSNumber(value: $0) }
         run(motion, on: layer, key, period, began, frames)
     }

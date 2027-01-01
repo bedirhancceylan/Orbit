@@ -37,12 +37,12 @@ struct RiverLayers: NSViewRepresentable {
 /// recordings are made once for a visitor, and uncovering a card only lets the layers go on.
 @MainActor final class RiverStage: LayerStage {
     private final class Node {
-        let kind: RiverReel.Kind, layer: CALayer
-        var tracks: [RiverReel.Track] = [], children: [Node] = [], saving = false, began = 0.0, period = 0.0
-        init(_ kind: RiverReel.Kind) {
-            self.kind = kind
-            layer = kind == .line ? CAShapeLayer() : CALayer()
-        }
+        let kind: RiverReel.Kind
+        let layer = CALayer()
+        var tracks: [RiverReel.Track] = [], children: [Node] = [], saving = false, began = 0.0
+        /// The motions of this layer were started, and the media time at which its strip began.
+        var plays = false, strip = 0.0
+        init(_ kind: RiverReel.Kind) { self.kind = kind }
         /// The same layers can show this recording.
         func fits(_ reel: RiverReel) -> Bool {
             children.count == reel.parts.count && zip(children, reel.parts).allSatisfy { child, part in
@@ -193,22 +193,29 @@ struct RiverLayers: NSViewRepresentable {
             let part = reel.parts[i], fresh = i == sheet.children.count
             if fresh { sheet.children.append(Node(part.kind)) }
             let node = sheet.children[i]
-            dress(node.layer, part, &delivery.piece)
+            dress(node.layer, part, delivery.now, &delivery.piece)
             // Nobody sees an empty picture move. Another light can fill it.
-            node.layer.isHidden = part.kind == .picture && part.image == nil
+            node.layer.isHidden = part.image == nil && (part.kind == .picture || part.kind == .film)
             if node.layer.isHidden {
-                if !node.tracks.isEmpty { node.layer.removeAllAnimations(); node.tracks = [] }
+                if node.plays { node.layer.removeAllAnimations(); node.plays = false }
                 if fresh { sheet.layer.addSublayer(node.layer) }
                 continue
             }
+            let film = part.film.map { ($0, delivery.media - $0.passed(at: delivery.now, from: part.start)) }
             let moved = reel.period > 0 && abs(remainder(began - node.began, reel.period)) > 0.05
-            if node.tracks != part.tracks || node.saving != saving || moved {
+                || film.map { abs(remainder($0.1 - node.strip, $0.0.period)) > 0.05 } == true
+            if !node.plays || node.tracks != part.tracks || node.saving != saving || moved {
+                let frames = delivery.look.part == .sky ? Cadence.sky : Cadence.scene
                 node.layer.removeAllAnimations()
                 for track in part.tracks {
-                    EndlessMotion.play(node.layer, track.key, every: reel.period, began: began,
-                                       frames: delivery.look.part == .sky ? Cadence.sky : Cadence.scene, values: track.values, at: track.times)
+                    EndlessMotion.play(node.layer, track.key, every: reel.period, began: began, frames: frames, values: track.values, at: track.times)
                 }
-                (node.tracks, node.saving, node.began) = (part.tracks, saving, began)
+                if let (film, began) = film {
+                    EndlessMotion.play(node.layer, "contentsRect", every: film.period, began: began, frames: frames,
+                                       values: film.times.indices.dropLast().map { NSValue(rect: film.cell($0)) }, at: film.times, leaping: true)
+                    node.strip = began
+                }
+                (node.plays, node.tracks, node.saving, node.began) = (true, part.tracks, saving, began)
             }
             if fresh { sheet.layer.addSublayer(node.layer) }
             if let inner = part.reel { delivery.waiting.append((inner, node, 0)) }
@@ -216,27 +223,17 @@ struct RiverLayers: NSViewRepresentable {
     }
 
     /// The state of a layer at this moment. A still picture of the card shows it.
-    private func dress(_ layer: CALayer, _ part: RiverReel.Part, _ piece: inout Piece) {
+    private func dress(_ layer: CALayer, _ part: RiverReel.Part, _ now: Double, _ piece: inout Piece) {
         layer.opacity = Float(part.place.opacity)
         switch part.kind {
-        case .line:
-            // An outline is already where it belongs.
-            guard let shape = layer as? CAShapeLayer else { return }
-            shape.contentsScale = density
-            shape.path = part.outline
-            shape.fillColor = nil
-            shape.strokeColor = part.tint.cgColor
-            shape.lineWidth = part.width
-            shape.lineCap = .round
-            shape.lineJoin = .round
-            return
-        case .picture:
+        case .picture, .film:
             if layer.contents as AnyObject? !== part.image {
                 layer.contents = part.image
                 piece.pictures += 1
                 piece.pixels += part.image.map { $0.width * $0.height } ?? 0
             }
             layer.bounds = CGRect(origin: .zero, size: part.rect.size)
+            if let film = part.film { layer.contentsRect = film.cell(at: now, from: part.start) }
         case .reel:
             layer.anchorPoint = .zero
             // The painted marks fade one by one. As a group they would need a picture of their own for every frame.
