@@ -55,6 +55,28 @@ struct ShellRow<Content:View>:View {
     }
 }
 
+/// Every scale is in sight and one click away. The plate slides to the chosen one.
+struct ShellScalePicker:View {
+    let selection:Double
+    let choose:(Double)->Void
+    @Environment(\.isEnabled) private var enabled
+    var body:some View {
+        let format=OrbitFormat.current,name=orbitText("Ölçek","Scale")
+        // A card can have a scale of its own, which is then one of the choices.
+        let options=Array(Set(Metrics.scales+[selection])).sorted()
+        VStack(alignment:.leading,spacing:8) {
+            Text(name+" (%)")
+            ViewThatFits(in:.horizontal) {
+                CardSegments(options:options,selection:selection,title:{format.number($0*100)},spoken:{format.percent($0*100)},choose:choose)
+                    .opacity(enabled ? 1:0.5)
+                Picker(name,selection:Binding(get:{selection},set:choose)) {
+                    ForEach(options,id:\.self) {Text(format.percent($0*100)).tag($0)}
+                }.labelsHidden()
+            }
+        }.accessibilityElement(children:.contain).accessibilityLabel(name)
+    }
+}
+
 /// The ring of the chosen style travels to the next one and can change its way at any time.
 struct ShellFinishPicker:View {
     @Binding var selection:Finish
