@@ -248,19 +248,25 @@ struct MoneyNote: Equatable {
     }
 
     /// Whether a reading that came at this time should be fetched again. An
-    /// exchange may be closed, so the age of a price itself says nothing.
-    static func isOld(_ kind: Kind, fetched: Date?, now: Date = .now) -> Bool {
+    /// exchange may be closed, so the age of a price itself says nothing. `day` is
+    /// the day of the rates, as midnight in GMT. They often come before the hour
+    /// from which they are expected, and nothing newer exists then.
+    static func isOld(_ kind: Kind, fetched: Date?, day: Date? = nil, now: Date = .now) -> Bool {
         guard let fetched else { return false }
         switch kind {
-        case .currencies: return fetched < published(before: now)
+        case .currencies:
+            let due = published(before: now)
+            if let day, let newest = PlaceDay.today(due, in: frankfurt), day >= newest { return false }
+            return fetched < due
         case .crypto: return now.timeIntervalSince(fetched) > 2 * 3600
         default: return now.timeIntervalSince(fetched) > 24 * 3600
         }
     }
+    private static let frankfurt = TimeZone(identifier: "Europe/Berlin") ?? .gmt
     /// The ECB publishes its rates on working days, around four in Frankfurt.
     static func published(before now: Date) -> Date {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Europe/Berlin") ?? .gmt
+        calendar.timeZone = frankfurt
         for back in 0...7 {
             guard let day = calendar.date(byAdding: .day, value: -back, to: now), (2...6).contains(calendar.component(.weekday, from: day)),
                   let moment = calendar.date(bySettingHour: 17, minute: 0, second: 0, of: day), moment <= now else { continue }

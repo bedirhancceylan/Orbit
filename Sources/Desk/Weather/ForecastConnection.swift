@@ -93,6 +93,10 @@ final class ForecastSession:ObservableObject {
     @Published var value:ForecastResult?
     @Published private var issue: SourceIssue?
     var error:String {issue?.message ?? ""}
+    /// When the values came. Each card reads again by itself, so twice that time is late.
+    func age(_ id:PanelID)->WorkAge {
+        WorkAge(date:updated,limit:Double(ForecastSource.minutes(id)*120),failed:!error.isEmpty,reason:error.isEmpty ? nil:error)
+    }
     @Published var loading=false
     @Published var updated:Date?
     var stamp:String {updated.map { Self.stamp($0) } ?? ""}
@@ -155,7 +159,8 @@ final class ForecastSession:ObservableObject {
     func load(_ id:PanelID,_ address:String) {
         guard !loading || address != location else{return}
         if location != address {clear()} else {cancel()}
-        location=address;loading=true;issue=nil
+        // A failure stays until an answer comes, so old values do not look fresh while they are asked for again.
+        location=address;loading=true
         let identity=generation, provider=self.provider
         request=Task { @MainActor [weak self] in
             let result:Result<ForecastResult,Error>
@@ -163,7 +168,7 @@ final class ForecastSession:ObservableObject {
             catch {result = .failure(error)}
             guard let self,!Task.isCancelled,identity==generation else{return}
             switch result {
-            case .success(let reading):value=reading;updated=Date()
+            case .success(let reading):value=reading;updated=Date();issue=nil
             case .failure(let problem):issue=SourceIssue(problem)
             }
             lastAttempt=Date()

@@ -8,7 +8,7 @@ import SwiftUI
     private var pending:Task<Void,Never>?
     private var wake:Task<Void,Never>?
     private var token=UUID()
-    private var retryAfter:Date?
+    private(set) var retryAfter:Date?
     private let network:OrbitNetwork
     @Published private(set) var loading=false
     @Published private(set) var problem:SourceIssue?
@@ -98,7 +98,7 @@ import SwiftUI
         guard !clients.isEmpty,connected,!loading else{return}
         let now=Date()
         var delay=0.0
-        if let retryAfter {delay=retryAfter.timeIntervalSince(now)}
+        if let retryAfter {delay=Self.delay(until:retryAfter,now:now,pause:pause)}
         else if hasData,let downloaded,downloaded<=now {delay=downloaded.addingTimeInterval(interval).timeIntervalSince(now)}
         if delay<=0 {refresh();return}
         wake=Task { [weak self] in
@@ -142,9 +142,19 @@ import SwiftUI
             }
         }
     }
+    /// How long a failure rests. The service is asked again soon, since a Mac that has just woken up is often not online yet.
+    private var pause:TimeInterval {
+        if case .service? = problem {return SourceSession.pause}
+        return min(interval,900)
+    }
+    /// None if the clock was set back meanwhile.
+    static func delay(until:Date,now:Date,pause:TimeInterval)->Double {
+        let left=until.timeIntervalSince(now)
+        return left>pause ? 0:left
+    }
     private func finish(_ error:SourceIssue?) {
         problem=error;pending=nil;loading=false
-        retryAfter=error==nil ? nil:Date().addingTimeInterval(min(interval,900))
+        retryAfter=error==nil ? nil:Date().addingTimeInterval(pause)
         schedule()
     }
     deinit {pending?.cancel();wake?.cancel()}

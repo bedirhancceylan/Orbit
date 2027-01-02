@@ -3,65 +3,56 @@ import AppKit
 @testable import Desk
 
 final class SourceAttributionTests:XCTestCase {
-    func testLinksAreFixedAndExcludedFromExamples() throws {
-        let football=try XCTUnwrap(SourceCredit(.football,preview:false))
-        let radar=try XCTUnwrap(SourceCredit(.radar,preview:false))
+    func testLinksAreFixed() {
+        let football=SourceCredit.football
         XCTAssertEqual(football.destinations.map(\.url.absoluteString),
                        ["https://www.openligadb.de/","https://opendatacommons.org/licenses/odbl/1-0/"])
-        XCTAssertEqual(radar.destinations.map(\.url.absoluteString),["https://www.rainviewer.com/"])
+        XCTAssertEqual(PlaceSource.rain.url.absoluteString,"https://www.rainviewer.com/")
         XCTAssertEqual(football.destinations.map(\.name),["OpenLigaDB","ODbL 1.0"])
-        XCTAssertEqual(radar.destinations.map(\.name),["RainViewer"])
-        for kind:Kind in [.football,.radar,.air,.stocks] {
-            XCTAssertNil(SourceCredit(kind,preview:true))
-        }
-        XCTAssertNil(SourceCredit(.weather,preview:false))
-        XCTAssertNil(SourceCredit(.stocks,preview:false))
+        XCTAssertEqual(PlaceSource.rain.name,"RainViewer")
         XCTAssertEqual(football.caption(english:false),"Maç verileri")
-        XCTAssertEqual(radar.caption(english:false),"Radar verileri")
         XCTAssertEqual(football.caption(english:true),"Match data from")
-        XCTAssertEqual(radar.caption(english:true),"Radar data by")
         XCTAssertEqual(SourceCredit.failure(english:false),"Bağlantı açılamadı.")
         XCTAssertEqual(SourceCredit.failure(english:true),"Couldn’t open the link.")
     }
 
     @MainActor func testNarrowCreditPreservesOrderedLinksAndOptionalClose() throws {
-        for credit:SourceCredit in [.football,.radar] {
-            let bar=SourceCreditBar(credit)
-            for english in [false,true] {
-                for result in [false,true] {
-                    var opened=[SourceDestination]()
-                    var closed=0
-                    bar.update(english:english,hasResult:result,activate:{opened.append($0)},close:{closed+=1})
-                    for width:CGFloat in [WidgetSize.square.content.width,224,168] {
-                        bar.frame=CGRect(x:0,y:0,width:width,height:bar.height(for:width))
-                        bar.layoutSubtreeIfNeeded()
-                        let elements=bar.subviews.filter{!$0.isHidden}
-                        for (index,element) in elements.enumerated() {
-                            XCTAssertTrue(bar.bounds.contains(element.frame))
-                            XCTAssertFalse(element.frame.isEmpty)
-                            for other in elements.dropFirst(index+1) {
-                                XCTAssertFalse(element.frame.intersects(other.frame))
-                            }
+        let credit=SourceCredit.football
+        let bar=SourceCreditBar(credit)
+        for english in [false,true] {
+            for result in [false,true] {
+                var opened=[SourceDestination]()
+                var closed=0
+                bar.update(english:english,hasResult:result,activate:{opened.append($0)},close:{closed+=1})
+                for width:CGFloat in [WidgetSize.square.content.width,224,168] {
+                    bar.frame=CGRect(x:0,y:0,width:width,height:bar.height(for:width))
+                    bar.layoutSubtreeIfNeeded()
+                    let elements=bar.subviews.filter{!$0.isHidden}
+                    for (index,element) in elements.enumerated() {
+                        XCTAssertTrue(bar.bounds.contains(element.frame))
+                        XCTAssertFalse(element.frame.isEmpty)
+                        for other in elements.dropFirst(index+1) {
+                            XCTAssertFalse(element.frame.intersects(other.frame))
                         }
                     }
-                    let controls=bar.subviews.compactMap{$0 as? SourceCreditControl}.filter{!$0.isHidden}
-                    XCTAssertEqual(controls.count,credit.destinations.count+(result ? 1:0))
-                    XCTAssertTrue(opened.isEmpty)
-                    for (button,destination) in zip(controls,credit.destinations) {
-                        XCTAssertEqual(button.accessibilityRole(),.link)
-                        XCTAssertEqual(button.accessibilityLabel(),destination.name)
-                        XCTAssertEqual(button.accessibilityURL(),destination.url)
-                        XCTAssertTrue(button.accessibilityPerformPress())
-                    }
-                    XCTAssertEqual(opened,credit.destinations)
-                    XCTAssertEqual(closed,0)
-                    if result {
-                        let close=try XCTUnwrap(controls.last)
-                        XCTAssertEqual(close.accessibilityRole(),.button)
-                        XCTAssertEqual(close.accessibilityLabel(),english ? "Close":"Kapat")
-                        XCTAssertTrue(close.accessibilityPerformPress())
-                        XCTAssertEqual(closed,1)
-                    }
+                }
+                let controls=bar.subviews.compactMap{$0 as? SourceCreditControl}.filter{!$0.isHidden}
+                XCTAssertEqual(controls.count,credit.destinations.count+(result ? 1:0))
+                XCTAssertTrue(opened.isEmpty)
+                for (button,destination) in zip(controls,credit.destinations) {
+                    XCTAssertEqual(button.accessibilityRole(),.link)
+                    XCTAssertEqual(button.accessibilityLabel(),destination.name)
+                    XCTAssertEqual(button.accessibilityURL(),destination.url)
+                    XCTAssertTrue(button.accessibilityPerformPress())
+                }
+                XCTAssertEqual(opened,credit.destinations)
+                XCTAssertEqual(closed,0)
+                if result {
+                    let close=try XCTUnwrap(controls.last)
+                    XCTAssertEqual(close.accessibilityRole(),.button)
+                    XCTAssertEqual(close.accessibilityLabel(),english ? "Close":"Kapat")
+                    XCTAssertTrue(close.accessibilityPerformPress())
+                    XCTAssertEqual(closed,1)
                 }
             }
         }

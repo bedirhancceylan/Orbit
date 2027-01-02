@@ -26,6 +26,7 @@ struct ForecastAtmosphere:View {
     let model:AtmosphereReading
     /// An example shows everything and answers nothing.
     let live:Bool
+    var stale=false
     @Binding var page:AirPage
     @State var selected:Int?
     static let amount="µg/m³"
@@ -44,7 +45,7 @@ struct ForecastAtmosphere:View {
                 .padding(.top,6)
             ZStack(alignment:.top) {
                 switch page {
-                case .hours:AirTrack(model:model,live:live,run:run,selected:$selected).transition(.opacity)
+                case .hours:AirTrack(model:model,live:live,stale:stale,run:run,selected:$selected).transition(.opacity)
                 case .substances:AirRows(rows:substances).transition(.opacity)
                 case .season:AirRows(rows:season).transition(.opacity)
                 }
@@ -121,6 +122,7 @@ struct AirTrack:View {
     static let height:CGFloat=112,step:CGFloat=ForecastTrack.width/24,tall:CGFloat=70
     let model:AtmosphereReading
     let live:Bool
+    var stale=false
     /// Where the arrival of the card stands.
     var run=1.0
     @Binding var selected:Int?
@@ -142,8 +144,13 @@ struct AirTrack:View {
     private func amount(_ value:Double?)->String {
         value.map {SourceFormatting.number($0,format:.current)+" "+ForecastAtmosphere.amount} ?? "–"
     }
-    private var reading:String {
-        guard let picked else {return orbitText("Şimdi","Now")+"  "+model.descriptors[0]+(model.descriptors[0] == "–" ? "":" "+ForecastAtmosphere.amount)}
+    /// Old values have no now, they name the hour that they begin with.
+    private var start:String {
+        guard stale else {return orbitText("Şimdi","Now")}
+        return model.hours.first.map {ForecastLabels.clock($0.hour)} ?? orbitText("Son veri","Last data")
+    }
+    var reading:String {
+        guard let picked else {return start+"  "+model.descriptors[0]+(model.descriptors[0] == "–" ? "":" "+ForecastAtmosphere.amount)}
         return ForecastLabels.clock(model.hours[picked].hour)+"  "+amount(model.hours[picked].particles)
     }
 
@@ -218,7 +225,7 @@ struct AirTrack:View {
         ZStack(alignment:.bottom) {
             if let high=Self.column(model.hours[hour].particles,limit:most) {
                 // The first hour is now and has the accent. Dust has no good or bad colour of its own here.
-                AirColumn(high:high,color:picked == hour ? WorkInk.white:hour==0 ? WorkInk.ice:WorkInk.gray,index:hour,count:model.hours.count,run:run)
+                AirColumn(high:high,color:picked == hour ? WorkInk.white:hour==0 && !stale ? WorkInk.ice:WorkInk.gray,index:hour,count:model.hours.count,run:run)
             } else {Text(verbatim:"–").workType(11,WorkInk.gray)}
         }.frame(width:Self.step,height:Self.tall,alignment:.bottom)
     }

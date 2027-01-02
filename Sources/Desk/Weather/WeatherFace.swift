@@ -112,11 +112,14 @@ struct WeatherFace: View {
     /// A chance that nobody gave leaves its place empty.
     @ViewBuilder private func rain(_ chance: Double?) -> some View {
         if let chance {
-            Text(verbatim: Self.rain(chance)).cardText(.note, WorkInk.gray, minimum: 0.92)
-                .help(orbitText("Gün içindeki en yüksek yağış olasılığı", "Highest chance of rain during the day"))
+            Text(verbatim: Self.rain(chance, short: true)).cardText(.note, WorkInk.gray, minimum: 0.92)
+                .help(orbitText("Gün içindeki en yüksek yağış olasılığı", "Highest chance of precipitation during the day"))
         }
     }
-    private static func rain(_ chance: Double) -> String { OrbitFormat.current.percent(chance) + orbitText(" yağış", " rain") }
+    /// The chance counts snow too. Three days beside each other have no room for the whole word.
+    private static func rain(_ chance: Double, short: Bool = false) -> String {
+        OrbitFormat.current.percent(chance) + orbitText(" yağış", short ? " precip." : " chance of precipitation")
+    }
 
     static func range(_ day: DayOutlook) -> String {
         let low = PlaceText.degrees(day.low).dropLast(), high = PlaceText.degrees(day.high).dropLast()
