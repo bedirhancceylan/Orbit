@@ -26,6 +26,89 @@ final class PersonalSourceTests:XCTestCase {
         XCTAssertEqual(gallery.options,restored.options)
     }
 
+    /// Stands in for the sound device of this Mac.
+    private final class Speaker:@unchecked Sendable {
+        private let lock=NSLock()
+        private var device:PersonalOutput?
+        init(_ device:PersonalOutput) {self.device=device}
+        func plug(_ next:PersonalOutput?) {lock.withLock {device=next}}
+        func read()->PersonalOutput? {lock.withLock {device}}
+    }
+    @MainActor private func wait(_ done:()->Bool) async throws {
+        let end=Date().addingTimeInterval(60)
+        while !done() && Date()<end {try await Task.sleep(for:.milliseconds(10))}
+        XCTAssertTrue(done())
+    }
+
+    /// Another window over the card is no reason to ask again. Another device is, and so is the end of the last view.
+    @MainActor func testACoveredAudioCardKeepsItsPermissionForTheSameDevice() async throws {
+        var desk=PersonalOutput(id:7,title:"Desk",transport:"USB",level:40,writable:1)
+        let speaker=Speaker(desk),card=UUID(),settings=UUID()
+        var written=[Double]()
+        let session=PersonalOutputSession(read:{speaker.read()},write:{_,level,_ in written.append(level);return true})
+        session.display(card,live:true)
+        session.display(settings,live:true)
+        try await wait {session.output != nil}
+        session.consent(session.output)
+        session.close(settings)
+        XCTAssertTrue(session.authorized)
+        session.display(card,live:false)
+        XCTAssertTrue(session.authorized)
+        XCTAssertEqual(session.output,desk,"The card does not read anew what it has just shown")
+        session.move(70,from:desk)
+        XCTAssertEqual(written,[],"Nobody sees the bar")
+        desk.level=55
+        speaker.plug(desk)
+        session.display(card,live:true)
+        try await wait {session.output?.level == 55}
+        XCTAssertTrue(session.authorized)
+        session.move(70,from:desk)
+        XCTAssertEqual(written,[70])
+        session.display(card,live:false)
+        speaker.plug(PersonalOutput(id:8,title:"Headphones",transport:"Bluetooth",level:30,writable:1))
+        session.display(card,live:true)
+        try await wait {session.output?.id == 8}
+        XCTAssertFalse(session.authorized)
+        session.consent(session.output)
+        XCTAssertTrue(session.authorized)
+        session.close(card)
+        XCTAssertFalse(session.authorized)
+        XCTAssertNil(session.output)
+    }
+
+    /// The mute key leaves the level alone, so the card has to say that nothing is heard.
+    @MainActor func testAMutedOutputSaysSoAndComesBackWithTheLevel() async throws {
+        let previous=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=previous}
+        for settable in [true,false] {
+            var quiet=PersonalOutput(id:7,title:"Desk",transport:"USB",level:62,writable:1)
+            OrbitLanguage.english=false
+            XCTAssertEqual(quiet.way,"USB")
+            quiet.muted=true
+            quiet.canUnmute=settable
+            XCTAssertEqual(quiet.way,"USB · Sessiz")
+            OrbitLanguage.english=true
+            XCTAssertEqual(quiet.way,"USB · Muted")
+            let speaker=Speaker(quiet),card=UUID()
+            var written=[Double](),unmuted=[Bool]()
+            let session=PersonalOutputSession(read:{speaker.read()},write:{_,level,unmute in
+                written.append(level)
+                unmuted.append(unmute)
+                return true
+            })
+            session.display(card,live:true)
+            try await wait {session.output != nil}
+            session.move(30,from:quiet)
+            XCTAssertEqual(written,[],"Not without the permission")
+            session.consent(session.output)
+            for level in [0.0,30,31] {session.move(level,from:quiet)}
+            XCTAssertEqual(written,[0,30,31])
+            XCTAssertEqual(unmuted,[false,settable,false])
+            XCTAssertEqual(session.output?.muted,!settable)
+            session.close(card)
+        }
+    }
+
     @MainActor func testFileShelfStartsEmptyAndIgnoresRemoteURLs() throws {
         let tile=Tile(PanelID.files.record())
         XCTAssertTrue(tile.personalPaths.isEmpty)

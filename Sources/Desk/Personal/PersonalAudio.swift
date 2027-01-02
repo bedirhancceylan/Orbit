@@ -42,11 +42,11 @@ struct PersonalAudio: View {
 
     @ViewBuilder private func readout(_ value: Int, volume: Binding<Double>, device: PersonalOutput?, run: Double) -> some View {
         let fixed = !tile.isPreview && device?.writable == nil, canAdjust = tile.isPreview || !fixed && session.authorized
-        let hint = hint(canAdjust, fixed)
+        let hint = hint(canAdjust, fixed), quiet = device?.muted == true ? orbitText(", sessiz", ", muted") : ""
         HStack(alignment: .center, spacing: 8) {
             CardNumber(run: run, value: Double(value), unit: "%", unitFirst: !OrbitFormat.current.english) { OrbitFormat.current.number($0) }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(orbitText("Ses seviyesi", "Volume") + " " + OrbitFormat.current.percent(Double(value)))
+                .accessibilityLabel(orbitText("Ses seviyesi", "Volume") + " " + OrbitFormat.current.percent(Double(value)) + quiet)
             if !canAdjust {
                 Image(systemName: "lock.fill").font(.system(size: 12, weight: .medium)).foregroundStyle(InkColor.hex(CardLook.faint))
                     .accessibilityLabel(orbitText("Ses denetimi kilitli", "Volume control locked") + ". " + hint).help(hint)
@@ -71,14 +71,14 @@ struct PersonalAudio: View {
         let icon = known ? OutputGauge.Device(name: name, transport: transport) : .unavailable
         Arriving(ready: known) { run in
             HStack(spacing: 16) {
-                OutputGauge(device: icon, percent: Double(value), run: run)
+                OutputGauge(device: icon, percent: Double(value), run: run, muted: device?.muted == true)
                     .animation(VolumeWay.pace(after: NSApp?.currentEvent?.type, reduced: reduced), value: value)
                     // A card that is seen again shows its level at once. Only the first reading arrives.
                     .id(known)
                     .scaleEffect(120 / 88).frame(width: 120, height: 120)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: name).cardText(.title, minimum: 1).truncationMode(.middle).help(name)
-                    Text(verbatim: transport).cardText(.label)
+                    Text(verbatim: device?.way ?? transport).cardText(.label)
                     Spacer(minLength: 0)
                     if !tile.isPreview && !live {
                         Button { tile.setOutputLive(true) } label: {
@@ -96,6 +96,6 @@ struct PersonalAudio: View {
         .inCardPoints(.wide)
         .background { if live { MeterVisibility(visible: $visible) } }
         .onChange(of: live && visible, initial: true) { _, active in session.display(client, live: active) }
-        .onDisappear { session.display(client, live: false) }
+        .onDisappear { session.close(client) }
     }
 }
