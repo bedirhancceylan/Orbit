@@ -89,6 +89,7 @@ extension Tile {
     var sample:Bool {isPreview}
     @MainActor var stateLabel:String {
         if isPreview{return orbitText("Önizleme","Preview")}
+        if let onlineSource {return onlineSource}
         if panel == .shuttle || (panel == .calendar && mode=="upcoming") {return campusSourceText}
         switch panel {
         case .weather,.air,.radar:return forecastStateLabel

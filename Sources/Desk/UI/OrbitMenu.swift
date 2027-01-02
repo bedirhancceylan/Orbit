@@ -420,8 +420,11 @@ extension Desktop {
     /// Changes the general style or scale for the whole group.
     func changeDefaults(_ change:()->Void) {
         joinDefaults()
+        let scales=board.profiles.map {$0.scale ?? preferences.scale}
         change()
-        refreshDefaults()
+        // Starter cards that did not fit are smaller than the general scale. Another style must not let them grow.
+        let resized=zip(board.profiles,scales).filter {($0.scale ?? preferences.scale) != $1}.map {$0.0.id}
+        refreshDefaults(resized:Set(resized))
     }
     /// Up to build 130 a tool kept the scale it was added with and stayed behind when the
     /// group changed. One that still stands on the general value has never chosen another.
@@ -447,14 +450,14 @@ extension Desktop {
         // A tool that "Undo layout" brings back would otherwise stay behind for good.
         if let undo=board.undo {board.undo=joined(undo)}
     }
-    func refreshDefaults() {
+    private func refreshDefaults(resized:Set<UUID>) {
         for p in current.placements {
             guard let t=item(p.id) else{continue}
             if t.followsStyle && t.finish != defaultStyle {t.finish=defaultStyle}
-            if t.followsScale && t.scale != defaultScale {t.scale=defaultScale}
+            if resized.contains(current.id) && t.followsScale && t.scale != defaultScale {t.scale=defaultScale}
         }
         var next=board
-        for i in next.profiles.indices {
+        for i in next.profiles.indices where resized.contains(next.profiles[i].id) {
             let scale=next.profiles[i].scale ?? preferences.scale
             for n in next.profiles[i].placements.indices where next.profiles[i].placements[n].followsScale {
                 next.profiles[i].placements[n].scale=scale

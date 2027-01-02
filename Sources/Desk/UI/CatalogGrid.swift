@@ -224,7 +224,8 @@ private struct SavedGalleryCell:View {
                     Button {desk.togglePin(tile)} label:{
                         Image(systemName:desk.board.pinned.contains(tile.id) ? "pin.fill":"pin")
                     }.buttonStyle(ShellButton(.icon)).help(pin).accessibilityLabel(pin).disabled(!desk.writable)
-                    Button(show){desk.openStoredCard(tile)}.buttonStyle(ShellButton())
+                    Button(show){desk.openStoredCard(tile)}.buttonStyle(ShellButton()).disabled(tile.covered)
+                        .help(tile.covered ? Desktop.coveredNote:"")
                 } else {
                     Button(add){desk.pin(tile)}.buttonStyle(ShellButton())
                         .help(orbitText("Yeni kopya oluşturulmaz.","No new copy is created."))

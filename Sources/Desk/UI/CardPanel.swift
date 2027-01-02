@@ -120,8 +120,15 @@ extension Desktop {
         panel.close()
         if id != nil {panel.restoreCaller()}
     }
+    /// The settings of a covered card would show what it covers. A button says so before, every other way afterwards.
+    static var coveredNote:String {
+        orbitText("Bu kart örtülü. Ayarlarını açmak için önce kişisel kartları geri getir.",
+                  "This card is covered. Show private cards before you open its settings.")
+    }
     func showCardPanel(_ tile:Tile) {
-        guard !quitting,!tile.isPreview,!tile.covered,let source=panels[tile.id],let screen=source.screen ?? preferredDisplay else{return}
+        guard !quitting,!tile.isPreview else{return}
+        guard !tile.covered else{message=Self.coveredNote;return}
+        guard let source=panels[tile.id],let screen=source.screen ?? preferredDisplay else{return}
         if cardPanel?.cardID==tile.id {cardPanel?.makeKeyAndOrderFront(nil);return}
         closeCardPanel()
         let height:CGFloat=344
