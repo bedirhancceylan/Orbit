@@ -63,6 +63,30 @@ final class WorkCalculationTests:XCTestCase {
         XCTAssertEqual(WorkMath.render(try WorkMath.result("0,1+0,2",format:tr),format:tr),"0,3")
     }
 
+    /// A press on a key after = goes on from the result. What was rounded for the eye must not come along.
+    func testACalculationGoesOnFromTheWholeResult() throws {
+        for format in [tr,en] {
+            func goes(_ first:String,_ then:String)throws->String {
+                let result=try WorkMath.result(first,format:format)
+                return WorkMath.render(try WorkMath.result(WorkMath.exact(result,format:format)+then,format:format),format:format,grouping:false)
+            }
+            for (first,then,expected) in [("1÷3","×3","1"),("2÷3","×3","2"),("10÷3","×3","10"),("100÷7","×7","100"),("-7÷3","×3","-7"),
+                                          ("1000000000÷7","×7","1000000000"),("50000000÷3","×3","50000000"),("8÷2","+1","5")] {
+                XCTAssertEqual(try goes(first,then),expected,first+then)
+            }
+            // A long integer part used to leave more digits than can be read again.
+            for first in ["50000000÷3","1234567890÷7","3500000000÷12"] {
+                XCTAssertNoThrow(try goes(first,"+1"),first)
+            }
+            XCTAssertEqual(WorkMath.render(try WorkMath.result("1000000000÷7×7",format:format),format:format,grouping:false),"1000000000")
+        }
+        XCTAssertEqual(WorkMath.exact(try WorkMath.result("1÷4",format:tr),format:tr),"0,25")
+        XCTAssertEqual(WorkMath.exact(try WorkMath.result("1÷4",format:en),format:en),"0.25")
+        let most="340282366920938463463374607431768211455"
+        XCTAssertEqual(WorkMath.exact(try WorkMath.number(most,format:en),format:en),most)
+        for long in ["340282366920938463463374607431768211456","1"+most] {XCTAssertThrowsError(try WorkMath.number(long,format:en),long)}
+    }
+
     func testReviewUsesPhysicalRowsAndNeverTotalsUnresolvedInputs() throws {
         var draft=try WorkColumnDraft("10\n20\nhatalı\n30",format:tr)
         XCTAssertEqual(draft.unresolved,1)

@@ -218,7 +218,7 @@ struct WorkCalculator:View {
         if key=="=" {calculate();return}
         if key=="AC" {change("");return}
         if key=="⌫" {change(String(input.dropLast()));return}
-        let next=confirmed.map{WorkMath.render($0,grouping:false)} ?? input
+        let next=confirmed.map{WorkMath.exact($0)} ?? input
         if key=="±" {
             if !next.isEmpty {change("-("+next+")")}
             return
