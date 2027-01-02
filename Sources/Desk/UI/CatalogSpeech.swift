@@ -18,7 +18,7 @@ enum CatalogSpeech {
                              "Bluetooth headphones. Volume 62 percent.")
         case "13":
             return orbitText("Rettenberg, 28 derece, kapalı. Hissedilen 26 derece. İlk yağış 13.00’te, 0,4 milimetre.",
-                             "Rettenberg, 28 degrees Celsius, overcast. Feels like 26. First rain at 1 PM, 0.4 millimeters.")
+                             "Rettenberg, 28 degrees Celsius, overcast. Feels like 26. First precipitation at 1 PM, 0.4 millimeters.")
         case "17":
             return orbitText("Örnek bir şehrin çizilmiş yağış görüntüsü. Son kare seçili.",
                              "Drawn rainfall over an example city. The latest frame is selected.")
@@ -202,7 +202,7 @@ enum CatalogSpeech {
                              "1 hour and 35 minutes of study today, daily goal reached. 2 hours and 5 minutes with all timers. 9 hours and 20 minutes this week.")
         case "ink.rain":
             return orbitText("Saat 14.00’te 1,2 milimetre yağış. İlk yağış 13.00’te, 0,4 milimetre.",
-                             "1.2 millimeters of rain at 2 PM. First rain at 1 PM, 0.4 millimeters.")
+                             "1.2 millimeters of precipitation at 2 PM. First precipitation at 1 PM, 0.4 millimeters.")
         case "9":
             return orbitText("İşlemci yükü yüzde 76.",
                              "CPU load is 76 percent.")

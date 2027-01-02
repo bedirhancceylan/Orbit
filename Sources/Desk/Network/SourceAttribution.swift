@@ -19,24 +19,10 @@ enum SourceDestination:String,CaseIterable {
 }
 
 enum SourceCredit {
-    case football, radar
+    case football
 
-    init?(_ kind:Kind, preview:Bool) {
-        guard !preview else{return nil}
-        switch kind {
-        case .football:self = .football
-        case .radar:self = .radar
-        default:return nil
-        }
-    }
-
-    var destinations:[SourceDestination] {self == .football ? [.league,.license]:[.rain]}
-    func caption(english:Bool)->String {
-        switch self {
-        case .football:return english ? "Match data from":"Maç verileri"
-        case .radar:return english ? "Radar data by":"Radar verileri"
-        }
-    }
+    var destinations:[SourceDestination] {[.league,.license]}
+    func caption(english:Bool)->String {english ? "Match data from":"Maç verileri"}
     static func failure(english:Bool)->String {
         english ? "Couldn’t open the link.":"Bağlantı açılamadı."
     }

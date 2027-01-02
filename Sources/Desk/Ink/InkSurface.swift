@@ -262,7 +262,7 @@ struct InkSurface: View {
                         Button {action(.configure)} label:{
                             Text(option).font(.system(size:14,weight:.semibold)).foregroundStyle(InkColor.hex(CardLook.onAccent))
                                 .padding(.horizontal,16).frame(height:36).background(C.mint,in:RoundedRectangle(cornerRadius:12,style:.continuous))
-                        }.buttonStyle(CardPress())
+                        }.buttonStyle(CardPress(dims:true)).keyboardRest(resting)
                     }
                 }.cardInset().frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
             }

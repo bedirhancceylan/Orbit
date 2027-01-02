@@ -1,6 +1,25 @@
 import AppKit
 import SwiftUI
 
+extension ForecastSession {
+    /// What the rain card shows for a place: the coming hours, or why there are none and what helps.
+    func rain(at place:ForecastPlace?,picked:Int,now:Date = .now)->InkState {
+        guard let place else {return .empty(.rain,"",action:orbitText("Şehir seç","Choose city"))}
+        let failed = !error.isEmpty
+        // Hours that lie behind are not shown, also while they are asked for again. Without a failure a clock that was
+        // set back does not make them old.
+        let ahead=RainWindow.usable(failed ? updated:updated.map {min($0,now)},at:now)
+        guard location==place.coordinates,ahead,case .weather(let reading)?=value,!reading.hourlyRain.isEmpty else {
+            if failed {return .empty(.rain,error,action:orbitText("Tekrar dene","Retry"))}
+            return .empty(.rain,loading ? orbitText("Yükleniyor…","Loading…"):orbitText("Yağış verisi yok","No rain data"),action:loading ? nil:orbitText("Yenile","Refresh"))
+        }
+        let rows=reading.hourlyRain
+        // The line of a failed refresh takes the place of the calm hour.
+        let calm = !failed && RainCalm.fresh(updated,at:now) ? reading.calmHour:nil
+        return .rain(rows.map(\.hour),rows.map(\.mm),selected:min(picked,rows.count-1),calm:calm)
+    }
+}
+
 /// The rain of the coming hours: the amount of one hour, one sentence, and a column for every hour on a scale that never changes.
 /// The plate of the chosen hour and the falling drops lie below it.
 struct RainFace:View {
@@ -16,15 +35,11 @@ struct RainFace:View {
     @Environment(\.inkLiveTransitions) private var live
 
     private var time:String {ForecastLabels.clock(hours[selected])}
-    private var summary:String {RainWindow.summary(hours:hours,amounts:values)}
+    var summary:String {RainWindow.summary(hours:hours,amounts:values,stale:age.caution(.now))}
     private var line:(text:String,spoken:String)? {
         calm.flatMap {values.indices.contains($0) ? RainCalm.line(hours[$0],values[$0]):nil}
     }
-    private var age:WorkAge {
-        guard let feed=tile?.forecasts else {return WorkAge(example:true)}
-        return WorkAge(date:feed.updated,limit:Double(ForecastSource.minutes(.weather)*120),failed:!feed.error.isEmpty,
-                       reason:feed.error.isEmpty ? nil:feed.error)
-    }
+    private var age:WorkAge {tile?.forecasts.age(.weather) ?? WorkAge(example:true)}
 
     var body:some View {
         Arriving(ready:live) {run in

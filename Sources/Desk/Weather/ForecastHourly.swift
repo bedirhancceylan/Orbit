@@ -283,7 +283,7 @@ struct ForecastTrack:View {
             .accessibilityLabel(orbitText("Önümüzdeki saatler","Next hours"))
             .accessibilityValue(spoken(picked ?? 0))
             .accessibilityAdjustableAction {way in pick(selection+(way == .increment ? 1:-1))}
-            .help(orbitText("Ayrıntısı için bir saate tıkla. Mavi sütunlar yağışı gösterir.","Click an hour for its details. The blue columns show rain."))
+            .help(orbitText("Ayrıntısı için bir saate tıkla. Mavi sütunlar yağışı gösterir.","Click an hour for its details. The blue columns show precipitation."))
     }
     private func pick(_ hour:Int) {
         choose(min(model.hours.count-1,max(0,hour)))
@@ -406,7 +406,7 @@ enum ForecastRange {
 }
 
 /// The way of the sun over the day, and where it is now. At night only its times are there.
-private struct ForecastSun:View {
+struct ForecastSun:View {
     let model:WeatherReading
     private static let ground:CGFloat=82
     private static func place(_ share:Double)->CGPoint {CGPoint(x:14+share*252,y:82-sin(share * .pi)*64)}
@@ -419,19 +419,30 @@ private struct ForecastSun:View {
     var body:some View {
         ZStack(alignment:.topLeading) {
             Rectangle().fill(.white.opacity(0.14)).frame(width:ForecastTrack.width,height:1).offset(y:Self.ground-0.5)
-            Self.arc(1).stroke(InkColor.hex(CardLook.active),style:.init(lineWidth:2,lineCap:.round))
-            if let now=model.sun {
-                let sun=Self.place(now)
-                Self.arc(now).stroke(InkColor.hex(CardLook.quiet),style:.init(lineWidth:2,lineCap:.round))
-                NowMark().frame(height:max(0,Self.ground-sun.y)).position(x:sun.x,y:(sun.y+Self.ground)/2)
-                Circle().fill(InkColor.hex(SkyScene.sun)).frame(width:14,height:14).position(sun)
-            }
-            HStack(spacing:0) {
-                time("sunrise",orbitText("Gün doğumu","Sunrise"),model.rise)
-                Spacer()
-                time("sunset",orbitText("Gün batımı","Sunset"),model.set)
-            }.offset(y:91)
+            if let up=model.sunStaysUp {
+                // Without a sunrise and a sunset there is no way to draw.
+                Image(systemName:up ? "sun.max":"moon.stars").font(.system(size:28)).foregroundStyle(InkColor.hex(up ? SkyScene.sun:CardLook.quiet))
+                    .position(x:ForecastTrack.width/2,y:Self.ground/2).accessibilityHidden(true)
+                Text(Self.polar(up)).cardText(.label,InkColor.hex(CardLook.text)).frame(width:ForecastTrack.width).offset(y:91)
+            } else {way}
         }.frame(width:ForecastTrack.width,height:ForecastTrack.height,alignment:.topLeading)
+    }
+    @ViewBuilder private var way:some View {
+        Self.arc(1).stroke(InkColor.hex(CardLook.active),style:.init(lineWidth:2,lineCap:.round))
+        if let now=model.sun {
+            let sun=Self.place(now)
+            Self.arc(now).stroke(InkColor.hex(CardLook.quiet),style:.init(lineWidth:2,lineCap:.round))
+            NowMark().frame(height:max(0,Self.ground-sun.y)).position(x:sun.x,y:(sun.y+Self.ground)/2)
+            Circle().fill(InkColor.hex(SkyScene.sun)).frame(width:14,height:14).position(sun)
+        }
+        HStack(spacing:0) {
+            time("sunrise",orbitText("Gün doğumu","Sunrise"),model.rise)
+            Spacer()
+            time("sunset",orbitText("Gün batımı","Sunset"),model.set)
+        }.offset(y:91)
+    }
+    static func polar(_ up:Bool)->String {
+        up ? orbitText("Güneş bugün batmıyor","The sun does not set today"):orbitText("Güneş bugün doğmuyor","The sun does not rise today")
     }
     private func time(_ symbol:String,_ name:String,_ hour:String)->some View {
         HStack(spacing:5) {

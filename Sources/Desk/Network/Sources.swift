@@ -167,15 +167,15 @@ enum SourceFormatting {
 
 enum Feed {
     typealias Map = [String: Any]
-    static func hint(_ k: Kind) -> (name: String, example: String, prompt: String) {
+    static func hint(_ k: Kind) -> (name: String, example: String) {
         switch k {
-        case .weather, .landscape: return ("Open-Meteo", "41.01, 28.98", orbitText("Şehir seç", "Choose a city"))
-        case .air, .pollen: return ("CAMS · Open-Meteo", "41.01, 28.98", orbitText("Şehir seç", "Choose a city"))
-        case .radar: return ("RainViewer", "41.01, 28.98", orbitText("Şehir seç", "Choose a city"))
-        case .currencies: return ("ECB", "EUR", orbitText("Baz para (TRY, EUR, USD…)","Base currency (TRY, EUR, USD…)"))
-        case .stocks: return ("Yahoo Finance", "AAPL", orbitText("Sembol","Ticker"))
-        case .crypto: return ("Coinbase Exchange", "BTC-USD", orbitText("İşlem çifti","Trading pair"))
-        default: return ("OpenLigaDB", "bl1", orbitText("Lig (bl1, bl2, bl3)","League (bl1, bl2, bl3)"))
+        case .weather, .landscape: return ("Open-Meteo", "41.01, 28.98")
+        case .air, .pollen: return ("CAMS · Open-Meteo", "41.01, 28.98")
+        case .radar: return ("RainViewer", "41.01, 28.98")
+        case .currencies: return ("ECB", "EUR")
+        case .stocks: return ("Yahoo Finance", "AAPL")
+        case .crypto: return ("Coinbase Exchange", "BTC-USD")
+        default: return ("OpenLigaDB", "bl1")
         }
     }
     static func address(_ kind: Kind, input: String) throws -> URL {
@@ -211,32 +211,50 @@ enum Feed {
         let bytes:Data
         do {
             bytes=try await network.data(address(kind,input:input),as:kind == .currencies ? .xml : .json)
-        } catch OrbitNetworkError.status(let status) where kind == .football && [400,404].contains(status) {
+        } catch OrbitNetworkError.empty where kind == .football {
+            // A page that does not exist. A matchday without matches is a list without rows.
+            throw SourceProblem.invalidLeague
+        } catch OrbitNetworkError.status(400) where kind == .football {
             throw SourceProblem.invalidLeague
         }
         try Task.checkCancellation()
         if kind != .radar { return try parse(kind, input: input, bytes) }
         guard let place=ForecastPlace.parse(input) else {throw SourceProblem.coords}
-        let frames=try ForecastRadarSource.frames(bytes,at:place).suffix(6)
-        var result=Reading(headline:"",sub:"",symbol:"cloud.rain")
-        for frame in frames {
+        let frames=Array(try ForecastRadarSource.frames(bytes,at:place).suffix(6))
+        var found=[Int:Data]()
+        var failure:Error=SourceProblem.missing
+        // Three at a time, like the large radar card.
+        for start in stride(from:0,to:frames.count,by:3) {
             try Task.checkCancellation()
-            do {
-                let image=try await network.data(frame.url,as:.radarPNG)
-                try Task.checkCancellation()
-                result.images.append((frame.date,image))
-                result.radarPictures[frame.date]=RadarPicture(image)
-                result.radarSlots.append((frame.date,true))
-            } catch {
-                try Task.checkCancellation()
-                result.radarSlots.append((frame.date,false))
+            await withTaskGroup(of:(Int,Result<Data,Error>).self) { group in
+                for index in start..<min(start+3,frames.count) {
+                    group.addTask {
+                        do {return (index,.success(try await network.data(frames[index].url,as:.radarPNG)))}
+                        catch {return (index,.failure(error))}
+                    }
+                }
+                for await (index,answer) in group {
+                    switch answer {
+                    case .success(let image):found[index]=image
+                    case .failure(let error):failure=error
+                    }
+                }
             }
         }
-        guard !result.images.isEmpty else { throw SourceProblem.missing }
+        try Task.checkCancellation()
+        // Without a single picture the reason is that of the pictures.
+        guard !found.isEmpty else { throw failure }
+        var result=Reading(headline:"",sub:"",symbol:"cloud.rain")
+        for (index,frame) in frames.enumerated() {
+            result.radarSlots.append((frame.date,found[index] != nil))
+            guard let image=found[index] else {continue}
+            result.images.append((frame.date,image))
+            result.radarPictures[frame.date]=RadarPicture(image)
+        }
         return result
     }
 
-    static func parse(_ kind: Kind, input: String, _ bytes: Data) throws -> Reading {
+    static func parse(_ kind: Kind, input: String, _ bytes: Data, at moment: Date = .now) throws -> Reading {
         let key = input.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         if kind == .currencies {
             guard let text = String(data:bytes,encoding:.utf8), !text.contains("\0"), !text.contains("<!DOCTYPE"), !text.contains("<!ENTITY") else { throw OrbitNetworkError.malformed }
@@ -321,7 +339,7 @@ enum Feed {
                     let day=days[i].map{format.date($0,zone:.gmt,template:"d MMM")} ?? "–"
                     let range=SourceFormatting.number(low[i],format:format)+"° – "+SourceFormatting.number(high[i],format:format)+"°"
                     guard rain.indices.contains(i),let value=rain[i] else {return day+"    "+range}
-                    return day+"    "+range+"    "+format.percent(value)+(format.english ? " rain":" yağış")
+                    return day+"    "+range+"    "+format.percent(value)+(format.english ? " precipitation":" yağış")
                 }
                 let apparent=feels.map{SourceFormatting.number($0,format:format)+"°"} ?? "–"
                 return SourceText(headline:SourceFormatting.number(temp,format:format)+" °C",sub:(format.english ? "Feels like ":"Hissedilen ")+apparent,rows:lines)
@@ -406,7 +424,13 @@ enum Feed {
                 guard let a=$0.0,let b=$1.0 else {return false}
                 return b.timeIntervalSince(a)==3600
             }
-            return try price(line,interval:3600,base:complete ? day[0].1:nil,unit:"")
+            var result=try price(line,interval:3600,base:complete ? day[0].1:nil,unit:"")
+            // A candle carries the time at which it began, its price is the last one in it. The newest candle still runs.
+            func close(_ start:Date)->Date {min(start+3600,max(start,moment))}
+            result.ticks=result.ticks.map {.init(id:$0.id,segment:$0.segment,price:$0.price,date:$0.date.map(close))}
+            result.marketTime=result.marketTime.map(close)
+            result.comparisonTime=result.comparisonTime.map(close)
+            return result
         case .stocks:
             guard let result=((top["chart"] as? Map)?["result"] as? [Map])?.first,let meta=result["meta"] as? Map,
                   let quote=((result["indicators"] as? Map)?["quote"] as? [Map])?.first,let prices=quote["close"] as? [Any] else {throw SourceProblem.missing}

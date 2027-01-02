@@ -35,6 +35,8 @@ struct WeatherReading {
     let rise: String, set: String, sun: Double?
     // Interval start in the forecast location, paired with the following hour’s total.
     var hourlyRain: [(hour:String, mm:Double?)] = []
+    /// The sun stays up, or down, for the whole day and has no times. Nil on every other day.
+    var sunStaysUp: Bool?
 
     var measured:ForecastCityTime? {hours.first?.cityTime}
 
@@ -285,9 +287,15 @@ struct ForecastWebProvider: ForecastProviding {
                   finish.timeIntervalSince(start)==3600 else {return (hour,nil)}
             return (hour,precipitation[i+1])
         }
+        // Where the sun does not rise or set that day, the source sends the year 1970.
+        func moment(_ raw: Any) -> Date? {
+            guard let text = raw as? String, let date = day.date(from: text), abs(date.timeIntervalSince(instant)) < 172_800 else { return nil }
+            return date
+        }
+        func clock(_ raw: Any) -> String { moment(raw) == nil ? "–" : (raw as? String).map { String($0.suffix(5)) } ?? "–" }
+        let stays = moment(rise) == nil && moment(set) == nil ? number(now["is_day"]).map { $0 > 0 } : nil
         var sun: Double?
-        if let start = day.date(from: rise as? String ?? ""), let end = day.date(from: set as? String ?? ""),
-           end > start {
+        if let start = moment(rise), let end = moment(set), end > start {
             let part = instant.timeIntervalSince(start)/end.timeIntervalSince(start)
             if (0...1).contains(part) { sun = part }
         }
@@ -304,9 +312,8 @@ struct ForecastWebProvider: ForecastProviding {
         }
         return .weather(.init(place:coordinates, condition:condition,now:current,currentCode:code,feels:feels,
                               minimum:lo, maximum:hi,
-                              hours:ahead, days:week, rise:(rise as? String).map { String($0.suffix(5)) } ?? "–",
-                              set:(set as? String).map { String($0.suffix(5)) } ?? "–",sun:sun,
-                              hourlyRain:rain))
+                              hours:ahead, days:week, rise:clock(rise), set:clock(set),sun:sun,
+                              hourlyRain:rain,sunStaysUp:stays))
     }
 }
 
@@ -336,7 +343,8 @@ enum ForecastLabels {
 }
 
 /// The labels already refer to the forecast city's wall clock. Missing amounts
-/// stay missing, including when an earlier hour might have been wet.
+/// stay missing, including when an earlier hour might have been wet. The source
+/// counts snow too, so an amount is never called rain.
 enum RainWindow {
     static func amount(_ mm:Double?) -> String {mm.map {figure($0)+" mm"} ?? "–"}
     static func figure(_ mm:Double) -> String {SourceFormatting.number(mm,format:.current,digits:0...6)}
@@ -345,7 +353,7 @@ enum RainWindow {
     static func hour(_ mm:Double?) -> String {
         guard let mm else {return orbitText("Yağış bilgisi yok","No rain data")}
         guard let strength=RainScale.strength(mm) else {return orbitText("Bu saatte yağmur yok","No rain this hour")}
-        return strength.name+orbitText(" yağış"," rain")+" · "+amount(mm)
+        return strength.name+orbitText(" yağış"," precipitation")+" · "+amount(mm)
     }
 
     /// One sentence about the rain ahead. It promises only those hours that are known to stay dry.
@@ -357,9 +365,9 @@ enum RainWindow {
         if let wet=amounts.firstIndex(where:{($0 ?? 0)>0}) {
             let time=ForecastLabels.clock(hours[wet])
             guard time != "–" else {return unknown}
-            if wet==0,!stale {return orbitText("Bu saatte yağış","Rain this hour")+" · "+amount(amounts[wet])}
+            if wet==0,!stale {return orbitText("Bu saatte yağış","Precipitation this hour")+" · "+amount(amounts[wet])}
             // Before a rain behind a gap there may be another one.
-            let name=(gap ?? wet)<wet ? orbitText("Yağış ","Rain "):orbitText("İlk yağış ","First rain ")
+            let name=(gap ?? wet)<wet ? orbitText("Yağış ","Precipitation "):orbitText("İlk yağış ","First precipitation ")
             return name+time+" · "+amount(amounts[wet])
         }
         guard gap != 0 else {return unknown}

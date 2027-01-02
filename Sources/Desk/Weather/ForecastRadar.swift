@@ -4,6 +4,8 @@ import MapKit
 struct ForecastRadar: View {
     let model:RegionRain
     var place:ForecastPlace?
+    /// When the last answer came.
+    var received:Date?
     @State private var selected:Int?
     /// The pointer rests on the card, and the film that it started still runs.
     @State private var looking=false
@@ -31,7 +33,7 @@ struct ForecastRadar: View {
     var body: some View {
         ZStack(alignment:.topLeading) {
             if let place {
-                RadarMap(place:place)
+                RadarMap(place:place,received:received)
                 if model.frames.indices.contains(item), let image = NSImage(data:model.frames[item]) {
                     Image(nsImage:image).resizable().frame(width:252,height:252)
                 }
@@ -133,9 +135,10 @@ struct ForecastRadar: View {
 }
 
 /// A snapshot is requested only for a connected, non-preview radar with
-/// actual measurements. A new radar frame never initiates a map request.
+/// actual measurements. A new answer asks for the map again only after it failed.
 private struct RadarMap:View {
     let place:ForecastPlace
+    let received:Date?
     @State private var background:NSImage?
     @State private var loader:MKMapSnapshotter?
     @State private var failed=false
@@ -155,6 +158,7 @@ private struct RadarMap:View {
         }.frame(width:252,height:252)
             .onAppear {load()}
             .onChange(of:place.coordinates){_,_ in load()}
+            .onChange(of:received){_,_ in if failed {load()}}
             .onDisappear{loader?.cancel();loader=nil}
             .allowsHitTesting(false)
     }

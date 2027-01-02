@@ -45,21 +45,24 @@ struct ForecastFace: View {
                                 .overlay(alignment:.topTrailing){refresh(place)}
                         }
                     } else {
+                        // A retry leaves everything in its place, and the keyboard on its button.
                         VStack(spacing:12) {
-                            if feed.error.isEmpty {ProgressView().controlSize(.small)}
-                            else {
-                                Image(systemName:"exclamationmark.icloud").font(.system(size:28)).foregroundStyle(InkColor.hex(CardLook.caution)).accessibilityHidden(true)
-                            }
+                            ZStack {
+                                if feed.loading || feed.error.isEmpty {ProgressView().controlSize(.small)}
+                                else {
+                                    Image(systemName:"exclamationmark.icloud").font(.system(size:28)).foregroundStyle(InkColor.hex(CardLook.caution)).accessibilityHidden(true)
+                                }
+                            }.frame(height:34)
                             VStack(spacing:4) {
                                 Text(place.displayName).cardText(.title)
                                 // An error may need more than one line.
                                 Text(feed.error.isEmpty ? orbitText("Yükleniyor…","Loading…") : feed.error)
                                     .font(CardLook.Role.label.font).foregroundStyle(InkColor.hex(CardLook.quiet)).lineLimit(3).multilineTextAlignment(.center)
                             }
-                            if !feed.loading && !feed.error.isEmpty {
-                                ForecastAction(title:orbitText("Tekrar dene","Retry")){feed.load(id,place.coordinates)}
+                            if !feed.error.isEmpty {
+                                ForecastAction(title:orbitText("Tekrar dene","Retry")){feed.load(id,place.coordinates)}.keyboardRest(feed.loading)
                             }
-                            if !feed.loading {
+                            if !feed.loading || !feed.error.isEmpty {
                                 Button {choosing=true} label:{
                                     Text(orbitText("Konumu düzenle","Edit location")).cardText(.label).padding(.horizontal,8).frame(height:28).contentShape(Rectangle())
                                 }.buttonStyle(CardPress())
@@ -94,18 +97,20 @@ struct ForecastFace: View {
     }
 
     @ViewBuilder private func display(_ result:ForecastResult,place:ForecastPlace?) -> some View {
+        // Old values are not called now, whether a refresh failed or has just begun.
+        let old=age.caution(.now)
         switch result {
         case .weather(let model):
             sheet(place,PlaceSource.links(.weather)) {
-                ForecastWeather(model:model,live:place != nil,stale:place != nil && !feed.error.isEmpty,seen:place == nil || visible,
+                ForecastWeather(model:model,live:place != nil,stale:old,seen:place == nil || visible,
                                 paused:tile.motionPaused,page:$tile.forecastPage).id(place?.coordinates)
             }
         case .air(let data):
             // The warning beside the sources is longer than a time. All names stand in the settings.
-            sheet(place,(age.caution(.now) ? []:[PlaceSource.Page(name:"CAMS",url:PlaceSource.air.url)])+PlaceSource.links(.weather)) {
-                ForecastAtmosphere(model:data,live:place != nil,page:$tile.airPage).id(place?.coordinates)
+            sheet(place,(old ? []:[PlaceSource.Page(name:"CAMS",url:PlaceSource.air.url)])+PlaceSource.links(.weather)) {
+                ForecastAtmosphere(model:data,live:place != nil,stale:old,page:$tile.airPage).id(place?.coordinates)
             }
-        case .radar(let data):ForecastRadar(model:data,place:place)
+        case .radar(let data):ForecastRadar(model:data,place:place,received:feed.updated)
         }
     }
 
@@ -115,12 +120,7 @@ struct ForecastFace: View {
                       refresh:{if let place {feed.load(id,place.coordinates)}},content:content)
             .allowsHitTesting(place != nil)
     }
-    /// When the values came. Each card reads again by itself, so twice that time is late.
-    private var age:WorkAge {
-        guard !tile.isPreview else {return WorkAge(example:true)}
-        return WorkAge(date:feed.updated,limit:Double(ForecastSource.minutes(id)*120),failed:!feed.error.isEmpty,
-                       reason:feed.error.isEmpty ? nil:feed.error)
-    }
+    private var age:WorkAge {tile.isPreview ? WorkAge(example:true):feed.age(id)}
 
     private func refresh(_ place:ForecastPlace) -> some View {
         let stale = !feed.error.isEmpty
@@ -181,7 +181,7 @@ private struct ForecastAction:View {
             Text(title).font(.system(size:14,weight:.semibold)).foregroundStyle(InkColor.hex(CardLook.onAccent)).lineLimit(1)
                 .padding(.horizontal,16).frame(minWidth:146,minHeight:36)
                 .background(InkColor.hex(CardLook.accent),in:RoundedRectangle(cornerRadius:12,style:.continuous))
-        }.buttonStyle(CardPress())
+        }.buttonStyle(CardPress(dims:true))
     }
 }
 

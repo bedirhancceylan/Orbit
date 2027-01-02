@@ -157,9 +157,9 @@ struct ConverterFace: View {
     // MARK: Age
 
     private func note(_ now: Date) -> MoneyNote {
-        let source = orbitText("ECB kuru", "ECB rate"), age = session.age(example: false)
-        let state: MoneyNote.State = tile.isPreview ? .example : age.offline ? .offline : age.failed ? .failed : MoneyNote.isOld(.currencies, fetched: session.updated, now: now) ? .old : .fresh
-        return MoneyNote(state, source: source, word: source, moment: SourceFormatting.day(data.sub).map { MoneyText.day($0, now: now) }, help: [age.help(now)])
+        let source = orbitText("ECB kuru", "ECB rate"), age = session.age(example: false), day = SourceFormatting.day(data.sub)
+        let state: MoneyNote.State = tile.isPreview ? .example : age.offline ? .offline : age.failed ? .failed : MoneyNote.isOld(.currencies, fetched: session.updated, day: day, now: now) ? .old : .fresh
+        return MoneyNote(state, source: source, word: source, moment: day.map { MoneyText.day($0, now: now) }, help: [age.help(now)])
     }
 }
 

@@ -239,22 +239,7 @@ private struct InkWeather: View {
         guard case .weather(let reading)=feed.value else {return []}
         return reading.hourlyRain.map(\.hour)
     }
-    private var state:InkState {
-        guard let place=tile.forecastPlace else {
-            return .empty(.rain,"",action:orbitText("Şehir seç","Choose city"))
-        }
-        let known=feed.location==place.coordinates && !hours.isEmpty
-        if !feed.error.isEmpty,!known || !RainWindow.usable(feed.updated,at:.now) {
-            return .empty(.rain,feed.error,action:orbitText("Tekrar dene","Retry"))
-        }
-        guard known,case .weather(let reading)=feed.value else {
-            return .empty(.rain,feed.loading ? orbitText("Yükleniyor…","Loading…"):orbitText("Yağış verisi yok","No rain data"),action:feed.loading ? nil:orbitText("Yenile","Refresh"))
-        }
-        let rows=reading.hourlyRain
-        // The line of a failed refresh takes the place of the calm hour.
-        let calm=feed.error.isEmpty && RainCalm.fresh(feed.updated,at:.now) ? reading.calmHour:nil
-        return .rain(rows.map(\.hour),rows.map(\.mm),selected:min(index,rows.count-1),calm:calm)
-    }
+    private var state:InkState {feed.rain(at:tile.forecastPlace,picked:index)}
     var body:some View {
         InkMotion(state:state,visible:visible,forecastTile:tile){event in
             switch event {
@@ -264,7 +249,7 @@ private struct InkWeather: View {
                 else {choosing=true}
             default:break
             }
-        }
+        }.environment(\.inkResting,feed.loading)
         .popover(isPresented:$choosing) {
             ForecastSettings(tile:tile,id:.weather).frame(width:276).padding(16)
         }
