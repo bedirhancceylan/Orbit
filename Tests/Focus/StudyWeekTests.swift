@@ -102,14 +102,40 @@ final class StudyWeekTests:XCTestCase {
     }
 
     func testClockChangeDaysHaveEveryHour() throws {
-        for (zone,month,number,count) in [("America/New_York",3,8,23),("America/New_York",11,1,25)] {
+        for (zone,month,number,count) in [("America/New_York",3,8,23),("America/New_York",11,1,25),
+                                          ("Africa/Cairo",4,24,23),("Africa/Cairo",10,29,25),("America/Santiago",9,6,23)] {
             var archive=FocusArchive(timeZone:zone)
-            let cal=archive.calendar,start=try XCTUnwrap(cal.date(from:.init(year:2026,month:month,day:number)))
-            let end=try XCTUnwrap(cal.date(byAdding:.day,value:1,to:start)),id=UUID()
+            let cal=archive.calendar,noon=try XCTUnwrap(cal.date(from:.init(year:2026,month:month,day:number,hour:12)))
+            let bounds=try XCTUnwrap(cal.dateInterval(of:.day,for:noon)),start=bounds.start,end=bounds.end,id=UUID()
             archive.sessions[id]=FocusEntry(id:id,widget:id,label:"",started:start-60,spans:[.init(start:start-60,end:end+60)],completed:true)
             let hours=StudyPage.hours(of:start,at:end+600,archive:archive,live:[])
             XCTAssertEqual(hours.count,count)
             XCTAssertEqual(hours.reduce(0){$0+$1.study},end.timeIntervalSince(start),accuracy:0.001)
+        }
+    }
+
+    /// The week of a day that begins at one o'clock had only days that begin at one. Their resets and
+    /// other counters were not found, and the first hour belonged to the day before.
+    func testTheWeekOfADayWithoutMidnightKeepsItsDays() throws {
+        for (zone,month,number) in [("Africa/Cairo",4,24),("America/Santiago",9,6)] {
+            var archive=FocusArchive(timeZone:zone)
+            let cal=archive.calendar,now=try XCTUnwrap(cal.date(from:.init(year:2026,month:month,day:number,hour:12)))
+            let today=cal.startOfDay(for:now),yesterday=cal.startOfDay(for:today-3600),id=UUID()
+            XCTAssertEqual(cal.component(.hour,from:today),1)
+            archive.sessions[id]=FocusEntry(id:id,widget:id,label:"",started:yesterday+600,spans:[.init(start:yesterday+600,end:yesterday+1200)],completed:true)
+            var ledger=StudyLedger(since:yesterday)
+            ledger.other[yesterday]=[.init(start:yesterday+7200,end:yesterday+7500)]
+            archive.ledger=ledger
+            func page()->StudyPage {StudyPage(now,at:now,archive:archive,live:[])}
+            XCTAssertEqual(page().days.map(\.day),page().days.map {cal.startOfDay(for:$0.day)})
+            let column=try XCTUnwrap(page().days.first{$0.day==yesterday},zone)
+            XCTAssertEqual(column.study,600)
+            XCTAssertEqual(column.total,900)
+            XCTAssertTrue(ledger.change(day:column.day,at:now,calendar:cal,undo:false))
+            archive.ledger=ledger
+            XCTAssertTrue(archive.validForStorage)
+            XCTAssertEqual(page().days.first{$0.day==yesterday}?.reset,true)
+            XCTAssertEqual(page().week.study,0)
         }
     }
 

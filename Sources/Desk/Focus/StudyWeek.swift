@@ -121,7 +121,7 @@ struct StudyPage {
 
     static func monday(_ instant:Date,in cal:Calendar)->Date {
         let day=cal.startOfDay(for:instant)
-        return cal.date(byAdding:.day,value:-(cal.component(.weekday,from:day)+5)%7,to:day) ?? day
+        return cal.day(-(cal.component(.weekday,from:day)+5)%7,from:day)
     }
 
     /// The counted time of one day, after a reset and without overlaps.
@@ -129,7 +129,7 @@ struct StudyPage {
         let cal=archive.calendar,today=cal.startOfDay(for:now)
         let ledger=archive.ledger ?? StudyLedger(since:today)
         let start=ledger.cutoffs[day]?.last ?? day
-        let end=min(now,cal.date(byAdding:.day,value:1,to:day) ?? now)
+        let end=min(now,cal.day(1,from:day))
         func trim(_ spans:[StudySpan])->[StudySpan] {
             spans.compactMap { span in
                 let a=max(start,span.start), b=min(end,span.end)
@@ -148,15 +148,15 @@ struct StudyPage {
         let today=cal.startOfDay(for:now)
         self.today=today
         let first=Self.monday(selected,in:cal)
-        let stop=cal.date(byAdding:.day,value:7,to:first) ?? now
+        let stop=cal.day(7,from:first)
         self.first=archive.sessions.values.lazy.flatMap(\.spans).map(\.start).min().map{cal.startOfDay(for:$0)}
         let others=(archive.ledger?.other ?? [:]).lazy.filter{!$0.value.isEmpty}.map(\.key).min()
         earlier=[self.first,others].compactMap{$0}.contains{$0<first}
         let topics=Self.topics(archive,from:first,to:stop),study=topics.map(\.span)
         days=(0..<7).map { offset in
-            let day=cal.date(byAdding:.day,value:offset,to:first)!
+            let day=cal.day(offset,from:first)
             let counted=Self.spans(on:day,at:now,archive:archive,study:study,live:live)
-            let end=cal.date(byAdding:.day,value:1,to:day) ?? now,cut=archive.ledger?.cutoffs[day]?.last
+            let end=cal.day(1,from:day),cut=archive.ledger?.cutoffs[day]?.last
             return StudyColumn(day:day,study:counted.net.reduce(0){$0+$1.seconds},
                                total:counted.all.map{$0.reduce(0){$0+$1.seconds}},
                                future:day>today,reset:cut != nil,resetUntil:cut.flatMap{$0<end ? $0:nil},
@@ -191,8 +191,7 @@ struct StudyPage {
     }
 
     static func hours(of day:Date,at now:Date,archive:FocusArchive,live:[StudySpan])->[StudyHour] {
-        let cal=archive.calendar,day=cal.startOfDay(for:day)
-        guard let midnight=cal.date(byAdding:.day,value:1,to:day) else{return []}
+        let cal=archive.calendar,day=cal.startOfDay(for:day),midnight=cal.day(1,from:day)
         let topics=topics(archive,from:day,to:midnight),study=topics.map(\.span)
         let opening=archive.ledger?.cutoffs[day]?.last ?? day
         let counted=spans(on:day,at:now,archive:archive,study:study,live:live)

@@ -988,6 +988,31 @@ final class GapWindowTests:XCTestCase {
         XCTAssertEqual(a.desk.focus.archive.completedCount,1)
     }
 
+    /// The shorter time that was accepted counts, not the one from the start. A correction in the history
+    /// gave the difference back, and the session ran past its end.
+    @MainActor func testACorrectionKeepsTheShorterTimeThatWasAccepted() throws {
+        let s=Scenario(),focus=s.desk.focus
+        s.busy(28)
+        XCTAssertTrue(s.start())
+        let id=try XCTUnwrap(s.tile.timer.runID)
+        s.advance(600)
+        XCTAssertTrue(s.desk.pauseGap(s.tile))
+        s.advance(120)
+        XCTAssertTrue(s.desk.resumeGap(s.tile,acceptingMinutes:14,at:s.now))
+        XCTAssertEqual(s.tile.sessionTarget,1440)
+        XCTAssertEqual(s.desk.widgetFeed(at:s.now).session?.total,1440,"The bar of the widget belongs to the same time")
+        s.advance(300)
+        XCTAssertTrue(s.desk.pauseGap(s.tile))
+        XCTAssertTrue(focus.correct(id,label:InkDesign.gap.name,seconds:870))
+        XCTAssertEqual(s.saved,870)
+        XCTAssertEqual(s.left,570)
+        s.advance(3600)
+        XCTAssertEqual(focus.allowedSeconds(id),1439)
+        XCTAssertFalse(focus.correct(id,label:InkDesign.gap.name,seconds:1440))
+        XCTAssertTrue(focus.correct(id,label:InkDesign.gap.name,seconds:1439))
+        XCTAssertEqual(s.left,1)
+    }
+
     @MainActor func testB04LocalBusyEditRemoveUndoAndDSTAreExplicit() async throws {
         let s=Scenario(),zone=CampusClock.istanbul.timeZone
         var agenda=CampusAgenda()

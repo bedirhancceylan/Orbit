@@ -25,6 +25,14 @@ enum StudyTopic {
     }
 }
 
+extension Calendar {
+    /// The start of the day that many days away. Where the clocks change at midnight a day begins
+    /// at one o'clock, and days added to that moment would all begin at one.
+    func day(_ count:Int,from date:Date)->Date {
+        startOfDay(for:self.date(byAdding:.day,value:count,to:date) ?? date)
+    }
+}
+
 /// A bounded calendar page. Use the exact next local midnight, including when
 /// a daylight saving transition makes the day shorter or longer than 24 hours.
 struct FocusWeek {
@@ -36,11 +44,11 @@ struct FocusWeek {
         let cal=snapshot.calendar
         today=cal.startOfDay(for:now)
         // Keep the most recent seven days on one page, even on Mondays.
-        let distance=max(0,cal.dateComponents([.day],from:cal.startOfDay(for:day),to:today).day ?? 0)
-        let first=cal.date(byAdding:.day,value:-(6+(distance/7)*7),to:today) ?? day
-        let boundaries=(0...7).compactMap {cal.date(byAdding:.day,value:$0,to:first)}
+        // Counted to noon, because a day that begins at one o'clock would miss a whole one until midnight.
+        let distance=max(0,cal.dateComponents([.day],from:cal.startOfDay(for:day),to:today+12*3600).day ?? 0)
+        let first=cal.day(-(6+(distance/7)*7),from:today)
+        let boundaries=(0...7).map {cal.day($0,from:first)}
         dates=Array(boundaries.prefix(7))
-        guard boundaries.count==8 else{return}
         var days=Array(repeating:FocusArchive(timeZone:snapshot.timeZone),count:7)
         let stop=min(now,boundaries[7])
         // Index spans rather than session start dates: pauses may last several days.
@@ -63,6 +71,16 @@ struct FocusWeek {
 }
 
 extension FocusStore {
+    /// The day in the history window. Without a choice it is today, also after midnight.
+    var shownDay:Date {
+        let today=archive.calendar.startOfDay(for:now())
+        return min(today,historyDate ?? today)
+    }
+    /// Nil or today takes the choice back, whoever made it.
+    func showDay(_ date:Date?) {
+        let calendar=archive.calendar,today=calendar.startOfDay(for:now())
+        historyDate=date.map {calendar.startOfDay(for:$0)}.flatMap {$0<today ? $0:nil}
+    }
     func week(containing date:Date) -> FocusWeek {
         let calendar=archive.calendar, day=calendar.startOfDay(for:date), instant=now()
         if let page=weekPage,page.today==calendar.startOfDay(for:instant),page.dates.contains(day) {return page}

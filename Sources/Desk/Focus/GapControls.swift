@@ -201,12 +201,14 @@ struct GapEndRequest:Equatable {
 
     func beginEndingGap(_ tile:Tile) -> GapEndRequest? {
         guard ownsGap(tile),let id=tile.timer.runID,tile.timer.running || tile.timer.paused else {return nil}
-        if let current=focus.gapDecisions[tile.id],current.id==id {return current}
+        let asked=focus.gapDecisions[tile.id].flatMap {$0.id==id ? $0:nil}
+        // A correction in the history changes what the open question would save. Then it is asked again.
+        if let asked,asked.elapsed==(focus.gapEntry(tile)?.seconds ?? 0) {return asked}
         let running=tile.timer.running
         // Reconcile the deadline before pausing. Natural completion wins a tie.
         if running && !pauseGap(tile) {return nil}
         let date=focus.now()
-        let request=GapEndRequest(id:id,wasRunning:running,elapsed:focus.gapEntry(tile)?.seconds ?? 0,
+        let request=GapEndRequest(id:id,wasRunning:running || asked?.wasRunning==true,elapsed:focus.gapEntry(tile)?.seconds ?? 0,
                                   remaining:tile.timer.remaining(at:date),plan:gapPlan(for:tile,at:date))
         focus.gapDecisions[tile.id]=request
         return request

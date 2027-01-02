@@ -30,7 +30,7 @@ extension Desktop {
             panel.center()
             historyWindow=panel
         }
-        if let day {focus.historyDate=day}
+        if let day {focus.showDay(day)}
         NSApp.activate(ignoringOtherApps:true)
         if historyWindow?.isMiniaturized==true {historyWindow?.deminiaturize(nil)}
         historyWindow?.makeKeyAndOrderFront(nil)
@@ -81,7 +81,6 @@ struct FocusHistory:View {
     var canEdit=true
     var undoDay:((Date)->Void)?=nil
     var languageChanged:(()->Void)?
-    @State private var selection:Date?
     @State private var showingCalendar=false
     @State private var sessions=false
     @Environment(\.colorScheme) private var scheme
@@ -96,7 +95,7 @@ struct FocusHistory:View {
     var body:some View {
         TimelineView(.periodic(from:.now,by:store.light == .work ? 1:60)) { _ in
             let today=calendar.startOfDay(for:store.now())
-            let date=min(today,selection ?? store.historyDate ?? today)
+            let date=store.shownDay
             let page=store.week(containing:date)
             let totals=store.day(date)
             let rows=store.entries(on:date)
@@ -105,7 +104,7 @@ struct FocusHistory:View {
                 overview(page,date,totals,rows.count)
                 if store.archive.ledger?.cutoffs[date]?.last != nil {
                     HStack {
-                        Text(orbitText("Bu gün kartta sıfırlandı","Reset on this card"))
+                        Text(orbitText("Bu gün kartta sıfırlandı","This day was reset on the card"))
                         Spacer()
                         if let undoDay {Button(orbitText("Geri al","Undo")){undoDay(date)}.disabled(!canEdit)}
                     }.font(.caption)
@@ -137,17 +136,12 @@ struct FocusHistory:View {
         .environment(\.timeZone,calendar.timeZone)
         .environment(\.calendar,calendar)
         .environment(\.locale,OrbitFormat.current.locale)
-        .onReceive(store.$historyDate) {day in if let day {selection=day}}
         .onDisappear {store.historyDate=nil}
         .onChange(of:OrbitFormat.current) {_,_ in languageChanged?()}
         .frame(width:Self.size.width,height:Self.size.height)
         .background(Color.rgb(dark ? 0x161722 : 0xf6f7fc))
     }
 
-    private func choose(_ date:Date,_ today:Date) {
-        let day=calendar.startOfDay(for:date)
-        selection=day>=today ? nil:day
-    }
     private func navigation(_ date:Date,_ today:Date) -> some View {
         HStack(spacing:10) {
             Button {showingCalendar.toggle()} label:{
@@ -160,15 +154,15 @@ struct FocusHistory:View {
             }.buttonStyle(.plain)
                 .help(orbitText("Tarih seç","Choose date"))
                 .popover(isPresented:$showingCalendar) {
-                    DatePicker("",selection:Binding(get:{date},set:{choose($0,today);showingCalendar=false}),
+                    DatePicker("",selection:Binding(get:{date},set:{store.showDay($0);showingCalendar=false}),
                                in:...store.now(),displayedComponents:.date)
                         .labelsHidden().datePickerStyle(.graphical).padding()
                 }
             Spacer(minLength:0)
-            Button(orbitText("Bugün","Today")) {selection=nil}.disabled(date==today)
+            Button(orbitText("Bugün","Today")) {store.showDay(nil)}.disabled(date==today)
             ForEach([-1,1],id:\.self) {delta in
                 Button {
-                    if let day=calendar.date(byAdding:.day,value:delta,to:date) {choose(day,today)}
+                    store.showDay(calendar.day(delta,from:date))
                 } label:{
                     Image(systemName:delta<0 ? "chevron.left":"chevron.right")
                 }.disabled(delta>0 && date>=today)
@@ -185,7 +179,7 @@ struct FocusHistory:View {
         let total=totals.values.reduce(0,+)
         let now=store.now(),palette=store.palette()
         let first=page.dates.first ?? date
-        let spans=StudyPage.topics(store.report(),from:first,to:min(now,calendar.date(byAdding:.day,value:7,to:first) ?? now))
+        let spans=StudyPage.topics(store.report(),from:first,to:min(now,calendar.day(7,from:first)))
         let topics=totals.keys.filter{StudyTopic.named($0) != nil}.count
         return VStack(spacing:12) {
             HStack(alignment:.center) {
@@ -203,9 +197,9 @@ struct FocusHistory:View {
                 ForEach(Array(page.dates.enumerated()),id:\.element) {i,day in
                     let selected=day==date
                     let value=values[i]
-                    let end=min(now,calendar.date(byAdding:.day,value:1,to:day) ?? now)
+                    let end=min(now,calendar.day(1,from:day))
                     let parts=StudyPart.of(StudyPiece.pieces(spans,from:day,to:end),palette:palette)
-                    Button {choose(day,page.today)} label:{
+                    Button {store.showDay(day)} label:{
                         VStack(spacing:6) {
                             ZStack(alignment:.bottom) {
                                 RoundedRectangle(cornerRadius:5,style:.continuous).fill(.primary.opacity(0.06)).frame(height:50)
