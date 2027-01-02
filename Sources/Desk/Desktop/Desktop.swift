@@ -933,6 +933,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var benchPending:Bool {pending != nil}
     #endif
     private var ticker: Timer?
+    private var pace = 0.0
     private var pending: DispatchWorkItem?
     var writable = true
     private var activity: NSObjectProtocol?
@@ -1052,6 +1053,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         MainActor.assumeIsolated {clearSessionNotes()}
         interruptPlacement()
         sleeping=true
+        refreshBreaks()
         closeCardPanel()
         iconProtection.resetStability()
         MainActor.assumeIsolated {social.sleep()}
@@ -1506,7 +1508,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
                 reconcile()
             }
             if tile.kind.isTimer {focus.update(tile,at:.now);tick()}
-            if tile.kind == .pomodoro || tile.kind == .stopwatch {tick()}
+            if tile.kind == .pomodoro || tile.kind == .stopwatch || tile.kind == .breaks {tick()}
             scheduleSave()
         }
     }
@@ -1551,11 +1553,15 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
             active = active || ClockRun(tile.options).running
         }
         MainActor.assumeIsolated {social.updateCounters(timed.values,at:now,periodic:periodic)}
-        if active && ticker == nil {
-            let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.refreshCounters(periodic:true) }
-            timer.tolerance = 0.05
+        // Break sessions run all day, and one look in a second is enough for them.
+        let next = active ? 0.2 : 1
+        active = refreshBreaks(at: now) || active
+        if active && (ticker == nil || pace != next) {
+            ticker?.invalidate()
+            let timer = Timer(timeInterval: next, repeats: true) { [weak self] _ in self?.refreshCounters(periodic:true) }
+            timer.tolerance = next / 4
             RunLoop.main.add(timer, forMode: .common)
-            ticker = timer
+            (ticker, pace) = (timer, next)
         } else if !active {
             ticker?.invalidate()
             ticker = nil
@@ -1565,6 +1571,16 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         } else if !active, let value = activity {
             ProcessInfo.processInfo.endActivity(value); activity = nil
         }
+    }
+    /// Reminds on every break card whose interval ended, also on a hidden one. True while one of them counts.
+    @discardableResult func refreshBreaks(at date: Date? = nil) -> Bool {
+        let now = date ?? focus.now(), idle = isDesktopIdle || !writable
+        var counts = false
+        for tile in items where !tile.isPreview && tile.kind == .breaks {
+            if let tone = tile.breakAlarm(at: now, idle: idle, studyBreak: focus.hasRunningStudyBreak) { tile.previewTone(tone) }
+            counts = counts || !idle && ClockRun(tile.options).running
+        }
+        return counts
     }
     func scheduleSave() {
         guard writable && hasStarted && !quitting,saveIssue==nil || retryingSave else{return}

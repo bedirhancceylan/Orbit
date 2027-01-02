@@ -58,6 +58,11 @@ struct ClockBreakStart:Equatable {
             options[ClockSnooze.keys[index]]=nil
         }
     }
+    /// The seconds of one interval, from a minute to two hours.
+    static func period(_ options:[String:String],_ key:String,_ fallback:Int)->Int {
+        let minutes=options[key].flatMap(Int.init).flatMap{(0...Int(Int32.max)).contains($0) ? $0:nil} ?? fallback
+        return min(120,max(1,minutes))*60
+    }
     /// A break was taken between the two. A reset goes back to the first second and is none.
     static func taken(_ old:Self,_ new:Self)->Bool {new.eye>old.eye || new.stand>old.stand}
     /// Seconds since then. The card can still show the second before the break, and a clock is set right by a few of them:
@@ -94,23 +99,26 @@ struct ClockBreakWait:Equatable {
 /// option changes and already visible prompts must not replay a sound. What was
 /// put off is owed: it waits for its own moment and comes, silently, even late.
 struct ClockBreakCue {
+    /// The longest step between two looks at the clock, in seconds. A busy Mac can skip some of them, and a boundary
+    /// among those still counts. An alarm may come a minute late, but the shortest interval here is only a minute.
+    static let late=10
     /// Everything that is due now, with what already stands on the card.
     let reminder:ClockBreakReminder
     let sound:Bool
     init?(previous:Int?,elapsed:Int,eyes:Int,stand:Int,active:Bool,from:ClockBreakStart = .init(),snooze:ClockSnooze = .init(),
           shown:ClockBreakReminder?=nil,soundEnabled:Bool,studyBreak:@autoclosure ()->Bool) {
         guard active,elapsed>0,eyes>0,stand>0 else{return nil}
-        let seen=previous==elapsed-1
+        let before=previous.flatMap{(1...Self.late).contains(elapsed-$0) ? $0:nil}
         func due(_ period:Int,_ from:Int,_ back:Int?)->Bool {
             if let back {return ClockSnooze.due(back,at:elapsed)}
-            let passed=ClockBreakStart.passed(elapsed,since:from)
-            return seen && passed>0 && passed%period==0
+            guard let before else{return false}
+            return ClockBreakStart.passed(elapsed,since:from)/period>ClockBreakStart.passed(before,since:from)/period
         }
         guard let all=ClockBreakReminder(eye:shown?.eye == true || due(eyes,from.eye,snooze.eye),
                                          stand:shown?.stand == true || due(stand,from.stand,snooze.stand)),
               all != shown else{return nil}
         reminder=all
         let combined=studyBreak()
-        sound=soundEnabled && seen && !combined
+        sound=soundEnabled && before != nil && !combined
     }
 }

@@ -62,6 +62,8 @@ struct ClockLaps {
         }
         return result
     }
+    /// Excel takes the letters of the first line for another alphabet without the mark in front.
+    var file:Data {Data("\u{FEFF}".utf8)+Data(csv.utf8)}
 }
 
 extension ClockTile {
@@ -74,8 +76,7 @@ extension ClockTile {
 
     func resetRun() {
         guard live else{return}
-        lastStep=nil
-        reminder=nil
+        tile.breakReminder=nil
         guard let past=tile.resetClockRun(),tile.kind == .stopwatch else{return}
         notice = .undo(orbitText("Kronometre sıfırlandı","Stopwatch reset")) {tile.restoreClockRun(past)}
     }
@@ -98,7 +99,7 @@ extension ClockTile {
         panel.nameFieldStringValue=orbitText("Turlar.csv","Laps.csv")
         panel.allowedContentTypes=[.commaSeparatedText]
         guard panel.runInFront() == .OK,let url=panel.url else{return}
-        do {try laps.csv.write(to:url,atomically:true,encoding:.utf8)}
+        do {try laps.file.write(to:url,options:.atomic)}
         catch {exportError=orbitText("Turlar kaydedilemedi. Başka bir klasör seç.","Couldn’t save laps. Choose another folder.")}
     }
 
@@ -233,7 +234,7 @@ extension ClockTile {
     }
     private func nextPhase() {
         guard live else{return}
-        if tile.advancePomodoro() {lastStep=nil}
+        tile.advancePomodoro()
     }
 
     func pomodoro(_ now:Date)->some View {

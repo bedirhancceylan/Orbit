@@ -13,7 +13,6 @@ struct StarCard: View {
     @State private var motion = ClockStarMotion()
     @State private var flight = StarFlight()
     @State private var flying = false
-    @State private var restored = false
     @State private var saving = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// The sky is pressed.
     @State private var down = false
@@ -47,9 +46,10 @@ struct StarCard: View {
             if inside { fly() }
         }
         .onAppear {
-            guard live, !restored else { return }
-            if tile.options["pause"] == "1" { tile.motionPaused = true }
-            restored = true
+            // The first versions kept the pause in the layout. It counts once, or no click could ever end it for good.
+            guard live, let paused = tile.options["pause"] else { return }
+            tile.options["pause"] = nil
+            if paused == "1" { tile.motionPaused = true }
         }
         .onChange(of: held, initial: true) { _, held in if live { tile.motionAvailable = !held } }
         .onChange(of: running, initial: true) { _, running in motion.setRunning(running, at: .now) }
