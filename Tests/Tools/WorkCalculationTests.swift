@@ -175,6 +175,9 @@ final class WorkCalculationTests:XCTestCase {
         XCTAssertEqual(WorkConverter.plate(gallon),118)
         OrbitLanguage.english=true
         XCTAssertEqual(WorkConverter.sentence("x",metre,nil,foot),"Enter a valid number.")
+        // A short unit reads well after one and after many.
+        let day=WorkUnit.sets[6].1[3],week=WorkUnit.sets[6].1[4]
+        XCTAssertEqual(WorkConverter.sentence("7",day,WorkConversion(day.convert(7,to:week),format:en),week),"7 d = 1 wk")
     }
 
     func testALongNumberAsksForASmallerSizeAndStaysReadable() {

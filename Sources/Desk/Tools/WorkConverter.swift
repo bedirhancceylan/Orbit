@@ -35,7 +35,7 @@ struct WorkUnit {
 extension WorkUnit {
     var title:String {
         let en=["inç":"in","mil":"mi","ton":"t","km/sa":"km/h","gal (ABD)":"US gal","dk":"min",
-                "saat":"h","gün":"days","hafta":"weeks","oran":"ratio"]
+                "saat":"h","gün":"d","hafta":"wk","oran":"ratio"]
         return orbitText(name,en[name] ?? name)
     }
     static func groupTitle(_ index:Int)->String {
