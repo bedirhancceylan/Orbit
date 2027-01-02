@@ -43,6 +43,65 @@ final class WorkRevenueTests:XCTestCase {
         XCTAssertEqual(try LocalRevenue.read("amount\n1.234").group("—").net,Decimal(string:"1.234"))
     }
 
+    /// Small letters made from TARİH are not the word tarih. The currencies were added up then.
+    func testHeadingsInTurkishCapitalsKeepTheCurrenciesApart()throws {
+        var cal=Calendar(identifier:.gregorian)
+        cal.timeZone=try XCTUnwrap(TimeZone(identifier:"Europe/Istanbul"))
+        for head in ["TARİH;PARA BİRİMİ;TUTAR","TARIH;PARA BIRIMI;TUTAR","Tarih;DÖVİZ;Tutar","tarih;para_birimi;tutar"] {
+            let data=try LocalRevenue.read(head+"\n2026-12-03;TRY;40\n2026-12-04;EUR;41",calendar:cal)
+            XCTAssertEqual(data.currencies,["EUR","TRY"],head)
+            XCTAssertEqual(data.group("TRY").net,40,head)
+            XCTAssertEqual(data.entries.first?.date,cal.date(from:.init(year:2026,month:12,day:3)),head)
+        }
+    }
+    func testTheMarkOfUTF8MayStandBeforeAQuotedHeading()throws {
+        for text in ["\u{feff}\"date\",\"currency\",\"amount\"\n\"2026-12-03\",\"TRY\",\"40\"","\u{feff}date,currency,amount\n2026-12-03,TRY,40"] {
+            let data=try LocalRevenue.read(text)
+            XCTAssertEqual(data.group("TRY").net,40)
+            XCTAssertNotNil(data.entries.first?.date)
+        }
+    }
+    func testADayIsReadInEveryFormThatHasOneMeaning()throws {
+        let cal=try istanbul()
+        func day(_ text:String)throws->Date? {try LocalRevenue.read("date;amount\n\(text);5",calendar:cal).entries.first?.date}
+        let morning=try XCTUnwrap(cal.date(from:.init(year:2026,month:12,day:3))),noon=morning+(14*60+5)*60
+        for text in ["2026-12-03","03.12.2026","3.12.2026"] {XCTAssertEqual(try day(text),morning,text)}
+        for text in ["2026-12-03 14:05","2026-12-03T14:05","2026-12-03T14:05:00","2026-12-03 14:05:00","3.12.2026 14:05"] {XCTAssertEqual(try day(text),noon,text)}
+        XCTAssertEqual(try day("2026-12-03 14:05:30"),noon+30)
+        // Day and month could change places, or nobody knows the century. The reason is said.
+        for text in ["03/12/2026","12/31/2026","03.12.26","26-12-03","2026-02-31","2026-13-01","2026-12-03 25:00","2026-12-03 14","soon"] {
+            XCTAssertThrowsError(try day(text),text) {error in
+                guard case LocalReadError.badDate(2)=error else {return XCTFail("\(text): \(error)")}
+            }
+        }
+        let mixed=try LocalRevenue.read("date,amount\n03/12/2026,5\n2026-12-03,7",calendar:cal)
+        XCTAssertEqual(mixed.firstIssue,2)
+        XCTAssertTrue(mixed.dateIssue)
+        XCTAssertFalse(try LocalRevenue.read("date,amount\n2026-12-03,bad\n03/12/2026,7\n2026-12-03,7",calendar:cal).dateIssue)
+    }
+    /// The clocks go on at midnight there. The money of that day was missing.
+    func testADayWithoutAMidnightCounts()throws {
+        for (zone,text) in [("America/Santiago","2026-09-06"),("America/Santiago","2026-09-06 00:00:00"),("Africa/Cairo","2026-04-24"),("America/Havana","2026-03-08")] {
+            var cal=Calendar(identifier:.gregorian)
+            cal.timeZone=try XCTUnwrap(TimeZone(identifier:zone))
+            let data=try LocalRevenue.read("date,amount\n\(text),5",calendar:cal),date=try XCTUnwrap(data.entries.first?.date)
+            XCTAssertEqual(data.skipped,0,zone)
+            XCTAssertEqual(date,cal.startOfDay(for:date),zone)
+            XCTAssertEqual(cal.component(.day,from:date),Int(text.prefix(10).suffix(2)),zone)
+        }
+    }
+    /// The empty date of a program is no day of a sale. Its money stays in the sum and counts as undated.
+    func testAPlaceholderDateCountsAsUndated()throws {
+        let cal=try istanbul()
+        for text in ["0001-01-01","0001-01-01 00:00:00","0001-01-01T00:00:00Z","0202-12-03","1899-12-30","9999-12-31"] {
+            let data=try LocalRevenue.read("date,amount\n\(text),5\n2026-12-03,7\n2026-12-04,1",calendar:cal)
+            XCTAssertEqual(data.skipped,0,text)
+            XCTAssertEqual(data.group("—").net,13,text)
+            XCTAssertEqual(data.group("—").undated,1,text)
+            XCTAssertEqual(data.columns("—",calendar:cal)?.slots.count,2,text)
+        }
+    }
+
     func testS51S52OnlyTheChosenDateColumnSuppliesTheTimeZone() throws {
         var cal=Calendar(identifier:.gregorian)
         cal.timeZone=try XCTUnwrap(TimeZone(identifier:"Europe/Istanbul"))
