@@ -162,7 +162,7 @@ struct FocusHistory:View {
             Button(orbitText("Bugün","Today")) {store.showDay(nil)}.disabled(date==today)
             ForEach([-1,1],id:\.self) {delta in
                 Button {
-                    if let day=calendar.date(byAdding:.day,value:delta,to:date) {store.showDay(day)}
+                    store.showDay(calendar.day(delta,from:date))
                 } label:{
                     Image(systemName:delta<0 ? "chevron.left":"chevron.right")
                 }.disabled(delta>0 && date>=today)
@@ -179,7 +179,7 @@ struct FocusHistory:View {
         let total=totals.values.reduce(0,+)
         let now=store.now(),palette=store.palette()
         let first=page.dates.first ?? date
-        let spans=StudyPage.topics(store.report(),from:first,to:min(now,calendar.date(byAdding:.day,value:7,to:first) ?? now))
+        let spans=StudyPage.topics(store.report(),from:first,to:min(now,calendar.day(7,from:first)))
         let topics=totals.keys.filter{StudyTopic.named($0) != nil}.count
         return VStack(spacing:12) {
             HStack(alignment:.center) {
@@ -197,7 +197,7 @@ struct FocusHistory:View {
                 ForEach(Array(page.dates.enumerated()),id:\.element) {i,day in
                     let selected=day==date
                     let value=values[i]
-                    let end=min(now,calendar.date(byAdding:.day,value:1,to:day) ?? now)
+                    let end=min(now,calendar.day(1,from:day))
                     let parts=StudyPart.of(StudyPiece.pieces(spans,from:day,to:end),palette:palette)
                     Button {store.showDay(day)} label:{
                         VStack(spacing:6) {

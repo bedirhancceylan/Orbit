@@ -150,7 +150,8 @@ struct FocusArchive: Codable, Equatable {
     /// multiply the user's day or week. A 23- or 25-hour day stays intact.
     func totals(through date: Date, days:Int = 1, after boundary:Date? = nil) -> [String:Double] {
         let cal = calendar
-        guard (1...7).contains(days), let start = cal.date(byAdding:.day,value:1-days,to:cal.startOfDay(for:date)) else { return [:] }
+        guard (1...7).contains(days) else { return [:] }
+        let start = cal.day(1-days,from:cal.startOfDay(for:date))
         return totals(from:max(start,boundary ?? start),through:date)
     }
 

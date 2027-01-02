@@ -133,8 +133,10 @@ final class TopicHistoryTests: XCTestCase {
 
     func testHistoricalDaysUseCalendarBoundariesOnBothDSTTransitions() throws {
         let clock = TopicClock(), store = clock.store()
-        store.archive.timeZone = "America/New_York"
-        for (stamp, hours) in [("2026-03-08T05:00:00Z", 23), ("2026-11-01T04:00:00Z", 25)] {
+        for (zone, stamp, hours) in [("America/New_York", "2026-03-08T05:00:00Z", 23), ("America/New_York", "2026-11-01T04:00:00Z", 25),
+                                     ("Africa/Cairo", "2026-04-23T22:00:00Z", 23), ("Africa/Cairo", "2026-10-28T21:00:00Z", 25),
+                                     ("America/Santiago", "2026-09-06T04:00:00Z", 23)] {
+            store.archive = FocusArchive(timeZone: zone)
             let start = try XCTUnwrap(ISO8601DateFormatter().date(from: stamp))
             let end = start + Double(hours * 3600)
             let row = FocusEntry(id: UUID(), widget: UUID(), label: "Tarih", started: start - 2,
@@ -143,6 +145,33 @@ final class TopicHistoryTests: XCTestCase {
             XCTAssertTrue(store.archive.complete(row))
             XCTAssertEqual(store.day(start), ["Tarih": 8], stamp)
             XCTAssertEqual(store.day(end), ["Tarih": 7], stamp)
+        }
+    }
+
+    /// In Cairo 24 April 2026 began at one o'clock. On that day and six days later every other day looked
+    /// empty, and the day itself was missing one week later.
+    func testADayWithoutMidnightHidesNoOtherDay() throws {
+        for (zone, stamp) in [("Africa/Cairo", "2026-04-24T12:00:00Z"), ("America/Santiago", "2026-09-06T12:00:00Z")] {
+            let noon = try XCTUnwrap(ISO8601DateFormatter().date(from: stamp)), store = FocusStore()
+            var archive = FocusArchive(timeZone: zone)
+            for offset in -14...15 {
+                let start = noon + Double(offset) * 86400
+                XCTAssertTrue(archive.complete(.init(id: UUID(), widget: UUID(), label: "CS", started: start, spans: [.init(start: start, end: start + 600)])))
+            }
+            store.archive = archive
+            for today in 0...15 {
+                let now = noon + Double(today) * 86400 + 3600
+                store.now = { now }
+                store.weekPage = nil
+                for back in 0...14 {
+                    let day = now - Double(back) * 86400
+                    XCTAssertEqual(store.day(day), ["CS": 600], "\(zone), day \(today), \(back) back")
+                    XCTAssertEqual(store.entries(on: day).count, 1)
+                }
+                XCTAssertEqual(archive.totals(through: now, days: 7), ["CS": 4200])
+                let page = store.week(containing: now)
+                XCTAssertEqual(page.dates, page.dates.map(archive.calendar.startOfDay(for:)))
+            }
         }
     }
 
