@@ -45,6 +45,15 @@ final class WorkShelfTests:XCTestCase {
             XCTAssertEqual(mode.canAdvance,allowed)
         }
     }
+    /// Somebody turns to the next photo with the first click after another app, and the click also reads the folder again.
+    func testAListThatIsReadAgainKeepsThePhoto() {
+        let files=["/a.jpg","/b.jpg","/c.jpg"]
+        XCTAssertEqual(WorkFileIndex.place(of:"/b.jpg",in:files),1)
+        XCTAssertEqual(WorkFileIndex.place(of:"/b.jpg",in:["/0.jpg"]+files),2)
+        XCTAssertEqual(WorkFileIndex.place(of:"/gone.jpg",in:files),0)
+        XCTAssertEqual(WorkFileIndex.place(of:nil,in:files),0)
+        XCTAssertEqual(WorkFileIndex.place(of:"/b.jpg",in:[]),0)
+    }
     func testReadUndoPreservesQueryAndPosition() throws {
         let links=["https://example.test/a?v=1","https://example.test/a?v=2","https://example.test/b"]
         let removed=WorkReadingQueue.Removal(url:links[1],index:1)

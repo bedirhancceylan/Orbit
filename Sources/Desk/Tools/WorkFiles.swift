@@ -86,6 +86,8 @@ enum WorkFileIndex {
             return item.path
         }
     }
+    /// Where a photo stands in a list that was read again. One that has gone makes room for the first.
+    static func place(of photo:String?,in files:[String])->Int {files.firstIndex{$0==photo} ?? 0}
     static func thumbnail(_ file:String)->CGImage? {
         let url=URL(fileURLWithPath:file)
         guard file.hasPrefix("/"),let values=try? url.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey]),

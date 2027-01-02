@@ -24,6 +24,8 @@ struct WorkPhotos:View {
     @State private var paths:[String]
     @State private var current:Int
     @State private var selected:String?
+    /// The source whose photos are in the list.
+    @State private var listed:String?
     @State private var photo:CGImage?
     /// The last photo stays until the next one is read, so nothing flashes between the two.
     @State private var former:CGImage?
@@ -140,15 +142,20 @@ struct WorkPhotos:View {
         .task(id:load) {
             guard !tile.isPreview else{return}
             let key=load
-            clear()
+            // A visit reads the same source again. Its photo stays meanwhile, and so does the one that the click asked for.
+            if !key.live || key.source != listed {clear()}
             guard key.live,!key.source.isEmpty else{state = .unselected;return}
-            state = .loading
+            if paths.isEmpty {state = .loading}
             guard let files=await Self.lists.readWhenBack(key.source,late:{if key==load {lose(key.source)}},empty:{$0==nil}),
                   !Task.isCancelled,key==load else{return}
-            guard let files else{state = .failed;return}
+            guard let files else{clear();state = .failed;return}
+            let place=WorkFileIndex.place(of:path ?? selected,in:files)
+            listed=key.source
             paths=files
-            current=files.firstIndex(where:{$0==selected}) ?? 0
-            if files.isEmpty {state = .empty}
+            current=place
+            if files.isEmpty {clear();state = .empty}
+            // The photo can have been lost with its disk, while nothing about its place has changed.
+            if photo==nil {attempt += 1}
         }
         .task(id:Selection(load:load,path:path,attempt:attempt)) {
             let key=load
