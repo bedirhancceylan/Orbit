@@ -44,6 +44,7 @@ struct Record: Codable, Equatable {
     var paused=false
     var available:Bool?
     var covered=false
+    var reminder:ClockBreakReminder?
 }
 
 final class Tile: ObservableObject, Identifiable {
@@ -156,6 +157,29 @@ final class Tile: ObservableObject, Identifiable {
         guard let old = previousPhase, old.anchor == anchor, cycle.step == old.step + 1,
               cycle.length - cycle.remaining < 5, phaseTone != .silent else { return nil }
         return phaseTone
+    }
+    private var previousBreak: (anchor: Double, second: Int)?
+    /// The break that is due. Every view of the card shows it, and one answer ends it for all of them.
+    var breakReminder: ClockBreakReminder? {
+        get {motion.reminder}
+        set {if motion.reminder != newValue {motion.reminder=newValue}}
+    }
+    /// Advanced by the host like the phase above. While nobody can be at the Mac no second counts, so an interval
+    /// that ends during sleep, behind the lock or in another session is not made up for.
+    func breakAlarm(at now: Date, idle: Bool, studyBreak: @autoclosure () -> Bool) -> Tone? {
+        let run = ClockRun(options)
+        guard kind == .breaks, !idle, let anchor = run.anchor else {
+            previousBreak = nil
+            return nil
+        }
+        let second = run.seconds(now), before = previousBreak?.anchor == anchor ? previousBreak?.second : nil
+        previousBreak = (anchor,second)
+        guard let cue = ClockBreakCue(previous: before, elapsed: second, eyes: ClockBreakStart.period(options,"eyes",20),
+                                      stand: ClockBreakStart.period(options,"stand",50), active: true, from: ClockBreakStart(options),
+                                      snooze: ClockSnooze(options), shown: breakReminder, soundEnabled: options["sound"] != "0",
+                                      studyBreak: studyBreak()) else { return nil }
+        breakReminder = cue.reminder
+        return cue.sound ? .tink : nil
     }
     private var sound: NSSound?
     private var lastChime = Date.distantPast

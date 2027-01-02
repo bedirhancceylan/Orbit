@@ -103,6 +103,13 @@ enum ClockMath {
     /// The start of this second.
     static func second(_ date: Date) -> Date { Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)) }
 
+    /// Seconds until the next whole second or minute. Nil once the end is reached.
+    static func wait(_ now: Date, period: Int, until end: Date?) -> TimeInterval? {
+        if let end, now >= end { return nil }
+        let step = Double(period)
+        return max(0.005, step - now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: step))
+    }
+
     static func timestamp(_ raw: String?) -> TimeInterval? {
         guard let raw, let stamp = Double(raw),
               (-62_135_596_800...253_402_300_799).contains(stamp) else { return nil }

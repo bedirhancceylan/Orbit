@@ -21,9 +21,10 @@ extension ClockBreath {
 extension ClockTile {
     func breaks(_ now:Date)->some View {
         let elapsed=run.seconds(now)
-        let eyes=min(120,max(1,int("eyes",20)))*60
-        let stand=min(120,max(1,int("stand",50)))*60
+        let eyes=ClockBreakStart.period(tile.options,"eyes",20)
+        let stand=ClockBreakStart.period(tile.options,"stand",50)
         let snooze=ClockSnooze(tile.options),from=ClockBreakStart(tile.options)
+        let reminder=showOptions && settingsFirst ? nil:tile.breakReminder
         // One container for both, so the watch on the seconds goes on when a reminder comes.
         return Arriving(ready:true) {arrival in
             ZStack {
@@ -32,11 +33,11 @@ extension ClockTile {
                         guard live else{return}
                         // Read the time again. The last drawn second can be old.
                         ClockBreakStart.take(reminder,at:run.seconds(.now),&tile.options)
-                        self.reminder=nil
+                        tile.breakReminder=nil
                     },postpone:{
                         guard live else{return}
                         ClockSnooze.postpone(reminder,at:run.seconds(.now),&tile.options)
-                        self.reminder=nil
+                        tile.breakReminder=nil
                     }) {breakControls}.transition(AnyTransition.offset(y:8).combined(with:.opacity))
                 } else {
                     BreakFace(eye:ClockBreakWait(elapsed:elapsed,period:eyes,from:from.eye,back:snooze.eye),
@@ -46,18 +47,9 @@ extension ClockTile {
             }.animation(CardLook.motion(.arrive,reduced:!moving),value:reminder == nil)
         }
         .overlay(alignment:.topLeading) {BreakTaken(from:from,still:!moving)}
-        .onChange(of:visible){_,_ in lastStep=nil}
-        .onChange(of:run.running){_,_ in lastStep=nil}
-        .onChange(of:elapsed,initial:true) {_,current in
-            defer {lastStep=current}
-            guard live,visible,run.running,!showOptions,
-                  let desk=tile.desktop,!desk.isDesktopIdle,
-                  let cue=ClockBreakCue(previous:lastStep,elapsed:current,eyes:eyes,stand:stand,
-                       active:true,from:from,snooze:snooze,shown:reminder,soundEnabled:int("sound",1)==1,
-                       studyBreak:desk.focus.hasRunningStudyBreak) else{return}
-            reminder=cue.reminder
-            if cue.sound {NSSound(named:"Tink")?.play()}
-        }
+        // The desktop watches the intervals of every card, seen or not. A card that is seen asks with its own second,
+        // so the reminder stands there in the moment in which the time runs out.
+        .onChange(of:elapsed,initial:true) {_,_ in if live {tile.desktop?.refreshBreaks()}}
     }
 
     /// Starting is the one thing done every day. Starting over and the intervals are rare.
@@ -65,7 +57,10 @@ extension ClockTile {
         HStack(spacing:6) {
             startButton(C.mint)
             WorkMenu(orbitText("Seçenekler","Options"),[
-                WorkCommand(orbitText("Mola aralıkları…","Break intervals…"),"slider.horizontal.3") {showOptions=true},
+                WorkCommand(orbitText("Mola aralıkları…","Break intervals…"),"slider.horizontal.3") {
+                    settingsFirst=tile.breakReminder==nil
+                    showOptions=true
+                },
                 WorkCommand(orbitText("Sıfırla","Reset"),"arrow.counterclockwise",enabled:run.running || run.offset>0,action:resetRun)
             ]).popover(isPresented:$showOptions) {
                 VStack(alignment:.leading,spacing:13) {
@@ -115,11 +110,12 @@ extension ClockTile {
             recordBreathing(breathStart,seconds:duration)
             if visible && live && int("sound",1)==1 {NSSound(named:"Glass")?.play()}
         }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.willSleepNotification)) {_ in
-            if let breathStart {
-                recordBreathing(breathStart,seconds:min(duration,Int(Date.now.timeIntervalSince(breathStart))))
-            }
-        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.willSleepNotification)) {_ in endBreathing(duration)}
+        // A card that is hidden or a Hub that closes takes the session with it.
+        .onDisappear {endBreathing(duration)}
+    }
+    private func endBreathing(_ length:Int) {
+        if let breathStart {recordBreathing(breathStart,seconds:min(length,Int(Date.now.timeIntervalSince(breathStart))))}
     }
 
     /// `count` is nil while nobody breathes with it.
@@ -144,8 +140,8 @@ extension ClockTile {
         let running=breathStart != nil
         button(running ? "stop.fill":"play.fill",running ? orbitText("Bitir","Stop"):orbitText("Başlat","Start"),color:C.black,fill:C.ice) {
             guard live else{return}
-            if let breathStart {
-                recordBreathing(breathStart,seconds:min(length,Int(Date.now.timeIntervalSince(breathStart))))
+            if breathStart != nil {
+                endBreathing(length)
             } else {
                 // The words change on whole seconds and the ring has to turn with them.
                 self.breathStart=ClockMath.second(.now)

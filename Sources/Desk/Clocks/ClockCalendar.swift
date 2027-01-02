@@ -14,6 +14,15 @@ struct ClockMonth {
             return calendar.date(byAdding:.day,value:index-lead,to:month)
         }
     }
+    /// A new day begins. Today goes on with it, a day that somebody chose stays.
+    static func chosen(_ day:Date,from old:Date,to now:Date,_ calendar:Calendar)->Date {
+        calendar.isDate(day,inSameDayAs:old) ? now:day
+    }
+    /// The present month goes on as well. Another one that is open stays open.
+    static func offset(_ offset:Int,from old:Date,to now:Date,_ calendar:Calendar)->Int {
+        guard offset != 0,let a=calendar.dateInterval(of:.month,for:old)?.start,let b=calendar.dateInterval(of:.month,for:now)?.start else{return offset}
+        return offset-(calendar.dateComponents([.month],from:a,to:b).month ?? 0)
+    }
 }
 
 /// A month, the day that was chosen in it and the note of that day.
@@ -47,6 +56,11 @@ struct ClockMonthFace:View {
                 Spacer(minLength:0)
                 footer.frame(height:32)
             }.padding(.top,-3).frame(height:280).padding(.horizontal,4)
+        }
+        // The card lies on the desktop for weeks. Without this its note would belong to the day on which it came there.
+        .onChange(of:calendar.startOfDay(for:now)) {old,_ in
+            selected=ClockMonth.chosen(selected,from:old,to:now,calendar)
+            offset=ClockMonth.offset(offset,from:old,to:now,calendar)
         }
     }
 

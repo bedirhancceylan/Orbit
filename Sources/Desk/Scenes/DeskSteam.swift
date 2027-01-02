@@ -33,7 +33,7 @@ private struct VapourLayer: NSViewRepresentable {
     func updateNSView(_ view: SteamHost, context: Context) { view.wind(breeze) }
 }
 
-private final class SteamHost: NSView {
+final class SteamHost: NSView {
     private let plume = CALayer()
     private var breeze = 0.0
     override var isFlipped: Bool { true }
@@ -44,6 +44,8 @@ private final class SteamHost: NSView {
     // Core Animation then advances the mask without waking SwiftUI for each frame.
     private static let cycle: Double = 10
     private static let fps: Double = 20
+    /// Both motions share it. Without a limit the Mac would draw the blurred steam as often as the display can show it.
+    private static let pace = CAFrameRateRange(minimum: 15, maximum: Float(fps), preferred: Float(fps))
     private static let keys: [[CGPath]] = (0..<3).map { i in
         (0..<Int(cycle * fps)).map { k in
             let t = Double(k) / fps
@@ -108,6 +110,7 @@ private final class SteamHost: NSView {
             move.isRemovedOnCompletion = false
             move.values = keys
             move.calculationMode = .discrete
+            move.preferredFrameRateRange = Self.pace
             shape.add(move, forKey: "steam")
         }
         let glint = CAShapeLayer()
@@ -127,6 +130,7 @@ private final class SteamHost: NSView {
         sway.autoreverses = true
         sway.repeatCount = .infinity
         sway.isRemovedOnCompletion = false
+        sway.preferredFrameRateRange = Self.pace
         sway.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         layer?.addSublayer(glint)
         glint.add(sway, forKey: "glint")

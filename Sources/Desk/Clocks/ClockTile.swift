@@ -10,8 +10,8 @@ struct ClockTile: View {
     @State var showOptions=false
     @State var monthDelta=0
     @State var selectedDay=Date.now
-    @State var lastStep:Int?
-    @State var reminder:ClockBreakReminder?
+    /// The break intervals were opened before a reminder came. It waits behind them, or their button would go away.
+    @State var settingsFirst=false
     @State var exportError:String?
     @State var breathStart:Date?
     /// Stands in the place of the header while something can come back.
@@ -36,7 +36,8 @@ struct ClockTile: View {
     }
     var body:some View {
         let room=tile.kind.widgetSize.content
-        return ClockPulse(period:visible && instant==nil && !tile.isPreview ? cadence:nil,instant:instant){date in
+        let end=tile.kind == .countdown ? ClockMath.timestamp(tile.options["target"]).map(Date.init(timeIntervalSince1970:)):nil
+        return ClockPulse(period:visible && instant==nil && !tile.isPreview ? cadence:nil,end:end,instant:instant){date in
             face(date)
         }
         .frame(width:room.width,height:room.height)
@@ -108,7 +109,8 @@ struct ClockTile: View {
     var twelveHour:Bool {OrbitFormat.current.usesTwelveHour(tile.options["12h"])}
     var civilCalendar:Calendar {
         var calendar=Calendar(identifier:.gregorian)
-        calendar.locale=locale
+        // The weekend belongs to the region and not to the language, like the first day of the week.
+        calendar.locale=OrbitFormat.current.numberLocale
         calendar.firstWeekday=OrbitFormat.current.firstWeekday
         calendar.timeZone = .autoupdatingCurrent
         return calendar
@@ -125,11 +127,13 @@ struct ClockTile: View {
 // inside the small moving graphics, never as a minute or second timer.
 private struct ClockPulse<Content:View>:View {
     let period:Int?
+    /// Nothing changes any more from this moment on.
+    let end:Date?
     let instant:Date?
     @ViewBuilder let content:(Date)->Content
     @State private var tick=Date.now
     @State private var alignment=UUID()
-    private struct Pulse:Equatable {let id:UUID;let period:Int?}
+    private struct Pulse:Equatable {let id:UUID;let period:Int?;let end:Date?}
     private func reload() {
         guard period != nil else{return}
         tick = .now
@@ -147,13 +151,12 @@ private struct ClockPulse<Content:View>:View {
         .onReceive(NotificationCenter.default.publisher(for:.NSSystemTimeZoneDidChange)) {_ in reload()}
         .onReceive(NotificationCenter.default.publisher(for:.NSCalendarDayChanged)) {_ in reload()}
         .onReceive(NotificationCenter.default.publisher(for:.NSSystemClockDidChange)) {_ in reload()}
-        .task(id:Pulse(id:alignment,period:period)) {
+        .task(id:Pulse(id:alignment,period:period,end:end)) {
             guard let period else{return}
             while !Task.isCancelled {
                 tick = .now
-                let value=tick.timeIntervalSinceReferenceDate
-                let delay=Double(period)-value.truncatingRemainder(dividingBy:Double(period))
-                do {try await Task.sleep(for:.seconds(max(0.005,delay)))} catch{return}
+                guard let wait=ClockMath.wait(tick,period:period,until:end) else{return}
+                do {try await Task.sleep(for:.seconds(wait))} catch{return}
             }
         }
     }
