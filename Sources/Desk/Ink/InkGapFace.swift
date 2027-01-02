@@ -486,6 +486,7 @@ struct InkGapFace:View {
                 if !tile.timer.paused {decision=nil}
                 if finished {changed=false}
             }
+            .onAppear(perform:askAgain)
             // The last minute passed or the task was finished elsewhere.
             .onChange(of:picking && tasks.isEmpty) {_,gone in if gone {picking=false}}
             .onChange(of:tile.options["interrupted"]) { _,value in
@@ -711,8 +712,8 @@ struct InkGapFace:View {
                 minor(orbitText("Vazgeç","Cancel"),width:70) {cancel(decision)}
                     .keyboardShortcut(.cancelAction).focused($ending,equals:.cancel)
                 primary(GapOutcome.confirm(decision.elapsed)) {
-                    _=desk.confirmEndGap(tile,request:decision)
-                    self.decision=nil
+                    // After a correction in the history it asks again and names the new time.
+                    self.decision=desk.confirmEndGap(tile,request:decision) ? nil:desk.beginEndingGap(tile)
                     refresh()
                 }.keyboardShortcut(.defaultAction)
             } else if naming,ready || nameable {
@@ -792,6 +793,10 @@ struct InkGapFace:View {
             desk.revealInkFocus(target)
             refresh()
         }.help(blocker.hint).accessibilityHint(blocker.hint)
+    }
+    /// A hidden card loses its view but not the open question. No other button works until it is answered.
+    private func askAgain() {
+        if let asked=desk.focus.gapDecisions[tile.id],asked.id==tile.timer.runID {decision=asked}
     }
     private func cancel(_ request:GapEndRequest) {
         changed = !desk.cancelEndGap(tile,request:request)

@@ -128,7 +128,7 @@ extension Desktop {
         }
         if let tile = widgetSession {
             let name = tile.inkDesign == .gap ? tile.gapTopic(at: now) : StudyTopic.named(tile.label), left = tile.timer.remaining(at: now)
-            feed.session = .init(topic: topic(name), ends: tile.timer.running ? now + left : nil, left: left, total: Double(tile.timer.activeDuration),
+            feed.session = .init(topic: topic(name), ends: tile.timer.running ? now + left : nil, left: left, total: tile.sessionTarget,
                                  check: tile.timer.paused && tile.inkDesign == .gap && needsGapReview(tile, at: now) ? true : nil)
         } else if let nova = widgetNova, let name = nova.gapTopic(at: now) {
             // A plain start continues with this topic, so the button says so.

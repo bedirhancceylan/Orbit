@@ -440,7 +440,7 @@ final class FocusStore: ObservableObject {
         }
         if restoring, tile.isStudyMode, tile.timer.running {
             let saved = tile.timer.runID.flatMap { archive.sessions[$0]?.seconds } ?? 0
-            let target=tile.gapRun?.target ?? Double(tile.timer.activeDuration)
+            let target=tile.sessionTarget
             let left = tile.studyBreak ? Double(tile.options["breakRemaining"] ?? "") ?? Double(tile.timer.activeDuration) : target - saved
             tile.timer.checkpoint(remaining:max(0.001,left))
             tile.options["interrupted"] = "1"
@@ -606,7 +606,7 @@ final class FocusStore: ObservableObject {
         let available=row.seconds+max(0,now().timeIntervalSince(end))
         var limit=DurationText.limit
         if let tile=suspended[id]?.tile,tile.timer.runID==id,tile.timer.paused {
-            limit=min(limit,tile.timer.activeDuration-1)
+            limit=min(limit,Int(tile.sessionTarget.rounded(.up))-1)
         }
         return Int(min(Double(limit),available))
     }
@@ -672,7 +672,7 @@ final class FocusStore: ObservableObject {
         let instant=now()
         guard edited.sessions[id]?.spans.allSatisfy({$0.end<=instant})==true else {return false}
         if let tile = suspended[id]?.tile, tile.timer.runID == id, tile.timer.paused {
-            tile.timer.checkpoint(remaining:Double(tile.timer.activeDuration-seconds))
+            tile.timer.checkpoint(remaining:tile.sessionTarget-Double(seconds))
             tile.label=StudyTopic.named(label) ?? ""
             tile.options["studyLabel"] = tile.label
         }
@@ -688,6 +688,8 @@ extension Notification.Name { static let orbitFocusCompleted = Notification.Name
 extension Tile {
     var isStudyMode: Bool { panel == .timer && options["orbitMode"] == "focus" }
     var studyBreak: Bool { isStudyMode && options["studyBreak"] == "1" }
+    /// Seconds that the session on the card is meant to last. Nova can go on with less than it started with.
+    var sessionTarget: Double { gapRun?.target ?? Double(timer.activeDuration) }
     var studyWork: Int { savedDuration("studyWork",3000) }
     var studyRest: Int { savedDuration("studyRest",600) }
     var studyLabel: String {
