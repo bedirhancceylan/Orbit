@@ -142,6 +142,27 @@ final class WorkCalculationTests:XCTestCase {
         XCTAssertEqual(WorkConversion(32,format:en)?.short,"32")
     }
 
+    /// The sign says that digits are left out. A Double that is a hair off its whole number leaves out none.
+    func testOnlyAResultWithMoreDigitsIsAboutRight() {
+        func shown(_ value:Double,_ from:String,_ to:String)->String? {
+            for (_,units) in WorkUnit.sets {
+                if let a=units.first(where:{$0.name==from}),let b=units.first(where:{$0.name==to}) {
+                    return WorkConversion(a.convert(value,to:b),format:en)?.short
+                }
+            }
+            return nil
+        }
+        XCTAssertEqual(shown(1,"mil","inç"),"63360")
+        XCTAssertEqual(shown(7,"mil","ft"),"36960")
+        XCTAssertEqual(shown(7,"%","ppm"),"70000")
+        XCTAssertEqual(shown(10,"%","ppm"),"100000")
+        XCTAssertEqual(shown(1,"mm","km"),"1E-6")
+        XCTAssertEqual(shown(1,"m","ft"),"≈ 3.281")
+        XCTAssertEqual(shown(1,"m","mil"),"≈ 6.21371E-4")
+        XCTAssertEqual(WorkConversion(1234567890123456,format:en)?.short,"≈ 1.23457E15")
+        XCTAssertEqual(WorkConversion(2e13,format:en)?.short,"2E13")
+    }
+
     /// The sentence carries every digit, and a number that cannot be read says what to do.
     @MainActor func testTheConverterSaysTheWholeResult() {
         let saved=OrbitLanguage.snapshot
