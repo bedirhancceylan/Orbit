@@ -63,6 +63,16 @@ struct FocusWeek {
 }
 
 extension FocusStore {
+    /// The day in the history window. Without a choice it is today, also after midnight.
+    var shownDay:Date {
+        let today=archive.calendar.startOfDay(for:now())
+        return min(today,historyDate ?? today)
+    }
+    /// Nil or today takes the choice back, whoever made it.
+    func showDay(_ date:Date?) {
+        let calendar=archive.calendar,today=calendar.startOfDay(for:now())
+        historyDate=date.map {calendar.startOfDay(for:$0)}.flatMap {$0<today ? $0:nil}
+    }
     func week(containing date:Date) -> FocusWeek {
         let calendar=archive.calendar, day=calendar.startOfDay(for:date), instant=now()
         if let page=weekPage,page.today==calendar.startOfDay(for:instant),page.dates.contains(day) {return page}

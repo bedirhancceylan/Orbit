@@ -274,6 +274,23 @@ extension TopicHistoryTests {
 }
 
 extension TopicHistoryTests {
+    /// The window was opened on an earlier day from the card. Today led back to that day.
+    func testTheHistoryWindowComesBackToToday() throws {
+        let clock=TopicClock(),store=clock.store(),cal=store.archive.calendar
+        let today=cal.startOfDay(for:clock.date),earlier=try XCTUnwrap(cal.date(byAdding:.day,value:-3,to:today))
+        XCTAssertEqual(store.shownDay,today)
+        store.showDay(earlier+15*3600)
+        XCTAssertEqual(store.shownDay,earlier)
+        store.showDay(nil)
+        XCTAssertEqual(store.shownDay,today)
+        store.showDay(earlier)
+        // A click on the bar of today says the same as the button.
+        store.showDay(clock.date)
+        XCTAssertEqual(store.shownDay,today)
+        clock.advance(86400)
+        XCTAssertEqual(store.shownDay,cal.startOfDay(for:clock.date),"An open window follows midnight")
+    }
+
     func testMetadataOnlyCorrectionPreservesSubsecondsAndNextTurn() throws {
         let clock=TopicClock(),store=clock.store(),tile=clock.timer()
         store.setTopic("Konu",for:tile)
