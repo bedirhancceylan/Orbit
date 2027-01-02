@@ -103,7 +103,8 @@ enum WorkMath {
                 let initial=normalized.count
                 while head==group {
                     if group.isWhitespace && (pos+1==chars.count || !chars[pos+1].isNumber) {break}
-                    guard (1...3).contains(initial) else{throw MathError.invalid}
+                    // No grouped number begins with a zero. 0.125 was meant with the other decimal separator, not as 125.
+                    guard (1...3).contains(initial),normalized.first != "0" else{throw MathError.invalid}
                     pos+=1
                     let part=digits()
                     guard part.count==3 else{throw MathError.invalid}

@@ -50,10 +50,10 @@ final class WorkCalculationTests:XCTestCase {
         XCTAssertEqual(try WorkMath.number("1.234",format:en),1.234)
         XCTAssertEqual(try WorkMath.number("  −1.234.567,8  ",format:tr),-1234567.8)
         XCTAssertEqual(try WorkMath.number("+1,234,567.8",format:en),1234567.8)
-        for value in ["1 2","12.34","1.234,","1234.567","1,23.000","1,234.50","₺12","10%"] {
+        for value in ["1 2","12.34","1.234,","1234.567","1,23.000","1,234.50","₺12","10%","0.125","-0.250","00.500","007.500"] {
             XCTAssertThrowsError(try WorkMath.number(value,format:tr),value)
         }
-        for value in ["12,34","1,234.","1,23,456","1,000,000,","1.2,00","1.234,50","$10"] {
+        for value in ["12,34","1,234.","1,23,456","1,000,000,","1.2,00","1.234,50","$10","0,125","-0,250"] {
             XCTAssertThrowsError(try WorkMath.number(value,format:en),value)
         }
         let regional=OrbitFormat(choice:.system,languages:["en-US"],region:Locale(identifier:"tr_TR"))
@@ -82,6 +82,7 @@ final class WorkCalculationTests:XCTestCase {
         XCTAssertEqual(try WorkColumnDraft("1,234.50\n-34.50",format:en).total,1200)
         XCTAssertNil(try WorkColumnDraft("1 2\n10+3",format:en).total)
         XCTAssertNil(try WorkColumnDraft("\n  \n",format:tr).total)
+        XCTAssertEqual(try WorkColumnDraft("0.125\n2",format:tr).unresolved,1,"Asked about and not added as 125")
         var none=try WorkColumnDraft("hatalı",format:tr)
         none.exclude(1)
         XCTAssertNil(none.total)
