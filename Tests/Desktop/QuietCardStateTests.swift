@@ -146,7 +146,7 @@ extension CardStateTests {
                                   every: (eyes, stand), elapsed: elapsed, running: running) { buttons }.padding(WidgetSize.inset))
             }
             func prompt(_ reminder: ClockBreakReminder) -> AnyView {
-                AnyView(BreakPrompt(title: reminder.title, take: {}, postpone: {}) { buttons }.padding(WidgetSize.inset).buttonStyle(ClockPressure()))
+                AnyView(BreakPrompt(title: reminder.title, take: {}, postpone: {}) { buttons }.padding(WidgetSize.inset).buttonStyle(CardPress(dims: true)))
             }
             var cells = [(String, AnyView)]()
             cells.append(("Before the start", face(0, running: false)))

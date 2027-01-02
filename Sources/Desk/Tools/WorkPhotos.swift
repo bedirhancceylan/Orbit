@@ -195,7 +195,7 @@ struct WorkPhotos:View {
     @ViewBuilder private var slow:some View {
         if photo==nil {
             ProgressView().controlSize(.small).padding(8).background(WorkInk.plate,in:Circle())
-                .modifier(WorkLate())
+                .lateSign()
         }
     }
     /// A share holds the read. A photo on this Mac can take long too, while it is downloaded, but it is not out of reach.
@@ -224,17 +224,5 @@ struct WorkPhotos:View {
         guard !paths.isEmpty else{return}
         way.side=asked ? CGFloat(delta):0
         current=(current+paths.count+delta)%paths.count
-    }
-}
-
-/// Appears after a moment, so a wait that is already over never shows.
-private struct WorkLate:ViewModifier {
-    @State private var late=false
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    func body(content:Content)->some View {
-        content.opacity(late ? 1:0).task {
-            do {try await Task.sleep(for:.seconds(0.4))} catch{return}
-            withAnimation(CardLook.motion(.change,reduced:reduced)) {late=true}
-        }
     }
 }

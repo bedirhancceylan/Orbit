@@ -40,7 +40,7 @@ struct RadarFace: View {
         let track = self.track
         if let index = track.shown(chosen) {
             Arriving(ready: true) { run in VStack(spacing: 0) {
-                picture(index).onHover { looking = $0 }.skyPart(run, 0, of: 3)
+                picture(index).onHover { looking = $0 }.arrives(run, 0, of: 3)
                 HStack(spacing: 8) {
                     clock(index).frame(maxWidth: .infinity, alignment: .leading)
                     if track.count > 1 {
@@ -48,8 +48,8 @@ struct RadarFace: View {
                         WorkButton(orbitText("Son görüntüye geç", "Go to latest frame"), symbol: "forward.end.fill", iconOnly: true, size: .regular) { select(track.last) }
                             .keyboardRest(index == track.last)
                     }
-                }.frame(height: 32).padding(.top, 6).skyPart(run, 1, of: 3)
-                timeline(index).padding(.top, 2).skyPart(run, 2, of: 3)
+                }.frame(height: 32).padding(.top, 6).arrives(run, 1, of: 3)
+                timeline(index).padding(.top, 2).arrives(run, 2, of: 3)
             } }
             .frame(width: Self.field.width)
             .background { if !preview { MeterVisibility(visible: $visible) } }

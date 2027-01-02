@@ -188,7 +188,7 @@ struct ReleaseNoticeView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Circle().fill(style.muted).frame(width: 4, height: 4).offset(y: -2).accessibilityHidden(true)
                     Text(entry.text).fixedSize(horizontal: false, vertical: true)
-                }.modifier(ShellWave(run: run, index: index, count: seen))
+                }.arrives(run, index, of: seen)
             }
         }.font(ShellStyle.note).frame(maxWidth: .infinity, alignment: .leading)
     }

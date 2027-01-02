@@ -492,7 +492,7 @@ struct BreakFace<Controls:View>:View {
             // A second moves the end of it by less than a point, so only another break lets it travel.
             WayBar(share:next.fraction,run:run).fill(C.ice).background(C.track,in:Capsule())
                 .animation(CardLook.travel(reduced:reduced),value:[next.length,eyeFirst ? 1:0]).frame(height:6).accessibilityHidden(true)
-            other(eyeFirst ? stand:eye).skyPart(run,1,of:2)
+            other(eyeFirst ? stand:eye).arrives(run,1,of:2)
         }.padding(.bottom,-4).frame(maxHeight:.infinity,alignment:.top).padding(CardLook.inset-WidgetSize.inset)
             .help(ClockBreakWait.every(eyeFirst ? every.eye:every.stand))
     }

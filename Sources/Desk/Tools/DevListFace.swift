@@ -166,12 +166,12 @@ private struct NewsFace: View {
                 ZStack {
                     lead(first.entry, layout).id(first.id)
                         .transition(.asymmetric(insertion: .offset(y: -12).combined(with: .opacity), removal: .opacity))
-                }.frame(height: layout.top).sourceArrival(run, 0, of: layout.rows + 1)
+                }.frame(height: layout.top).arrives(run, 0, of: layout.rows + 1)
             }
             if layout.rows > 0 {
                 DevListLine().padding(.vertical, 4)
                 WorkRows(items: Array(rows.dropFirst()), height: layout.row, visible: layout.rows, lined: true) { row in
-                    NewsRow(entry: row.entry, day: day(row.entry)) { open(row.entry) }.sourceArrival(run, row.place, of: layout.rows + 1)
+                    NewsRow(entry: row.entry, day: day(row.entry)) { open(row.entry) }.arrives(run, row.place, of: layout.rows + 1)
                 }
             }
         }.animation(CardLook.travel(reduced: still || reduced), value: entries)
@@ -183,7 +183,7 @@ private struct NewsFace: View {
         let face = headline(entry, layout).contentShape(Rectangle()).help(DevListFace.help(entry))
             .accessibilityElement(children: .ignore).accessibilityLabel(words)
         if entry.url == nil { face } else {
-            Button { open(entry) } label: { face }.buttonStyle(ClockPressure()).workHover($over)
+            Button { open(entry) } label: { face }.buttonStyle(CardPress(dims: true)).workHover($over)
                 .accessibilityHint(orbitText("Tarayıcıda aç", "Open in browser"))
         }
     }
@@ -220,7 +220,7 @@ private struct NewsRow: View {
 
     var body: some View {
         if entry.url == nil { line } else {
-            Button(action: open) { line }.buttonStyle(ClockPressure()).workHover($over).accessibilityHint(orbitText("Tarayıcıda aç", "Open in browser"))
+            Button(action: open) { line }.buttonStyle(CardPress(dims: true)).workHover($over).accessibilityHint(orbitText("Tarayıcıda aç", "Open in browser"))
         }
     }
     private var line: some View {
@@ -314,7 +314,7 @@ private struct RepositoryFace: View {
             let fresh = entry.stableID.map { added.contains($0) } ?? false
             WorkRow(title: entry.title, lines: 2, detail: entry.caption, fresh: fresh, height: layout.row, help: DevListFace.help(entry, fresh: fresh),
                     action: (orbitText("Tarayıcıda aç", "Open in browser"), { open(entry) })) { IssueMark(fresh: fresh) }
-                .truncationMode(.middle).sourceArrival(run, row.place + 1, of: layout.rows + 1)
+                .truncationMode(.middle).arrives(run, row.place + 1, of: layout.rows + 1)
         }.animation(CardLook.travel(reduced: still || reduced), value: state.entries)
     }
     @ViewBuilder private var rest: some View {
@@ -363,7 +363,7 @@ private struct PullsFace: View {
                 WorkRow(title: entry.title, lines: 2, detail: entry.caption, fresh: fresh, height: layout.row, help: DevListFace.help(entry, fresh: fresh),
                         action: (orbitText("Tarayıcıda aç", "Open in browser"), { open(entry) })) {
                     PullMark(draft: entry.draft, line: DevListLayout.branch(row.place, of: entries.count), height: layout.row)
-                }.truncationMode(.middle).sourceArrival(run, row.place + 1, of: layout.rows + 1)
+                }.truncationMode(.middle).arrives(run, row.place + 1, of: layout.rows + 1)
             }.animation(CardLook.travel(reduced: still || reduced), value: entries)
         }
     }

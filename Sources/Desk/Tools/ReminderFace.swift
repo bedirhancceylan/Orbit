@@ -44,13 +44,13 @@ struct ReminderFace: View {
         return Arriving(ready: true) { run in
             VStack(alignment: .leading, spacing: 0) {
                 header
-                stageText(stage).frame(height: layout.stage).workPart(run, 0, of: 5).padding(.vertical, ReminderLayout.gap)
+                stageText(stage).frame(height: layout.stage).arrives(run, 0, of: 5).padding(.vertical, ReminderLayout.gap)
                 // A second click on the same place must not meet the next question.
-                buttons(stage.item).frame(height: ReminderLayout.button).workPart(run, 1, of: 5).allowsHitTesting(!loading)
+                buttons(stage.item).frame(height: ReminderLayout.button).arrives(run, 1, of: 5).allowsHitTesting(!loading)
                 if layout.rows > 0 {
                     Rectangle().fill(WorkInk.track).frame(height: 1).padding(.top, 6).padding(.bottom, 7).accessibilityHidden(true)
                     WorkRows(items: stage.rows, height: ReminderLayout.row, visible: layout.rows) { item in
-                        row(item).workPart(run, 2 + (places.firstIndex(of: item.id) ?? 0), of: 5)
+                        row(item).arrives(run, 2 + (places.firstIndex(of: item.id) ?? 0), of: 5)
                     }.disabled(question != nil)
                 }
             }
@@ -149,7 +149,7 @@ struct ReminderFace: View {
     private var empty: some View {
         Arriving(ready: true) { run in
             WorkIntro(art: .symbol("checkmark.circle", WorkInk.mint), title: orbitText("Açık anımsatıcı yok", "No open reminders"), text: "", style: .answer,
-                      menu: [WorkCommand(orbitText("Yenile", "Refresh"), "arrow.clockwise", enabled: !loading) { act(.refresh) }, hide]).workPart(run, 0, of: 1)
+                      menu: [WorkCommand(orbitText("Yenile", "Refresh"), "arrow.clockwise", enabled: !loading) { act(.refresh) }, hide]).arrives(run, 0, of: 1)
         }
     }
     private var unreadable: some View {

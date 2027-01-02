@@ -266,7 +266,7 @@ struct SensorInputs: View {
         let shown = Array(Array(zip(keys, all))[first..<last])
         return VStack(spacing: 16) {
             ForEach(Array(shown.enumerated()), id: \.element.0) { index, row in
-                device(row.1, row.0, run).modifier(RowWave(run: run, index: index, count: shown.count))
+                device(row.1, row.0, run).arrives(run, index, of: shown.count)
                     .transition(.offset(x: PagePassage.room).combined(with: .opacity))
             }
         }.animation(CardLook.travel(reduced: reduced), value: keys)

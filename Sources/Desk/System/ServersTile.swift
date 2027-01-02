@@ -121,7 +121,7 @@ struct ServersFace: View {
                 if server.browsable, let url = server.url {
                     WorkButton(orbitText("Aç", "Open"), WorkInk.ice, symbol: "arrow.up.right", size: .regular, hint: Self.hint(url)) { open(server) }
                 }
-            }.sourceArrival(run, 0, of: 1)
+            }.arrives(run, 0, of: 1)
         } else {
             let slots = min(count, Self.most), gap: CGFloat = slots == 2 ? 16 : 12
             let width = (WidgetSize.width - 2 * CardLook.inset - gap * CGFloat(slots - 1)) / CGFloat(slots)
@@ -130,7 +130,7 @@ struct ServersFace: View {
                     ServerColumn(server: server, role: .figure, opens: server.browsable, open: open).frame(width: width)
                         .overlay(alignment: .leading) {
                             if server.id != servers.first?.id { Rectangle().fill(WorkInk.track).frame(width: 1).offset(x: -gap / 2) }
-                        }.sourceArrival(run, place, of: slots).transition(.scale(scale: 0.96).combined(with: .opacity))
+                        }.arrives(run, place, of: slots).transition(.scale(scale: 0.96).combined(with: .opacity))
                 }
             }
         }
@@ -154,7 +154,7 @@ private struct ServerColumn: View {
         if opens, let url = server.url {
             // The fill leaves four points of air around the words. The words keep their place.
             Button { open(server) } label: { words.padding(.vertical, 4).contentShape(Rectangle()) }
-                .buttonStyle(ClockPressure()).focused($focused).focusEffectDisabled().keyboardMark($ring, focused: focused)
+                .buttonStyle(CardPress(dims: true)).focused($focused).focusEffectDisabled().keyboardMark($ring, focused: focused)
                 .accessibilityLabel(server.spoken)
                 .workHover($over, inset: 4)
                 .overlay {

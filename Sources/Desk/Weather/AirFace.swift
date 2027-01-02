@@ -182,7 +182,7 @@ private struct AirRow: View {
             }
             .frame(width: AirScale.room, height: Self.height).contentShape(Rectangle())
         }
-        .buttonStyle(ClockPressure())
+        .buttonStyle(CardPress(dims: true))
         .background { if chosen { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(WorkInk.ice.opacity(0.12)).padding(.horizontal, -6) } }
         .workHover($over).workChange(chosen)
         .help(AirWords.spoken(series))

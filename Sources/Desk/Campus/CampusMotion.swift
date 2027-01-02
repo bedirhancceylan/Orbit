@@ -1,25 +1,8 @@
 import SwiftUI
 
-/// One part of a card that comes with a wave: it appears and rises a little. The lead is the first part.
-private struct PartArrival:ViewModifier,Animatable {
-    var run:Double
-    let index:Int
-    let count:Int
-    var animatableData:Double { get {run} set {run=newValue} }
-    func body(content:Content) -> some View {
-        let share=CardArrival.share(run,index,of:count)
-        content.opacity(share).offset(y:CGFloat(8*(1-share)))
-    }
-}
-
 extension EnvironmentValues {
     /// Where the arrival of a card stands, for a face that is drawn by a surface between both.
     @Entry var campusRun = 1.0
-}
-
-extension View {
-    /// `run` is where the arrival of the card stands.
-    func arrives(_ run:Double,_ index:Int,of count:Int) -> some View {modifier(PartArrival(run:run,index:index,count:count))}
 }
 
 /// Everything up to a share of the width, or the rest of it. As a mask it lets something draw itself from left to right.

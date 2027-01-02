@@ -123,7 +123,7 @@ struct WorkTrash: View {
 
     private var picture: some View {
         Button { open() } label: { TrashPicture(full: count.full ?? false, known: count.full != nil).frame(width: 104, height: 104).contentShape(Rectangle()) }
-            .buttonStyle(ClockPressure()).focusable(false).help(orbitText("Finder’da aç", "Open in Finder"))
+            .buttonStyle(CardPress(dims: true)).focusable(false).help(orbitText("Finder’da aç", "Open in Finder"))
             // The button beside it does the same and is read instead.
             .accessibilityHidden(true)
     }
@@ -188,7 +188,7 @@ struct WorkTrash: View {
             note(unopened, WorkInk.ember)
         } else if count.trouble == .refused {
             Button { allow() } label: { warning(orbitText("Finder izni kapalı", "Finder access is off")) }
-                .buttonStyle(ClockPressure()).help(orbitText("İzni aç", "Open Settings") + "\n" + age.help())
+                .buttonStyle(CardPress(dims: true)).help(orbitText("İzni aç", "Open Settings") + "\n" + age.help())
                 .accessibilityHint(orbitText("İzni aç", "Open Settings"))
         } else {
             TimelineView(.everyMinute) { now in

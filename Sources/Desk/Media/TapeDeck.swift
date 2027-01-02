@@ -267,7 +267,7 @@ struct TapeDeck: View {
     /// The two ends of the line in numbers, and between them what the line has to say.
     private func times(_ frame: TapeFrame, rejected: Bool, note: String?) -> some View {
         let quiet=TapeLabelLayout.quiet(scheme), notice=rejected ? PersonalMusicIssue.seekRejected.title:note
-        return HStack(spacing:CardLook.steps[1]) {
+        return HStack(spacing:8) {
             Text(frame.seconds.map(PlaybackPosition.clock) ?? "–:––").cardText(.note,quiet)
                 .accessibilityLabel(orbitText("Geçen süre","Elapsed"))
                 .accessibilityValue(frame.seconds.map(PlaybackPosition.clock) ?? orbitText("Bilinmiyor","Unknown"))

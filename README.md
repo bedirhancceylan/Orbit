@@ -25,24 +25,24 @@ Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve W
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/boslugum.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m114.webp" width="352" alt="Nova — Takviminde boş kalan süreyi gör ve o aralığa sığan bir tur başlat."></a><br>
+      <a href="Docs/Showcase/cards/boslugum.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m114.webp" width="352" alt="Nova · 52 dakika boş. 25 dakikalık tur ve CS 310 konusu seçili."></a><br>
       <strong><a href="Docs/Showcase/cards/boslugum.md">Nova</a></strong><br>
       Takviminde boş kalan süreyi gör ve o aralığa sığan bir tur başlat.
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/02-ders-odak.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m102.webp" width="352" alt="Ders Odak — Çiçek açtıkça odak turunun ne kadarını tamamladığını gör."></a><br>
+      <a href="Docs/Showcase/cards/02-ders-odak.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m102.webp" width="352" alt="Ders Odak · Serbest odak için 25 dakika. Başlat düğmesinin sağında yeşil bir çiçek var."></a><br>
       <strong><a href="Docs/Showcase/cards/02-ders-odak.md">Ders Odak</a></strong><br>
       Çiçek açtıkça odak turunun ne kadarını tamamladığını gör.
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/01-bugunun-ucu.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m101.webp" width="352" alt="Bugünün Üçü — Bugünkü üç önceliğinden birini seçip o işe bağlı bir odak turu başlat."></a><br>
+      <a href="Docs/Showcase/cards/01-bugunun-ucu.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m101.webp" width="352" alt="Bugünün Üçü · Raporu yaz ve Problem seti açık. Notları düzenle tamamlandı."></a><br>
       <strong><a href="Docs/Showcase/cards/01-bugunun-ucu.md">Bugünün Üçü</a></strong><br>
       Bugünkü üç önceliğinden birini seçip o işe bağlı bir odak turu başlat.
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/03-siradaki-ve-teslimler.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m103.webp" width="352" alt="Sıradaki ve teslimler — Sıradaki dersini gör veya yaklaşan bir teslimi göreve dönüştür."></a><br>
+      <a href="Docs/Showcase/cards/03-siradaki-ve-teslimler.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m103.webp" width="352" alt="Sıradaki ve teslimler · Fizik dersi saat 14.30’da. 30 dakika kaldı. Üç kaydın ilki."></a><br>
       <strong><a href="Docs/Showcase/cards/03-siradaki-ve-teslimler.md">Sıradaki ve teslimler</a></strong><br>
       Sıradaki dersini gör veya yaklaşan bir teslimi göreve dönüştür.
     </td>
@@ -54,48 +54,48 @@ Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve W
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/MuzikDenetimi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m088.webp" width="352" alt="Müzik denetimi — Parçayı ileri veya geri sararken bandın makaralar arasında geçişini izle."></a><br>
+      <a href="Docs/Showcase/MuzikDenetimi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m088.webp" width="352" alt="Müzik denetimi · Mira West’in Sunlit parçasında 1 dakika 16 saniye geçti. Parça 3 dakika 29 saniye."></a><br>
       <strong><a href="Docs/Showcase/MuzikDenetimi.md">Müzik denetimi</a></strong><br>
       Parçayı ileri veya geri sararken bandın makaralar arasında geçişini izle.
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/metin-mercegi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m115.webp" width="352" alt="Metin Merceği — Mac’inde taranmış bir PDF’den istediğin paragrafı yeniden yazmadan kopyala."></a><br>
+      <a href="Docs/Showcase/cards/metin-mercegi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m115.webp" width="352" alt="Metin Merceği · 47 kelime okundu. Altta Kopyala düğmesi var."></a><br>
       <strong><a href="Docs/Showcase/cards/metin-mercegi.md">Metin Merceği</a></strong><br>
       Mac’inde taranmış bir PDF’den istediğin paragrafı yeniden yazmadan kopyala.
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/dosya-iskelesi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m113.webp" width="352" alt="Dosya İskelesi — Farklı klasörlerdeki dosyaları taşımadan tek kartta topla ve önizle."></a><br>
+      <a href="Docs/Showcase/cards/dosya-iskelesi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m113.webp" width="352" alt="Dosya İskelesi · Üç dosyanın ikincisi, Zirve.heic. Altta Önizle düğmesi var."></a><br>
       <strong><a href="Docs/Showcase/cards/dosya-iskelesi.md">Dosya İskelesi</a></strong><br>
       Farklı klasörlerdeki dosyaları taşımadan tek kartta topla ve önizle.
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/ortak-saat.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m116.webp" width="352" alt="Ortak Saat — İki şehirde de mesaiye denk gelen 30 dakikalık bir toplantı aralığı bul."></a><br>
+      <a href="Docs/Showcase/cards/ortak-saat.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m116.webp" width="352" alt="Ortak Saat · 29 Aralık’ta İstanbul’da 17.30 ile 18.00, Londra’da 14.30 ile 15.00."></a><br>
       <strong><a href="Docs/Showcase/cards/ortak-saat.md">Ortak Saat</a></strong><br>
       İki şehirde de mesaiye denk gelen 30 dakikalık bir toplantı aralığı bul.
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/12-ag-etkinligi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m112.webp" width="352" alt="Ağ trafiği — Son 30 saniyedeki indirme ve yükleme hızlarını aynı ölçekte karşılaştır."></a><br>
+      <a href="Docs/Showcase/cards/12-ag-etkinligi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m112.webp" width="352" alt="Ağ trafiği · Saniyede 8 megabit alınıyor, 2 megabit gönderiliyor. Son 30 saniyenin tepesi 8 megabit."></a><br>
       <strong><a href="Docs/Showcase/cards/12-ag-etkinligi.md">Ağ trafiği</a></strong><br>
       Son 30 saniyedeki indirme ve yükleme hızlarını aynı ölçekte karşılaştır.
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/11-ai-limitleri.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m111.webp" width="352" alt="AI sınırları — Codex’te kalan beş saatlik ve haftalık kullanım haklarını karşılaştır."></a><br>
+      <a href="Docs/Showcase/cards/11-ai-limitleri.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m111.webp" width="352" alt="AI sınırları · Codex’te beş saatlik hakkın %68’i, haftalık hakkın %42’si kaldı."></a><br>
       <strong><a href="Docs/Showcase/cards/11-ai-limitleri.md">AI sınırları</a></strong><br>
       Codex’te kalan beş saatlik ve haftalık kullanım haklarını karşılaştır.
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Work.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m056.webp" width="352" alt="Yerel Git durumu — Çalıştığın Git dalını ve çakışan dosya sayısını masaüstünde gör."></a><br>
+      <a href="Docs/Work.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m056.webp" width="352" alt="Yerel Git durumu · feature/atlas dalında 3 dosya commit için hazır, 1 dosya değişti, 2 dosya izlenmiyor."></a><br>
       <strong><a href="Docs/Work.md">Yerel Git durumu</a></strong><br>
       Çalıştığın Git dalını ve çakışan dosya sayısını masaüstünde gör.
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Data.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m037.webp" width="352" alt="Kum saati — Bir süre seç, kumun akışını izle ve istediğin an duraklat."></a><br>
+      <a href="Docs/Data.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m037.webp" width="352" alt="Kum saati · 5 dakikalık kum saati başlamaya hazır. Kum üst haznede."></a><br>
       <strong><a href="Docs/Data.md">Kum saati</a></strong><br>
       Bir süre seç, kumun akışını izle ve istediğin an duraklat.
     </td>
@@ -107,24 +107,24 @@ Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve W
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/10-kampus-servisi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m110.webp" width="352" alt="Kampüs servisi — Servise yetişmek için kaç dakika sonra yola çıkman gerektiğini gör."></a><br>
+      <a href="Docs/Showcase/cards/10-kampus-servisi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m110.webp" width="352" alt="Kampüs servisi · Tarifeye göre Kadıköy servisi için çıkışa 12 dakika kaldı."></a><br>
       <strong><a href="Docs/Showcase/cards/10-kampus-servisi.md">Kampüs servisi</a></strong><br>
       Servise yetişmek için kaç dakika sonra yola çıkman gerektiğini gör.
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/07-yagis-tahmini.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m107.webp" width="352" alt="Yağış tahmini — Saatlik tahminleri karşılaştırıp yürüyüş için daha az yağış beklenen saati seç."></a><br>
+      <a href="Docs/Showcase/cards/07-yagis-tahmini.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m107.webp" width="352" alt="Yağış tahmini · İlk yağış tahmini 13.00’te 0,4 milimetre. Saat 14.00’te 1,2 milimetre bekleniyor."></a><br>
       <strong><a href="Docs/Showcase/cards/07-yagis-tahmini.md">Yağış tahmini</a></strong><br>
       Saatlik tahminleri karşılaştırıp yürüyüş için daha az yağış beklenen saati seç.
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Forecast.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m017.webp" width="352" alt="Yağış radarı — Geçmiş radar karelerinde yağışın hangi yöne ilerlediğini takip et."></a><br>
+      <a href="Docs/Forecast.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m017.webp" width="352" alt="Yağış radarı · Örnek bir şehrin çizilmiş yağış görüntüsü. Zaman çizgisinde son kare seçili."></a><br>
       <strong><a href="Docs/Forecast.md">Yağış radarı</a></strong><br>
       Geçmiş radar karelerinde yağışın hangi yöne ilerlediğini takip et.
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Clock.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m098.webp" width="352" alt="Güneş saatleri — Fotoğraf çekimini gün doğumuna ya da altın saate göre planla."></a><br>
+      <a href="Docs/Clock.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m098.webp" width="352" alt="Güneş saatleri · İstanbul’da gün doğumu 08.28, gün batımı 17.43. Gündüz 9 saat 15 dakika."></a><br>
       <strong><a href="Docs/Clock.md">Güneş saatleri</a></strong><br>
       Fotoğraf çekimini gün doğumuna ya da altın saate göre planla.
     </td>
@@ -136,24 +136,24 @@ Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve W
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/GununAkisi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m006.webp" width="352" alt="Günün akışı — Gün boyunca değişen nehir manzarasında gece yarısına kalan süreyi gör."></a><br>
+      <a href="Docs/Showcase/GununAkisi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m006.webp" width="352" alt="Günün akışı · 28 Aralık Pazartesi. Günün %39’u geçti, 14 saat 40 dakika kaldı."></a><br>
       <strong><a href="Docs/Showcase/GununAkisi.md">Günün akışı</a></strong><br>
       Gün boyunca değişen nehir manzarasında gece yarısına kalan süreyi gör.
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/04-bugunku-calisma.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m104.webp" width="352" alt="Bugünkü çalışma — Haftanın bir gününü seçip net ders süreni tüm sayaçlarla karşılaştır."></a><br>
+      <a href="Docs/Showcase/cards/04-bugunku-calisma.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m104.webp" width="352" alt="Bugünkü çalışma · Pazar günü seçili. Net ders süresi 1 saat 35 dakika. Tüm sayaçlarda 2 saat 5 dakika."></a><br>
       <strong><a href="Docs/Showcase/cards/04-bugunku-calisma.md">Bugünkü çalışma</a></strong><br>
       Haftanın bir gününü seçip net ders süreni tüm sayaçlarla karşılaştır.
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Clock.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m097.webp" width="352" alt="Ay evreleri — Ay’ın ne kadarının aydınlık olduğunu ve sonraki dolunay tarihini gör."></a><br>
+      <a href="Docs/Clock.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m097.webp" width="352" alt="Ay evreleri · İstanbul’da küçülen şişkin ay, %62,8 aydınlık. 7 Ocak yeni ay, 22 Ocak dolunay."></a><br>
       <strong><a href="Docs/Clock.md">Ay evreleri</a></strong><br>
       Ay’ın ne kadarının aydınlık olduğunu ve sonraki dolunay tarihini gör.
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/WindowsKartlari.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-w48.webp" width="352" alt="Çalışma ritmi · Windows — Haftanın bir gününü seç, ne kadar çalıştığını ve hedefine ne kadar kaldığını gör."></a><br>
+      <a href="Docs/Showcase/WindowsKartlari.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-w48.webp" width="352" alt="Çalışma ritmi · Windows · 27 Aralık Pazar 1 saat 35 dakika, hedef tamam. Haftanın çubukları, toplamı ve günün iki konusu."></a><br>
       <strong><a href="Docs/Showcase/WindowsKartlari.md">Çalışma ritmi · Windows</a></strong><br>
       Haftanın bir gününü seç, ne kadar çalıştığını ve hedefine ne kadar kaldığını gör.
     </td>

@@ -102,12 +102,12 @@ struct ShortcutTile: View {
                         .disabled(!idle && run.running != name)
                         .opacity(run.asked != nil && run.asked != name ? 0.42 : 1)
                         .frame(width: place.width, height: place.height).offset(x: place.minX, y: place.minY)
-                        .workPart(part, index, of: plan.count).transition(.opacity)
+                        .arrives(part, index, of: plan.count).transition(.opacity)
                 }
                 if let place = plan.spare {
                     spare(plan).disabled(!idle).opacity(run.asked != nil ? 0.42 : 1)
                         .frame(width: place.width, height: place.height).offset(x: place.minX, y: place.minY)
-                        .workPart(part, plan.count, of: plan.count).transition(.opacity)
+                        .arrives(part, plan.count, of: plan.count).transition(.opacity)
                 }
             }
         }
@@ -142,7 +142,7 @@ struct ShortcutTile: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay { shape.strokeBorder(WorkInk.track, lineWidth: 1) }.contentShape(shape)
         }
-        .buttonStyle(ClockPressure()).workHover($overSpare, inset: 0, radius: plan.radius).help(addText)
+        .buttonStyle(CardPress(dims: true)).workHover($overSpare, inset: 0, radius: plan.radius).help(addText)
         .focusable(false).accessibilityHidden(true)
     }
 
@@ -252,7 +252,7 @@ private struct WorkScene: View {
                 .overlay { shape.strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ringed ? 1 : 0) }
                 .contentShape(shape).animation(still ? nil : .easeOut(duration: 0.12), value: over)
         }
-        .buttonStyle(ClockPressure()).onHover { over = $0 }.help(name)
+        .buttonStyle(CardPress(dims: true)).onHover { over = $0 }.help(name)
         .accessibilityLabel(name).accessibilityValue(state).accessibilityHint(orbitText("Onay ister", "Asks before running"))
     }
     @ViewBuilder private var content: some View {
