@@ -1,5 +1,41 @@
 import SwiftUI
 
+/// The day that somebody chose in the monthly calendar. It counts for the day of the choice. On the next one the
+/// card follows today again, which may be in another month.
+enum PersonalMonthChoice {
+    private static let day = "pSelection", made = "pSelectionDay"
+
+    /// A day keeps its name in every time zone. An instant does not.
+    private static func text(_ date: Date, _ calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+    private static func date(_ raw: String, _ calendar: Calendar) -> Date? {
+        // Earlier builds kept the instant at which the day began.
+        if let stamp = ClockMath.timestamp(raw) { return Date(timeIntervalSince1970: stamp) }
+        let parts = raw.split(separator: "-").compactMap { Int($0) }
+        guard raw.utf8.count == 10, parts.count == 3,
+              let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),
+              text(date, calendar) == raw else { return nil }
+        return date
+    }
+    static func read(_ options: [String:String], today: Date, calendar: Calendar) -> Date? {
+        guard let raw = options[day], (options[made] ?? text(today, calendar)) == text(today, calendar) else { return nil }
+        return date(raw, calendar)
+    }
+    static func write(_ date: Date?, _ options: inout [String:String], today: Date, calendar: Calendar) {
+        let now = text(today, calendar), chosen = date.map { text($0, calendar) }.flatMap { $0 == now ? nil : $0 }
+        options[day] = chosen
+        options[made] = chosen == nil ? nil : now
+    }
+    /// An old choice does not say when it was made, so it counts for the day on which it is found.
+    static func renew(_ options: inout [String:String], today: Date, calendar: Calendar) -> Bool {
+        guard options[day] != nil, options[made] == nil else { return false }
+        write(read(options, today: today, calendar: calendar), &options, today: today, calendar: calendar)
+        return true
+    }
+}
+
 struct PersonalDateModel {
     let date: Date
     let target: Date
@@ -86,7 +122,7 @@ struct PersonalDateModel {
         let end = saved("pTarget") ?? (preview ? PersonalSamples.target : cal.dateInterval(of: .year, for: now)!.end)
         target = end
         heading = Self.heading(options["pHeading"] ?? "", target: end, calendar: cal, english: format.english)
-        selection = saved("pSelection") ?? now
+        selection = PersonalMonthChoice.read(options, today: now, calendar: cal) ?? now
     }
 
     /// A date without a name is only called New Year if it is one. The turn of the
@@ -241,6 +277,11 @@ struct PersonalDates: View {
                 let target = PersonalDateModel(tile: tile, date: .now).target
                 tile.options["pTarget"] = String(target.timeIntervalSince1970)
             }
+            if !tile.isPreview && id == .calendar {
+                var options = tile.options
+                let date = PersonalDateModel(tile: tile, date: .now)
+                if PersonalMonthChoice.renew(&options, today: date.date, calendar: date.calendar) { tile.options = options }
+            }
         }
     }
 
@@ -255,7 +296,7 @@ struct PersonalDates: View {
         case .calendar:
             PersonalMonthFace(date: date, reduced: reduced || tile.isPreview) { value in
                 guard !tile.isPreview else { return }
-                tile.options["pSelection"] = String(value.timeIntervalSince1970)
+                PersonalMonthChoice.write(value, &tile.options, today: .now, calendar: date.calendar)
             }
         default:
             EmptyView()
@@ -278,6 +319,18 @@ private struct PersonalMonthFace: View {
         }
         .buttonStyle(.plain).help(label).accessibilityLabel(label)
     }
+    /// The name of the month is the way back to today.
+    private var heading: some View {
+        Button { select(.now) } label: {
+            HStack(spacing: 6) {
+                Text(date.title).font(.system(size: 17, weight: .bold)).minimumScaleFactor(0.78)
+                // Nothing in another month says where today is.
+                if date.todayInMonth == nil { Image(systemName: "arrow.uturn.backward").font(.system(size: 11, weight: .semibold)) }
+            }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 26).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help(orbitText("Bugüne dön","Back to today"))
+        .accessibilityLabel(date.title + ", " + orbitText("bugüne dön","back to today")).accessibilityAddTraits(.isHeader)
+    }
 
     var body: some View {
         let columns = date.columns
@@ -288,9 +341,7 @@ private struct PersonalMonthFace: View {
         let step = 166.0 / CGFloat(rows)
         ZStack(alignment: .topLeading) {
             HStack(spacing: 1) {
-                Text(date.title).font(.system(size: 17, weight: .bold))
-                    .minimumScaleFactor(0.78).frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityAddTraits(.isHeader)
+                heading
                 command("chevron.left", orbitText("Önceki ay","Previous month")) {
                     if let previous = date.calendar.date(byAdding: .month, value: -1, to: date.selection) { select(previous) }
                 }

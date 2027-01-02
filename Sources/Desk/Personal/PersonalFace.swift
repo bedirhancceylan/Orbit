@@ -86,7 +86,7 @@ struct PersonalSettings: View {
                 tile.options["pTarget"] = String(next.timeIntervalSince1970)
             }
         case .calendar:
-            Button(orbitText("Bugüne dön","Today")) { tile.options.removeValue(forKey: "pSelection") }
+            Button(orbitText("Bugüne dön","Today")) { PersonalMonthChoice.write(nil, &tile.options, today: .now, calendar: .autoupdatingCurrent) }
             Text(orbitText("Ayı oklarla değiştir, günü takvimden seç.","Change the month with the arrows, then select a date.")).font(.caption)
         case .files:
             PersonalFileOptions(tile:tile)

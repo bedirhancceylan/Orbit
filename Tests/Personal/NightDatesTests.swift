@@ -115,6 +115,48 @@ final class NightDatesTests: XCTestCase {
         XCTAssertEqual(other.title, "Aralık 2026")
     }
 
+    /// A look into another month ends with the day. The card is a calendar of today.
+    func testAChosenDayCountsForOneDayAndKeepsItsNumberInEveryZone() throws {
+        let morning = try model("2027-01-02T09:00:00Z", zone: "Europe/Istanbul")
+        var options = ["pZone": "Europe/Istanbul"]
+        func read(_ stamp: String, zone: String = "Europe/Istanbul") throws -> PersonalDateModel { try model(stamp, zone: zone, options: options.merging(["pZone": zone]) { $1 }) }
+        let chosen = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-31T21:00:00Z"))
+        PersonalMonthChoice.write(chosen, &options, today: morning.date, calendar: morning.calendar)
+        XCTAssertEqual(options["pSelection"], "2027-01-01")
+        XCTAssertEqual(try read("2027-01-02T20:59:00Z").selectedDay, 1)
+        XCTAssertEqual(try read("2027-01-02T12:00:00Z", zone: "America/New_York").selectedDay, 1, "The instant would name the last day of December there")
+        XCTAssertEqual(try read("2027-01-02T12:00:00Z", zone: "America/New_York").title, "Ocak 2027")
+        let next = try read("2027-01-02T21:00:00Z")
+        XCTAssertEqual(next.selectedDay, 3)
+        XCTAssertEqual(next.todayInMonth, 3)
+        // Another month for the rest of the day, and back.
+        let summer = try XCTUnwrap(morning.calendar.date(byAdding: .month, value: 7, to: morning.date))
+        PersonalMonthChoice.write(summer, &options, today: morning.date, calendar: morning.calendar)
+        XCTAssertEqual(try read("2027-01-02T12:00:00Z").title, "Ağustos 2027")
+        XCTAssertNil(try read("2027-01-02T12:00:00Z").todayInMonth)
+        XCTAssertEqual(try read("2027-02-02T12:00:00Z").title, "Şubat 2027")
+        PersonalMonthChoice.write(morning.date, &options, today: morning.date, calendar: morning.calendar)
+        XCTAssertEqual(options, ["pZone": "Europe/Istanbul"], "Today is no choice, the card goes on with the next day")
+    }
+
+    func testAnOldChoiceCountsForTheDayOnWhichItIsFound() throws {
+        let now = try model("2027-01-02T09:00:00Z", zone: "Europe/Istanbul")
+        var options = ["pSelection": "1785531600.0"]
+        func title(_ stamp: String) throws -> String { try model(stamp, zone: "Europe/Istanbul", options: options).title }
+        XCTAssertEqual(try title("2027-01-02T09:00:00Z"), "Ağustos 2026")
+        XCTAssertTrue(PersonalMonthChoice.renew(&options, today: now.date, calendar: now.calendar))
+        XCTAssertEqual(options["pSelection"], "2026-08-01")
+        XCTAssertFalse(PersonalMonthChoice.renew(&options, today: now.date, calendar: now.calendar))
+        XCTAssertEqual(try title("2027-01-02T09:00:00Z"), "Ağustos 2026")
+        XCTAssertEqual(try title("2027-01-03T09:00:00Z"), "Ocak 2027")
+        for damaged in ["", "2026-13-40", "2026-8-1", "99999999999999999999-1-1", "nan", "a-b-c"] {
+            var broken = ["pSelection": damaged]
+            XCTAssertEqual(try model("2027-01-02T09:00:00Z", options: broken).selectedDay, 2, damaged)
+            XCTAssertTrue(PersonalMonthChoice.renew(&broken, today: now.date, calendar: now.calendar))
+            XCTAssertEqual(broken, [:], damaged)
+        }
+    }
+
     func testCountdownNamesAndPastTargets() throws {
         let target = String(PersonalSamples.target.timeIntervalSince1970)
         let reset = try model("2027-01-01T00:00:01Z", options: ["pTarget":target,"pHeading":"New Year"])
