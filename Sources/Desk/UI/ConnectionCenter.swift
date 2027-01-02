@@ -17,6 +17,11 @@ extension Desktop {
     static let forecasts:Set<PanelID>=[.weather,.air,.radar]
     var profileCards:[Tile] {current.placements.compactMap {item($0.id)}}
     var profileForecasts:[Tile] {profileCards.filter{tile in tile.panel.map(Self.forecasts.contains) == true}}
+    /// Tools that ask for the weather of a city of their own, the cottage too. Without a city there is nothing to end.
+    static let weatherTools:Set<Kind>=[.weather,.air,.radar,.pollen,.landscape]
+    var profileWeatherTools:[Tile] {
+        profileCards.filter{tile in tile.panel==nil && Self.weatherTools.contains(tile.kind) && tile.sourcePlace != nil}
+    }
     func applyConnectionDefaults(_ tile:Tile) {
         guard let id=tile.panel,Self.forecasts.contains(id),!tile.isPreview,
               tile.options["forecastEnabled"]==nil,tile.options["forecastDeclined"]==nil,
@@ -36,6 +41,7 @@ extension Desktop {
             if let p=place {tile.connectForecast(name:p.name,latitude:p.latitude,longitude:p.longitude)}
             else {tile.disconnectForecast()}
         }
+        if place==nil {for tile in profileWeatherTools {tile.forgetSourcePlace()}}
         for tile in profileCards where tile.panel == .day {tile.objectWillChange.send()}
         if hasStarted {save()}
     }
@@ -58,6 +64,7 @@ struct ConnectionCenter:View {
     private var style:ShellStyle {ShellStyle(scheme)}
     private var cards:[Tile] {desk.profileCards}
     private var addresses:[Tile] {desk.profileForecasts}
+    private var online:[Tile] {cards.filter{$0.onlineSource != nil}}
     private var scope:ForecastScope {ForecastScope(desk:desk)}
     private var height:CGFloat {min(cards.isEmpty ? 466:696,max(320,(desk.window?.contentLayoutRect.height ?? 744)-38))}
     var body:some View {
@@ -83,6 +90,9 @@ struct ConnectionCenter:View {
                     category(orbitText("Piyasalar","Markets"),list:[.currency,.stock],emptyTab:.finance)
                     category(orbitText("Medya ve kişisel veriler","Media and personal data"),
                              list:[.music,.audio,.clipboard,.files,.limits,.three,.calendar,.shuttle,.caffeine])
+                    if !online.isEmpty {
+                        ShellGroup(title:orbitText("Ağ kullanan diğer kartlar","Other cards that use the network")) {rows(online)}
+                    }
                     category(orbitText("Bu Mac","This Mac"),
                              list:[.system,.devices,.batteries,.storage,.network,.cpu,.activity])
                 }.font(ShellStyle.body).padding(.horizontal,CardLook.inset).padding(.bottom,CardLook.inset)
@@ -105,8 +115,9 @@ struct ConnectionCenter:View {
             }
             Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
         } message:{ _ in
-            let affected=addresses.map(\.shownTitle).joined(separator:", ")
-            Text([desk.current.title,affected,sharedNotice].filter{!$0.isEmpty}.joined(separator:"\n"))
+            let affected=(addresses+desk.profileWeatherTools).map(\.shownTitle).joined(separator:", ")
+            let places=affected.isEmpty ? "":orbitText("Bu kartlar konumlarını da unutur.","These cards also forget their location.")
+            Text([desk.current.title,affected,places,sharedNotice].filter{!$0.isEmpty}.joined(separator:"\n"))
         }
     }
     private func selectCurrent(){
@@ -130,8 +141,8 @@ struct ConnectionCenter:View {
                 Label(saved.displayName,systemImage:"location.fill")
                     .font(ShellStyle.action).foregroundStyle(style.accent).transition(.opacity)
             }
-            Text(orbitText("Bu profildeki Hava Durumu, Hava Kalitesi ve Yağış Radarı kartlarına tek konum uygula. Yeni eklenenler de bu konumu kullanır.",
-                           "Use one location for Weather, Air Quality and Rain Radar in this profile, including future additions."))
+            Text(orbitText("Bu profildeki Saatlik hava, Yağış tahmini, Hava kalitesi ve Yağış radarı kartlarına tek konum uygula. Yeni eklenenler de bu konumu kullanır.",
+                           "Use one location for Hourly Weather, Rain Forecast, Air Quality and Rain Radar in this profile, including future additions."))
                 .foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
             HStack(spacing:12) {
                 PlaceChooser(current:place){place=$0.place}
@@ -145,7 +156,7 @@ struct ConnectionCenter:View {
                 .font(ShellStyle.note).foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
             if !sharedNotice.isEmpty {Text(sharedNotice).foregroundStyle(style.warning)}
             if !addresses.isEmpty {rows(addresses)}
-            if desk.current.savedPlace != nil || addresses.contains(where:{$0.forecastPlace != nil}) {
+            if desk.current.savedPlace != nil || addresses.contains(where:{$0.forecastPlace != nil}) || !desk.profileWeatherTools.isEmpty {
                 Button(orbitText("Hava bağlantılarını kes","Disconnect weather sources")){confirmation=scope}
                     .buttonStyle(ShellButton()).disabled(desk.isReadOnly)
             }
@@ -178,7 +189,7 @@ struct ConnectionCenter:View {
                         Image(systemName:tile.kind.icon).foregroundStyle(style.muted).frame(width:20)
                         VStack(alignment:.leading,spacing:4) {
                             Text(tile.shownTitle).font(ShellStyle.action)
-                            if let detail=tile.marketInstrument {Text(detail).foregroundStyle(style.muted)}
+                            if let detail=tile.sourceDetail {Text(detail).foregroundStyle(style.muted)}
                         }
                         Spacer(minLength:6)
                         SourceStatus(tile:tile).foregroundStyle(style.muted).multilineTextAlignment(.trailing)
@@ -202,9 +213,8 @@ struct ForecastScope:Equatable {
         let current=desk.current
         profile=current.id
         saved=current.savedPlace
-        let active=desk.profileForecasts
-        members=Dictionary(uniqueKeysWithValues:active.map{($0.id,$0.forecastPlace)})
-        let identifiers=Set(active.map(\.id))
+        members=Dictionary(uniqueKeysWithValues:desk.profileForecasts.map{($0.id,$0.forecastPlace)}+desk.profileWeatherTools.map{($0.id,$0.sourcePlace)})
+        let identifiers=Set(members.keys)
         shared=desk.board.profiles.contains {other in
             other.id != current.id && other.placements.contains{identifiers.contains($0.id)}
         }
@@ -212,8 +222,38 @@ struct ForecastScope:Equatable {
 }
 
 extension Tile {
-    var marketInstrument:String? {
+    /// Ends the connection of a weather tool, also a request on its way. Each view of the card owns its session and
+    /// clears it as soon as the city is another one or gone.
+    func forgetSourcePlace() {
+        var copy=options
+        for key in ["query","queryPlace"] {copy.removeValue(forKey:key)}
+        options=copy
+    }
+    /// Whom a tool asks over the network. Nothing for one that stays on this Mac, and a main card has its own group.
+    var onlineSource:String? {
+        guard panel==nil else{return nil}
+        switch kind {
+        case .weather,.air,.radar,.pollen,.landscape,.currencies,.stocks,.crypto,.football:return Feed.hint(kind).name
+        case .github,.pulls:return "GitHub"
+        case .news,.web,.uptime:
+            if covered {return orbitText("Örtülü","Covered")}
+            return URL(string:options["publicSource"] ?? "")?.host ?? orbitText("Seçilmedi","Not selected")
+        case .speedTest:return "Apple"
+        // Covers come from the network only after somebody allowed it.
+        case .music:return options["spotifyCovers"]=="1" ? "Spotify":options["appleCovers"]=="1" ? "Apple":nil
+        default:return nil
+        }
+    }
+    /// What the source is asked for.
+    var sourceDetail:String? {
         switch panel {
+        case nil where !covered:
+            switch kind {
+            case .weather,.air,.radar,.pollen,.landscape:return sourcePlace?.displayName
+            case .stocks,.crypto:return options["query"] ?? Feed.hint(kind).example
+            case .github,.pulls:return options["publicSource"]
+            default:return nil
+            }
         case .currency:return options["pBase"] ?? "EUR"
         case .stock:
             let symbol=(options["pCode"] ?? "AAPL").trimmingCharacters(in:.whitespacesAndNewlines)

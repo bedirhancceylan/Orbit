@@ -10,9 +10,9 @@
 
 1. **Bağlantılar → Hava ve radar → Şehir ara** menüsünü aç. Şehir, ilçe veya posta kodunu yazıp **Ara** düğmesine ya da Return tuşuna bas. Hazır şehirler yazdıkça bu Mac’te süzülür ve arama yapmadan seçilebilir.
 2. Aynı isimli şehirleri ayırt etmek için sonuçların altındaki bölge ve ülke bilgisine bak. Şehir adından sonra ülke veya eyalet ekleyebilirsin. Örneğin *Paris, France* ve *Paris, Texas* farklı yerleri bulmana yardım eder. İki karakterli adlarda tam eşleşme, üç ve üzerinde adın başından eşleşme aranır. İlk 15 sonuç gösterilir.
-3. Sonucu seçip **Konumu bağla** düğmesine bas. Bu profilin mevcut ve yeni hava durumu, hava kalitesi ve yağış radarı kartları seçilen konumu kullanır. Erişim durumları Bağlantılar penceresinde görünür.
+3. Sonucu seçip **Konumu bağla** düğmesine bas. Bu profilin mevcut ve yeni **Saatlik hava**, **Yağış tahmini**, **Hava kalitesi** ve **Yağış radarı** kartları seçilen konumu kullanır. Erişim durumları Bağlantılar penceresinde görünür.
 4. Tek kart için doğrudan kartın üzerindeki **Şehir ara → Bağlan** yolunu kullan. Bağlı bir kartın sol üstündeki yer adına tıklayarak konumu değiştir. Katalogda **Eklenince bağlan** ile konum önceden seçilebilir. **Koordinatla seç** yalnızca istediğinde kullanabileceğin ek bir seçenektir.
-5. Sağ üstteki ok veriyi yeniler. **İçerik ayarları… → Bağlantıyı kes** kartın isteklerini iptal eder ve kartın konumunu siler. Profilin tamamı için **Bağlantılar → Hava bağlantılarını kes** yolunu kullan.
+5. Sağ üstteki ok veriyi yeniler. **İçerik ayarları… → Bağlantıyı kes** kartın isteklerini iptal eder ve kartın konumunu siler. Profilin tamamı için **Bağlantılar → Hava bağlantılarını kes** yolunu kullan. Bu yol, kendi şehrini tutan **Hava özeti**, **Hava kirleticileri**, **Radar geçmişi**, **Polen tahmini** ve **Kır evi** kartlarının bağlantısını da keser ve şehirlerini siler.
 
 [Sağlık → Polen ve 3B ve görsel → Kır evi](Data.md) de aynı seçiciyi kullanır. Güneş, Ay ve dünya haritası araçlarında yerel saat hesabı için yalnızca macOS’un tanıdığı saat dilimine sahip sonuçlar listelenir.
 
