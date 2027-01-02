@@ -192,6 +192,8 @@ extension LimitProvider {
     private var wakeObserver:NSObjectProtocol?
     private var sleepObserver:NSObjectProtocol?
     private var sleeping=false
+    /// From the click until the first answer. The browser usually covers the card meanwhile.
+    private var signingIn=false
     private var verificationPending=false
     private var lastVerification:Date?
     private let defaults:UserDefaults
@@ -244,14 +246,14 @@ extension LimitProvider {
             wakeObserver=nil
             sleepObserver=nil
             cancelWakeup()
-            if stream != nil {stop()}
+            if stream != nil,!signingIn {stop()}
         }
     }
     func suspend() {
         sleeping=true
         cancelWakeup()
         // A sign-in in the browser outlives the screen going to sleep.
-        if stream != nil || (provider == .claude && busy && !authorizing) {stop()}
+        if !signingIn,stream != nil || (provider == .claude && busy) {stop()}
     }
     func resume() {
         sleeping=false
@@ -295,6 +297,7 @@ extension LimitProvider {
         stream=nil
         busy=false
         authorizing=false
+        signingIn=false
         verificationPending=false
         lastVerification=nil
         cancelWakeup()
@@ -320,7 +323,7 @@ extension LimitProvider {
         failures=0
     }
     private func receive(_ event:LimitStream.Event, revision expected:Int) {
-        guard expected==revision,stream != nil,!sleeping,!visibleCards.isEmpty else{return}
+        guard expected==revision,stream != nil,signingIn || (!sleeping && !visibleCards.isEmpty) else{return}
         let now=clock()
         switch event {
         case .accountChanged:
@@ -348,6 +351,9 @@ extension LimitProvider {
                 return
             }
             busy=false
+            signingIn=false
+            // Nobody sees the card yet. It reads again as soon as it is in sight.
+            if sleeping || visibleCards.isEmpty {stop();return}
             if verificationPending {
                 verificationPending=false
                 perform(.refresh)
@@ -387,6 +393,7 @@ extension LimitProvider {
         lastAttempt=now
         // Claude Code opens the browser on its own, without a callback.
         authorizing=provider == .claude && action == .connect
+        signingIn=action == .connect
         revision+=1
         let expected=revision
         let channel:LimitStream? = supportsStream && action != .logout && !visibleCards.isEmpty ?
@@ -416,6 +423,7 @@ extension LimitProvider {
         stream=nil
         busy=false
         authorizing=false
+        signingIn=false
         verificationPending=false
         let now=clock()
         if (action == .logout && result.failure==nil) || result.failure == .signedOut {
