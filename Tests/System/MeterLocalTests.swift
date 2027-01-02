@@ -24,11 +24,19 @@ final class MeterLocalTests: XCTestCase {
         let rows = MeterSource.devices([hub, unknown], volumes:[main,attached,unavailable])
         XCTAssertEqual(rows.map(\.icon),[.hub,.usb,.disk,.disk])
         XCTAssertEqual(rows.map(\.name),["Test Hub","USB","External","Root"])
-        XCTAssertEqual(rows[0].details,"USB Hub · 20 Gb/s")
+        XCTAssertEqual(rows[0].details,"USB Hub · 10 Gb/s")
         XCTAssertEqual(rows[1].details,"USB")
         XCTAssertEqual(rows[2].details,"430 MB free")
         XCTAssertTrue(MeterSource.devices([], volumes:[unavailable]).isEmpty)
         XCTAssertNil(MeterReadings().ports)
+    }
+
+    /// The numbers of tIOUSBHostConnectionSpeed. A USB 2.0 device answers with 3 and a disk of 5 Gb/s with 4.
+    func testUSBSpeedFollowsTheClassThatMacOSReports() {
+        func detail(_ speed: Int) -> String { SystemReadings.usbDevice(["USBSpeed": speed, "USB Product Name": "Test"]).detail }
+        XCTAssertEqual((1...6).map { detail($0) },
+                       ["12 Mb/s", "1.5 Mb/s", "480 Mb/s", "5 Gb/s", "10 Gb/s", "20 Gb/s"].map { "USB · " + $0 })
+        for unknown in [-1, 0, 7] { XCTAssertEqual(detail(unknown), "USB") }
     }
 
     func testUnavailableBatteryAndCPUAreDistinctFromZero() {

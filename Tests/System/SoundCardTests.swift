@@ -63,9 +63,53 @@ final class SoundCardTests: XCTestCase {
         func sign(_ percent: Double?, input: Bool = false) -> String { SensorAudioChannel.symbol(input: input, percent: percent) }
         XCTAssertEqual([0, 12, 50, 90].map { sign($0) }, ["speaker.slash", "speaker.wave.1", "speaker.wave.2", "speaker.wave.3"])
         XCTAssertEqual([0, 45].map { sign($0, input: true) }, ["mic.slash", "mic"])
+        // A muted device keeps its level, and only the sign and the words say that nothing is heard.
+        for percent in [nil, 0, 50, 100] as [Double?] {
+            XCTAssertEqual(SensorAudioChannel.symbol(input: false, percent: percent, muted: true), "speaker.slash")
+            XCTAssertEqual(SensorAudioChannel.symbol(input: true, percent: percent, muted: true), "mic.slash")
+        }
         for name in ["speaker.slash", "speaker.wave.1", "speaker.wave.2", "speaker.wave.3", "mic", "mic.slash"] {
             XCTAssertNotNil(NSImage(systemSymbolName: name, accessibilityDescription: nil), name)
         }
+    }
+
+    func testAMacWithoutACameraUsesNone() {
+        XCTAssertEqual(DeskAudio.inUse([]), false)
+        XCTAssertEqual(DeskAudio.inUse([0, 0]), false)
+        XCTAssertEqual(DeskAudio.inUse([0, 1]), true)
+        XCTAssertEqual(DeskAudio.inUse([nil, 1]), true)
+        for unclear in [[nil], [0, nil], [0, 2]] as [[UInt32?]] { XCTAssertNil(DeskAudio.inUse(unclear)) }
+    }
+
+    /// Some devices have one switch for everything, some one for each channel and some none.
+    func testADeviceIsMutedOnlyWhenNoChannelIsHeard() {
+        XCTAssertNil(DeskAudio.muted([]))
+        XCTAssertNil(DeskAudio.muted([nil, nil]))
+        let heard: [[UInt32?]] = [[0], [1, 0], [0, 1], [nil, 0]], silent: [[UInt32?]] = [[1], [1, 1], [nil, 1]]
+        for positions in heard { XCTAssertEqual(DeskAudio.muted(positions), false) }
+        for positions in silent { XCTAssertEqual(DeskAudio.muted(positions), true) }
+    }
+
+    func testALevelSetByHandIsHeardAndAMutedMicrophoneStaysOff() throws {
+        let device = DeskAudio.Endpoint(id: 1, name: "Twin", identity: "one")
+        var channel = DeskAudio.Channel(input: false, devices: [device], id: 1, volume: 0.3, volumeKey: 1, muted: true)
+        XCTAssertTrue(channel.unmutes(0.4))
+        XCTAssertFalse(channel.unmutes(0), "Zero is silent anyway")
+        let target = try XCTUnwrap(AudioEdit.Target(channel))
+        var edit = AudioEdit()
+        XCTAssertFalse(edit.leads(target))
+        XCTAssertFalse(edit.write(0.5, for: target) { _ in false })
+        XCTAssertFalse(edit.leads(target), "A refused change says nothing about the sound")
+        edit.begin(target)
+        XCTAssertFalse(edit.leads(target))
+        XCTAssertTrue(edit.write(0.5, for: target) { _ in true })
+        XCTAssertTrue(edit.leads(target))
+        edit.end()
+        XCTAssertTrue(edit.leads(target))
+        edit.receivedReading()
+        XCTAssertFalse(edit.leads(target), "The next reading counts again")
+        channel.input = true
+        XCTAssertFalse(channel.unmutes(0.4))
     }
 
     @MainActor func testBothSoundCardsKeepTheirDistanceToTheEdge() throws {

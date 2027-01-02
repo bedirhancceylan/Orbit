@@ -26,6 +26,26 @@ enum DeskAudio {
         return result?.takeRetainedValue() as String?
     }
 
+    /// The switches that silence a device. Most have one for all channels, some have one for each, others have none.
+    static func muteSwitches(_ id: UInt32, _ scope: UInt32) -> [AudioObjectPropertyAddress] {
+        func found(_ element: UInt32) -> AudioObjectPropertyAddress? {
+            var prop = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyMute, mScope: scope, mElement: element)
+            return AudioObjectHasProperty(id, &prop) ? prop : nil
+        }
+        if let main = found(kAudioObjectPropertyElementMain) { return [main] }
+        return Set(ids(id, kAudioDevicePropertyPreferredChannelsForStereo, scope) ?? [1, 2]).sorted().compactMap { found($0) }
+    }
+    static func position(_ id: UInt32, _ key: AudioObjectPropertyAddress) -> UInt32? {
+        var prop = key, value: UInt32 = 0, bytes: UInt32 = 4
+        guard AudioObjectGetPropertyData(id, &prop, 0, nil, &bytes, &value) == noErr, bytes == 4 else { return nil }
+        return value
+    }
+    /// One channel that is still heard is enough. Without a switch that answers nothing is said.
+    static func muted(_ positions: [UInt32?]) -> Bool? {
+        let known = positions.compactMap { $0 }
+        return known.isEmpty ? nil : known.allSatisfy { $0 != 0 }
+    }
+
     struct Endpoint: Identifiable {
         var id: UInt32
         var name: String
@@ -39,6 +59,8 @@ enum DeskAudio {
         var volumeKey: UInt32 = 0
         var fixed = false
         var unavailable = false
+        /// Nil where the device has no switch for it.
+        var muted: Bool?
         var scope: UInt32 { input ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeOutput }
         var selectionKey: UInt32 {
             input ? kAudioHardwarePropertyDefaultInputDevice : kAudioHardwarePropertyDefaultOutputDevice
@@ -70,6 +92,7 @@ enum DeskAudio {
                 return c
             }
             c.id = selected
+            c.muted = DeskAudio.muted(muteSwitches(selected, c.scope).map { position(selected, $0) })
             for key in [kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyVolumeScalar] {
                 var prop = address(key, c.scope)
                 var settable = DarwinBoolean(false)
@@ -106,7 +129,19 @@ enum DeskAudio {
             guard AudioEdit.Target(self) != nil, (0...1).contains(newVolume),
                   DeskAudio.ids(system, selectionKey)?.first == id, verified(id) else { return false }
             var prop = address(volumeKey, scope), value = newVolume
-            return AudioObjectSetPropertyData(id, &prop, 0, nil, 4, &value) == noErr
+            guard AudioObjectSetPropertyData(id, &prop, 0, nil, 4, &value) == noErr else { return false }
+            if unmutes(newVolume) { unmute() }
+            return true
+        }
+        /// Who turns the sound up wants to hear it, as with the keys of the Mac. A microphone that was
+        /// switched off stays off until the person switches it on.
+        func unmutes(_ newVolume: Float) -> Bool { !input && newVolume > 0 }
+        private func unmute() {
+            for key in muteSwitches(id, scope) where position(id, key) == 1 {
+                var prop = key, settable = DarwinBoolean(false), off: UInt32 = 0
+                guard AudioObjectIsPropertySettable(id, &prop, &settable) == noErr, settable.boolValue else { continue }
+                _ = AudioObjectSetPropertyData(id, &prop, 0, nil, 4, &off)
+            }
         }
     }
 
@@ -129,21 +164,23 @@ enum DeskAudio {
         var prop = CMIOObjectPropertyAddress(mSelector: UInt32(kCMIOHardwarePropertyDevices),
             mScope: UInt32(kCMIOObjectPropertyScopeGlobal), mElement: UInt32(kCMIOObjectPropertyElementMain))
         var bytes: UInt32 = 0, actual: UInt32 = 0
-        guard CMIOObjectGetPropertyDataSize(id, &prop, 0, nil, &bytes) == noErr,
-              bytes > 0, bytes % 4 == 0 else { return nil }
+        guard CMIOObjectGetPropertyDataSize(id, &prop, 0, nil, &bytes) == noErr, bytes % 4 == 0 else { return nil }
+        if bytes == 0 { return inUse([]) }
         var cameras = [UInt32](repeating: 0, count: Int(bytes) / 4)
         guard CMIOObjectGetPropertyData(id, &prop, 0, nil, bytes, &actual, &cameras) == noErr else { return nil }
         prop.mSelector = UInt32(kCMIODevicePropertyDeviceIsRunningSomewhere)
-        var known = false, unreadable = false
-        for camera in cameras.prefix(Int(actual) / 4) {
+        let count = Int(actual) / 4
+        var states: [UInt32?] = []
+        for camera in cameras.prefix(count) {
             var running: UInt32 = 0
-            if CMIOObjectGetPropertyData(camera, &prop, 0, nil, 4, &actual, &running) == noErr {
-                known = true
-                if running == 1 { return true }
-                if running > 1 { unreadable = true }
-            } else { unreadable = true }
+            states.append(CMIOObjectGetPropertyData(camera, &prop, 0, nil, 4, &actual, &running) == noErr ? running : nil)
         }
-        return known && !unreadable ? false : nil
+        return inUse(states)
+    }
+    /// One camera in use is enough. A Mac without any, like a Mac mini, uses none, and that is no unknown state.
+    static func inUse(_ states: [UInt32?]) -> Bool? {
+        if states.contains(1) { return true }
+        return states.allSatisfy { $0 == 0 } ? false : nil
     }
 }
 
@@ -174,6 +211,8 @@ struct AudioEdit {
         guard let kept, kept.target == target else { return measured }
         return kept.level
     }
+    /// The person has set the level of this endpoint after the last reading.
+    func leads(_ target: Target) -> Bool { owner == target && temporary != nil || kept?.target == target }
 
     mutating func receivedReading() { if owner == nil { kept = nil } }
     mutating func begin(_ target: Target) { owner = target; temporary = nil }
@@ -270,6 +309,8 @@ struct VolumeBar: View {
     var live = true
     /// A bar that nobody may move is neutral and has no knob.
     var enabled = true
+    /// A level that is not heard is neutral too, but it can still be moved.
+    var muted = false
     var label = ""
     /// Whose level it is. A drag ends when another device takes its place.
     var owner = AnyHashable(0)
@@ -285,7 +326,7 @@ struct VolumeBar: View {
 
     var body: some View {
         let p = SystemPalette(scheme), large = enabled && (over || held)
-        VolumeTrack(percent: level, run: run, tint: enabled ? p.mint : p.lilac, plate: p.plate, knob: enabled ? p.text : nil, large: large)
+        VolumeTrack(percent: level, run: run, tint: enabled && !muted ? p.mint : p.lilac, plate: p.plate, knob: enabled ? p.text : nil, large: large)
             .animation(VolumeWay.pace(after: NSApp?.currentEvent?.type, reduced: reduced), value: level)
             .animation(CardLook.motion(.press, reduced: reduced), value: large)
             .frame(height: VolumeWay.knob)
@@ -446,8 +487,14 @@ struct SensorAudioChannel: View {
         case .disconnected: return gone
         }
     }
+    /// A level set here is heard at once, before the next reading says so. A microphone stays off.
+    private var silent: Bool {
+        guard value.muted == true else { return false }
+        return value.input || AudioEdit.Target(value).map { !edit.leads($0) } ?? true
+    }
     /// The sign tells how loud it is, in four steps.
-    static func symbol(input: Bool, percent: Double?) -> String {
+    static func symbol(input: Bool, percent: Double?, muted: Bool = false) -> String {
+        if muted { return input ? "mic.slash" : "speaker.slash" }
         guard let percent else { return input ? "mic" : "speaker.wave.2" }
         if input { return percent < 0.5 ? "mic.slash" : "mic" }
         return percent < 0.5 ? "speaker.slash" : percent < 34 ? "speaker.wave.1" : percent < 67 ? "speaker.wave.2" : "speaker.wave.3"
@@ -457,17 +504,18 @@ struct SensorAudioChannel: View {
         let target = AudioEdit.Target(value), selected = value.selection != nil
         let level = selected && (refresh == nil || target != nil) ? value.volume : nil
         let percent = level.map { Double(edit.displayedLevel($0, for: target)) * 100 }
+        let silent = selected && self.silent, name = silent ? label + " · " + orbitText("Sessiz", "Muted") : label
         VStack(spacing: 10) {
             HStack(spacing: 0) {
-                Image(systemName: Self.symbol(input: value.input, percent: percent)).font(.system(size: 13, weight: .medium))
+                Image(systemName: Self.symbol(input: value.input, percent: percent, muted: silent)).font(.system(size: 13, weight: .medium))
                     .foregroundStyle(p.sub).frame(width: 24, alignment: .leading).accessibilityHidden(true)
-                Text(issue ? orbitText("Değiştirilemedi", "Change failed") : label).cardText(.label, issue ? p.warm : p.sub)
+                Text(issue ? orbitText("Değiştirilemedi", "Change failed") : name).cardText(.label, issue ? p.warm : p.sub)
                     .fixedSize().layoutPriority(1)
                 Spacer(minLength: 12)
                 device
             }.frame(height: 20)
             Group {
-                if let percent { bar(percent, target).id(target) }
+                if let percent { bar(percent, target, name, silent).id(target) }
                 else if selected {
                     Text(value.fixed ? orbitText("Düzey ayarlanamıyor", "Volume fixed") : SystemText.unavailable).cardText(.note, p.faint)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -508,11 +556,11 @@ struct SensorAudioChannel: View {
         }
     }
 
-    private func bar(_ percent: Double, _ target: AudioEdit.Target?) -> some View {
+    private func bar(_ percent: Double, _ target: AudioEdit.Target?, _ name: String, _ silent: Bool) -> some View {
         let text = SystemText.percent(percent / 100), quick = edit.owner != nil || NSApp?.currentEvent?.type == .keyDown
         return HStack(spacing: 12) {
-            VolumeBar(level: Binding(get: { percent }, set: { write($0, for: target) }), live: refresh != nil,
-                      label: label, owner: AnyHashable(target), run: run) { editing in
+            VolumeBar(level: Binding(get: { percent }, set: { write($0, for: target) }), live: refresh != nil, muted: silent,
+                      label: name, owner: AnyHashable(target), run: run) { editing in
                 guard let target else { return }
                 if editing { edit.begin(target) } else { edit.end(); refresh?() }
             }
