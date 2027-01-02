@@ -164,21 +164,23 @@ enum DeskAudio {
         var prop = CMIOObjectPropertyAddress(mSelector: UInt32(kCMIOHardwarePropertyDevices),
             mScope: UInt32(kCMIOObjectPropertyScopeGlobal), mElement: UInt32(kCMIOObjectPropertyElementMain))
         var bytes: UInt32 = 0, actual: UInt32 = 0
-        guard CMIOObjectGetPropertyDataSize(id, &prop, 0, nil, &bytes) == noErr,
-              bytes > 0, bytes % 4 == 0 else { return nil }
+        guard CMIOObjectGetPropertyDataSize(id, &prop, 0, nil, &bytes) == noErr, bytes % 4 == 0 else { return nil }
+        if bytes == 0 { return inUse([]) }
         var cameras = [UInt32](repeating: 0, count: Int(bytes) / 4)
         guard CMIOObjectGetPropertyData(id, &prop, 0, nil, bytes, &actual, &cameras) == noErr else { return nil }
         prop.mSelector = UInt32(kCMIODevicePropertyDeviceIsRunningSomewhere)
-        var known = false, unreadable = false
-        for camera in cameras.prefix(Int(actual) / 4) {
+        let count = Int(actual) / 4
+        var states: [UInt32?] = []
+        for camera in cameras.prefix(count) {
             var running: UInt32 = 0
-            if CMIOObjectGetPropertyData(camera, &prop, 0, nil, 4, &actual, &running) == noErr {
-                known = true
-                if running == 1 { return true }
-                if running > 1 { unreadable = true }
-            } else { unreadable = true }
+            states.append(CMIOObjectGetPropertyData(camera, &prop, 0, nil, 4, &actual, &running) == noErr ? running : nil)
         }
-        return known && !unreadable ? false : nil
+        return inUse(states)
+    }
+    /// One camera in use is enough. A Mac without any, like a Mac mini, uses none, and that is no unknown state.
+    static func inUse(_ states: [UInt32?]) -> Bool? {
+        if states.contains(1) { return true }
+        return states.allSatisfy { $0 == 0 } ? false : nil
     }
 }
 

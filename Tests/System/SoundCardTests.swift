@@ -73,6 +73,14 @@ final class SoundCardTests: XCTestCase {
         }
     }
 
+    func testAMacWithoutACameraUsesNone() {
+        XCTAssertEqual(DeskAudio.inUse([]), false)
+        XCTAssertEqual(DeskAudio.inUse([0, 0]), false)
+        XCTAssertEqual(DeskAudio.inUse([0, 1]), true)
+        XCTAssertEqual(DeskAudio.inUse([nil, 1]), true)
+        for unclear in [[nil], [0, nil], [0, 2]] as [[UInt32?]] { XCTAssertNil(DeskAudio.inUse(unclear)) }
+    }
+
     /// Some devices have one switch for everything, some one for each channel and some none.
     func testADeviceIsMutedOnlyWhenNoChannelIsHeard() {
         XCTAssertNil(DeskAudio.muted([]))
