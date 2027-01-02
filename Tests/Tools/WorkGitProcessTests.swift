@@ -116,6 +116,31 @@ final class WorkGitProcessTests: XCTestCase {
         XCTAssertEqual(found?.ok, true)
         XCTAssertEqual(tool.calls.count, 2)
     }
+    /// Without the Xcode tools a call of git opens a window of macOS, each time that the card comes into sight.
+    func testGitIsNotCalledWithoutTheDeveloperTools() async throws {
+        let tool = try Tool(), reader = await WorkGitCommand.reader(tool.path, installed: { false })
+        let output = await reader.read(WorkGitCommand.status.look(in: "/Ders/orbit"))
+        XCTAssertEqual(tool.calls, [])
+        XCTAssertEqual(WorkGitTrouble(try XCTUnwrap(output), folder: "/Ders/orbit"), .missing)
+    }
+    func testTheDeveloperToolsAreFoundWithoutCallingGit() throws {
+        let manager = FileManager.default, root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try manager.createDirectory(at: root.appendingPathComponent("usr/bin"), withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: root) }
+        func script(_ name: String, _ text: String) throws -> String {
+            let file = root.appendingPathComponent(name)
+            try Data(("#!/bin/sh\n" + text + "\n").utf8).write(to: file)
+            try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+            return file.path
+        }
+        let found = try script("found", "echo \"\(root.path)\"")
+        XCTAssertFalse(WorkGitCommand.installed(found), "The folder is named, but its git has gone")
+        _ = try script("usr/bin/git", "echo called > \"\(root.path)/called\"")
+        XCTAssertTrue(WorkGitCommand.installed(found))
+        XCTAssertFalse(manager.fileExists(atPath: root.path + "/called"))
+        XCTAssertFalse(WorkGitCommand.installed(try script("none", "echo \"\(root.path)\"; exit 2")))
+        XCTAssertFalse(WorkGitCommand.installed(root.path + "/nothing"))
+    }
     func testWhatTheCardSaysAboutAFolder() {
         let saved = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = saved }
@@ -128,6 +153,8 @@ final class WorkGitProcessTests: XCTestCase {
         XCTAssertEqual(trouble("fatal: not a git repository", late: false, "/Volumes/Okul/orbit"), .unreadable)
         // A huge repository on this Mac is there, it only takes too long.
         XCTAssertEqual(trouble("", late: true, "/Ders/orbit"), .unreadable)
+        XCTAssertEqual(trouble("xcrun: error: invalid active developer path (/Library/Developer/CommandLineTools)", late: false, "/Ders/orbit"), .missing)
+        XCTAssertEqual(WorkGitTrouble.missing.message, "Xcode komut satırı araçları gerekli.")
         XCTAssertEqual(WorkGitTrouble.unreachable.message, "Klasöre ulaşılamıyor.")
         XCTAssertEqual(WorkGitTrouble.unreadable.message, "Depo okunamadı.")
         XCTAssertEqual(WorkGitCommand.folder(WorkGitCommand.log.look(in: "/Ders/İki ad")), "/Ders/İki ad")
