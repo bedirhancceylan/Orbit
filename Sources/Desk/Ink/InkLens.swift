@@ -97,8 +97,7 @@ struct LensPage: Equatable, Sendable {
         else{throw Problem.unreadable}
         context.setFillColor(CGColor(gray:1,alpha:1))
         context.fill(box)
-        context.concatenate(page.getDrawingTransform(.cropBox,rect:box,rotate:0,preserveAspectRatio:true))
-        context.drawPDFPage(page)
+        WorkImageEngine.draw(page,on:context,filling:box)
         guard let image=context.makeImage() else{throw Problem.unreadable}
         return image
     }

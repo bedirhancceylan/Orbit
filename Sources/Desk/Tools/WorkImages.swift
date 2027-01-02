@@ -81,10 +81,19 @@ enum WorkImageEngine {
         }
         context.setFillColor(CGColor(gray:1,alpha:1))
         context.fill(bounds)
-        context.concatenate(sheet.getDrawingTransform(.cropBox,rect:bounds,rotate:0,preserveAspectRatio:true))
-        context.drawPDFPage(sheet)
+        draw(sheet,on:context,filling:bounds)
         guard let image = context.makeImage() else { throw WorkImageError.cannotConvert }
         return (image,pdf.numberOfPages)
+    }
+
+    /// The transform of a page makes it smaller where it has to, but never larger. So the page keeps its size in points
+    /// and the context grows, or the page would stand small in the middle of a larger picture.
+    static func draw(_ page:CGPDFPage,on context:CGContext,filling bounds:CGRect) {
+        let rect=page.getBoxRect(.cropBox),rotated=page.rotationAngle%180 != 0
+        let box=CGRect(x:0,y:0,width:rotated ? rect.height:rect.width,height:rotated ? rect.width:rect.height)
+        context.scaleBy(x:bounds.width/box.width,y:bounds.height/box.height)
+        context.concatenate(page.getDrawingTransform(.cropBox,rect:box,rotate:0,preserveAspectRatio:true))
+        context.drawPDFPage(page)
     }
 
     static func scan(_ image:CGImage, qr:Bool) throws -> String {
