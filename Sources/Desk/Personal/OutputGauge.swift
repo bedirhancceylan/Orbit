@@ -31,6 +31,8 @@ struct OutputGauge: View {
     var percent: Double
     /// Where the arrival of the card stands. The marks light up one after the other.
     var run = 1.0
+    /// Nothing is heard, whatever the level. The marks still show the level that comes back.
+    var muted = false
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     nonisolated static let marks = 45
@@ -39,13 +41,16 @@ struct OutputGauge: View {
         guard percent.isFinite else { return 0 }
         return Int((min(100, max(0, percent)) * Double(marks) / 100 * CardArrival.share(run)).rounded())
     }
+    nonisolated static func symbol(_ percent: Double, muted: Bool) -> String {
+        muted || percent <= 0 ? "speaker.slash.fill" : percent < 40 ? "speaker.wave.1.fill" : "speaker.wave.2.fill"
+    }
 
     var body: some View {
         ZStack {
-            OutputRing(percent: percent, run: run)
+            OutputRing(percent: percent, run: run, lit: muted ? CardLook.faint : 0xC9CCD2)
             // Another device takes the place of the one before. The marks only travel to its level.
             picture.id(device).transition(.scale(scale: 0.96).combined(with: .opacity))
-            Image(systemName: percent <= 0 ? "speaker.slash.fill" : percent < 40 ? "speaker.wave.1.fill" : "speaker.wave.2.fill")
+            Image(systemName: Self.symbol(percent, muted: muted))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(InkColor.hex(CardLook.quiet)).offset(y: 34)
                 .opacity(device == .unavailable ? 0 : 1)
@@ -125,12 +130,14 @@ struct OutputGauge: View {
 private struct OutputRing: View, Animatable {
     var percent: Double
     var run: Double
+    /// The colour of a lit mark.
+    let lit: Int
     var animatableData: AnimatablePair<Double, Double> {
         get { .init(percent, run) }
         set { (percent, run) = (newValue.first, newValue.second) }
     }
     var body: some View {
-        let lit = OutputGauge.lit(percent, run: run)
+        let end = OutputGauge.lit(percent, run: run)
         Canvas { context, _ in
             let count = OutputGauge.marks
             for mark in 0..<count {
@@ -140,7 +147,7 @@ private struct OutputRing: View, Animatable {
                 var ray = Path()
                 ray.move(to: .init(x: 44 + radius * x, y: 44 + radius * y))
                 ray.addLine(to: .init(x: 44 + 42 * x, y: 44 + 42 * y))
-                context.stroke(ray, with: .color(InkColor.hex(mark < lit ? 0xC9CCD2 : CardLook.active)),
+                context.stroke(ray, with: .color(InkColor.hex(mark < end ? lit : CardLook.active)),
                                style: StrokeStyle(lineWidth: 2.3, lineCap: .round))
             }
         }

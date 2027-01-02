@@ -59,6 +59,11 @@ final class SoundCardTests: XCTestCase {
         XCTAssertEqual(steps.last, 28)
     }
 
+    func testAMutedOutputHasTheCrossedSpeakerAtEveryLevel() {
+        XCTAssertEqual([0, 20, 62].map { OutputGauge.symbol($0, muted: false) }, ["speaker.slash.fill", "speaker.wave.1.fill", "speaker.wave.2.fill"])
+        XCTAssertEqual(Set([0, 20, 62, 100].map { OutputGauge.symbol($0, muted: true) }), ["speaker.slash.fill"])
+    }
+
     @MainActor func testTheSignTellsHowLoudItIs() {
         func sign(_ percent: Double?, input: Bool = false) -> String { SensorAudioChannel.symbol(input: input, percent: percent) }
         XCTAssertEqual([0, 12, 50, 90].map { sign($0) }, ["speaker.slash", "speaker.wave.1", "speaker.wave.2", "speaker.wave.3"])

@@ -2,13 +2,18 @@ import AudioToolbox
 import SwiftUI
 
 /// Reads only the default output. It never opens a stream, addresses an input,
-/// selects an endpoint, toggles mute or changes the system's sample rate.
+/// selects an endpoint, mutes or changes the system's sample rate.
 struct PersonalOutput:Equatable {
     var id:AudioObjectID
     var title:String
     var transport:String
     var level:Double?
     var writable:AudioObjectPropertySelector?
+    /// The mute key leaves the level as it is, so both are read.
+    var muted = false
+    var canUnmute = false
+    /// Bluetooth · Muted
+    var way:String { muted ? transport + " · " + orbitText("Sessiz","Muted") : transport }
     private static func property(_ key:UInt32,output:Bool = false) -> AudioObjectPropertyAddress {
         .init(mSelector:key,mScope:output ? kAudioObjectPropertyScopeOutput : kAudioObjectPropertyScopeGlobal,
               mElement:kAudioObjectPropertyElementMain)
@@ -50,14 +55,26 @@ struct PersonalOutput:Equatable {
                 break
             }
         }
+        var prop = property(kAudioDevicePropertyMute,output:true), changeable = DarwinBoolean(false)
+        var on:UInt32 = 0, count:UInt32 = 4
+        if AudioObjectHasProperty(id,&prop),AudioObjectGetPropertyData(id,&prop,0,nil,&count,&on) == noErr,count == 4,on == 1 {
+            output.muted = true
+            output.canUnmute = AudioObjectIsPropertySettable(id,&prop,&changeable) == noErr && changeable.boolValue
+        }
         return selected == id ? output : nil
     }
-    fileprivate func setPercent(_ percent:Double) -> Bool {
+    fileprivate func setPercent(_ percent:Double,unmute:Bool) -> Bool {
         guard (0...100).contains(percent),let key = writable,Self.selected == id else { return false }
         var prop = Self.property(key,output:true), changeable = DarwinBoolean(false)
         guard AudioObjectIsPropertySettable(id,&prop,&changeable) == noErr,changeable.boolValue else { return false }
         var value = Float(percent / 100)
-        return AudioObjectSetPropertyData(id,&prop,0,nil,4,&value) == noErr
+        guard AudioObjectSetPropertyData(id,&prop,0,nil,4,&value) == noErr else { return false }
+        // The sound comes back at the new level, not at the old one. If that fails, the next reading says so.
+        if unmute {
+            var mute = Self.property(kAudioDevicePropertyMute,output:true), off:UInt32 = 0
+            _ = AudioObjectSetPropertyData(id,&mute,0,nil,4,&off)
+        }
+        return true
     }
     func sameDevice(_ item:PersonalOutput?) -> Bool {
         id == item?.id && title == item?.title && transport == item?.transport && writable == item?.writable
@@ -65,37 +82,53 @@ struct PersonalOutput:Equatable {
 }
 
 /// The reader runs at most once per tile. Write consent is intentionally
-/// transient, bound to the displayed device and revoked on disconnection.
+/// transient, bound to the displayed device and revoked on disconnection and
+/// with the last view. A covered view only lets the reader rest.
 @MainActor final class PersonalOutputSession:ObservableObject {
     @Published private(set) var output:PersonalOutput?
     @Published private(set) var authorized = false
     @Published private(set) var failed = false
     @Published private(set) var sampled = false
-    private var clients = Set<UUID>()
+    /// The views that can be seen, and all that are open.
+    private var clients = Set<UUID>(), views = Set<UUID>()
     private var reader:Task<Void,Never>?
     private var revision = 0
+    private let read:@Sendable () -> PersonalOutput?
+    private let write:(PersonalOutput,Double,Bool) -> Bool
 
+    init(read:@escaping @Sendable () -> PersonalOutput? = { PersonalOutput.current() },
+         write:@escaping (PersonalOutput,Double,Bool) -> Bool = { $0.setPercent($1,unmute:$2) }) {
+        self.read = read
+        self.write = write
+    }
     func display(_ client:UUID,live:Bool) {
+        views.insert(client)
         if live { clients.insert(client) } else { clients.remove(client) }
         guard !clients.isEmpty else {
             reader?.cancel()
             reader = nil
-            if authorized { authorized = false }
-            if failed { failed = false }
-            if output != nil { output = nil }
-            if sampled { sampled = false }
             return
         }
         guard reader == nil else { return }
+        let read = read
         reader = Task { [weak self] in
             while !Task.isCancelled {
                 let token = self?.revision
-                let next = await Task.detached(priority:.utility) { PersonalOutput.current() }.value
+                let next = await Task.detached(priority:.utility) { read() }.value
                 guard !Task.isCancelled else { return }
                 if self?.revision == token { self?.accept(next) }
                 do { try await Task.sleep(for:.seconds(2)) } catch { return }
             }
         }
+    }
+    func close(_ client:UUID) {
+        display(client,live:false)
+        views.remove(client)
+        guard views.isEmpty else { return }
+        if authorized { authorized = false }
+        if failed { failed = false }
+        if output != nil { output = nil }
+        if sampled { sampled = false }
     }
     private func accept(_ next:PersonalOutput?) {
         if output?.sameDevice(next) != true, authorized { authorized = false }
@@ -109,12 +142,14 @@ struct PersonalOutput:Equatable {
     func move(_ value:Double, from device:PersonalOutput) {
         guard authorized,!clients.isEmpty,device.sameDevice(output),(0...100).contains(value) else { return }
         revision &+= 1
-        guard device.setPercent(value) else {
+        let unmute = value > 0 && output?.muted == true && output?.canUnmute == true
+        guard write(device,value,unmute) else {
             authorized = false
             failed = true
             return
         }
         output?.level = value.rounded()
+        if unmute { output?.muted = false }
     }
     deinit { reader?.cancel() }
 }
@@ -145,7 +180,7 @@ struct PersonalOutputSettings:View {
             .disabled(tile.isPreview)
             .background { if !tile.isPreview { MeterVisibility(visible:$visible) } }
             .onChange(of:visible && tile.outputLive,initial:true) { _,active in session.display(client,live:active) }
-            .onDisappear { session.display(client,live:false) }
+            .onDisappear { session.close(client) }
         if !tile.outputLive {
             Text(orbitText("Masaüstündeki kart varsayılan çıkışı okur. Ses düzeyini değiştirmek için ayrıca izin vermen gerekir.",
                            "The desktop card reads the default output. Changing volume requires separate approval."))
