@@ -44,6 +44,13 @@ final class WorkShelfTests:XCTestCase {
             let mode=WorkPhotoMotion(interval:interval,count:count,visible:visible,paused:paused,reduced:reduced)
             XCTAssertEqual(mode.canAdvance,allowed)
         }
+        // Another value begins the wait again, and a photo that somebody asked for is one.
+        let before=WorkPhotoMotion(interval:10,count:3,visible:true,paused:false,reduced:false,turns:1)
+        var after=before
+        XCTAssertEqual(before,after)
+        after.turns += 1
+        XCTAssertNotEqual(before,after)
+        XCTAssertTrue(after.canAdvance)
     }
     /// Somebody turns to the next photo with the first click after another app, and the click also reads the folder again.
     func testAListThatIsReadAgainKeepsThePhoto() {

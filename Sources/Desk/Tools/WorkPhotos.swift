@@ -7,6 +7,9 @@ struct WorkPhotoMotion:Equatable {
     let visible:Bool
     let paused:Bool
     let reduced:Bool
+    /// How often somebody turned to another photo. Each time begins a whole interval, so the chosen photo stays as long
+    /// as any other.
+    var turns=0
     var available:Bool {count>1 && [10,30,120].contains(interval)}
     var canAdvance:Bool {available && visible && !paused && !reduced}
 }
@@ -31,6 +34,8 @@ struct WorkPhotos:View {
     @State private var former:CGImage?
     /// Another photo, another number. The same one read again changes nothing.
     @State private var turn=0
+    /// Counts the photos that a person asked for.
+    @State private var turns=0
     /// From the side that a person asked for. A photo that follows by itself only fades in.
     @State private var way=PageWay()
     @State private var state:Phase
@@ -57,7 +62,7 @@ struct WorkPhotos:View {
     private var path:String? {paths.indices.contains(current) ? paths[current]:nil}
     private var motion:WorkPhotoMotion {
         WorkPhotoMotion(interval:Int(tile.options["period"] ?? "0") ?? 0,count:paths.count,visible:load.live,
-                        paused:tile.motionPaused,reduced:reduced)
+                        paused:tile.motionPaused,reduced:reduced,turns:turns)
     }
     private var fit:Bool {tile.options["photoFit"]=="1"}
     private var shown:CGImage? {photo ?? (state == .loading ? former:nil)}
@@ -230,6 +235,7 @@ struct WorkPhotos:View {
     private func advance(_ delta:Int,asked:Bool=true) {
         guard !paths.isEmpty else{return}
         way.side=asked ? CGFloat(delta):0
+        if asked {turns += 1}
         current=(current+paths.count+delta)%paths.count
     }
 }
