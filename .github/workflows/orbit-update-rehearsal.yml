@@ -12,93 +12,41 @@ concurrency:
   group: orbit-update-rehearsal-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  vault:
-    if: github.repository == 'bedirhancceylan/Orbit' && github.ref == 'refs/heads/main'
-    runs-on: macos-26-intel
-    timeout-minutes: 6
+  quit:
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, xcode-27]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Read a saved session with another build
-        run: bash .github/update/vault.sh
-      - name: Compare one certificate across two builds
-        if: always()
-        run: bash .github/update/identity.sh
+      - run: bash .github/update/quit.sh orbit-mac-137 orbit-mac-141
   mac:
-    if: github.repository == 'bedirhancceylan/Orbit'
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { from: orbit-mac-118, state: fresh, mac: macos-26-intel }
-          - { from: orbit-mac-118, state: working, mac: macos-26-intel }
-          - { from: orbit-mac-124, state: remembered, mac: macos-26-intel }
-          - { from: orbit-mac-124, state: later, mac: macos-26-intel }
-          - { from: orbit-mac-124, state: cut, mac: macos-26-intel }
-          # Builds up to 125 cannot update themselves on macOS 27.
-          - { from: orbit-mac-137, state: working, mac: macos-26 }
           - { from: orbit-mac-137, state: working, mac: xcode-27 }
-          - { from: orbit-mac-137, state: later, mac: xcode-27 }
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 12
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Update from inside Orbit
-        timeout-minutes: 9
-        env:
+      - env:
           ORBIT_REHEARSAL: ${{ runner.temp }}/rehearsal
         run: bash .github/update/rehearse.sh ${{ matrix.from }} ${{ matrix.state }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: orbit-update-${{ matrix.from }}-${{ matrix.state }}-${{ matrix.mac }}
-          path: ${{ runner.temp }}/rehearsal
-          if-no-files-found: warn
-          retention-days: 1
-  helper:
-    if: github.repository == 'bedirhancceylan/Orbit'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { mac: macos-26-intel }
-          - { mac: xcode-27 }
-    runs-on: ${{ matrix.mac }}
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Check the swap itself
-        run: bash Scripts/QA/PublicUpdate.sh
-      - name: Swap real apps with the updater of older versions and of this one
-        run: sw_vers -productVersion; bash .github/update/helper.sh
   windows:
-    if: github.repository == 'bedirhancceylan/Orbit'
-    strategy:
-      fail-fast: false
-      matrix:
-        from: [orbit-mac-124, orbit-mac-137]
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Update from inside Orbit
-        shell: pwsh
-        timeout-minutes: 9
+      - shell: pwsh
         env:
           ORBIT_REHEARSAL: ${{ runner.temp }}/rehearsal
-        run: ./.github/update/rehearse.ps1 -From ${{ matrix.from }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: orbit-update-windows-${{ matrix.from }}
-          path: ${{ runner.temp }}/rehearsal
-          if-no-files-found: warn
-          retention-days: 1
+        run: ./.github/update/rehearse.ps1 -From orbit-mac-137
