@@ -214,7 +214,7 @@ struct FootballFace<Panel: View>: View {
                             .id(match.key).transition(.opacity)
                     }
                     .animation(keys ? nil : CardLook.motion(.change, reduced: quiet), value: match.key)
-                    .sourceArrival(run, 0, of: FootballTable.rows + 1).padding(.top, alone ? 60 : 16)
+                    .arrives(run, 0, of: FootballTable.rows + 1).padding(.top, alone ? 60 : 16)
                     if !alone { table(index, run) }
                 }
                 Spacer(minLength: 0)
@@ -259,7 +259,7 @@ struct FootballFace<Panel: View>: View {
                         FootballRow(match: matches[i], phase: matches[i].phase(now: now, read: read), clock: clock, selected: i == index, plates: plates) {
                             page = shown
                             chosen = matches[i].key
-                        }.sourceArrival(run, i % FootballTable.rows + 1, of: FootballTable.rows + 1)
+                        }.arrives(run, i % FootballTable.rows + 1, of: FootballTable.rows + 1)
                     }
                 }.id(shown).transition(PagePassage(way: way))
             }.frame(height: 86, alignment: .top)
@@ -403,7 +403,7 @@ private struct FootballRow: View {
                 FootballName(name: match.away, short: match.awayShort, size: 13).frame(width: 86, alignment: .trailing)
             }.padding(.horizontal, 8).frame(height: 28).contentShape(Rectangle())
         }
-        .buttonStyle(ClockPressure()).focused($focused).focusEffectDisabled().keyboardMark($ring, focused: focused)
+        .buttonStyle(CardPress(dims: true)).focused($focused).focusEffectDisabled().keyboardMark($ring, focused: focused)
         .accessibilityLabel(FootballWords.spoken(match, phase, clock: clock)).accessibilityAddTraits(selected ? .isSelected : [])
         .background {
             if selected { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(WorkInk.plate).matchedGeometryEffect(id: "plate", in: plates) }

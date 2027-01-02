@@ -89,18 +89,10 @@ private struct ReturnFace: View {
     @State private var here = false
     @Environment(\.accessibilityReduceMotion) private var reduced
 
-    private var action: some View {
-        Button(action: back) {
-            Text(orbitText("Geri getir", "Bring back")).cardText(.label, InkColor.hex(CardLook.onAccent))
-                .padding(.horizontal, 12).frame(height: 28)
-                .background(InkColor.hex(CardLook.accent), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .contentShape(Rectangle())
-        }.buttonStyle(CardPress())
-    }
     var body: some View {
         HStack(spacing: 12) {
             Text(orbitText("Kart kaldırıldı", "Card removed")).cardText(.label, InkColor.hex(CardLook.text))
-            action
+            Button(orbitText("Geri getir", "Bring back"), action: back).buttonStyle(PlateButton(main: true))
         }
         .padding(.leading, 14).padding(.trailing, 6).frame(height: 40)
         .background(InkColor.hex(CardLook.raised), in: RoundedRectangle(cornerRadius: 15, style: .continuous))

@@ -56,14 +56,14 @@ struct WorkQuotes: View {
                         .id(line).transition(PagePassage(way: way))
                 }
                 .animation(CardLook.travel(reduced: still || NSApp?.currentEvent?.type == .keyDown), value: line)
-                .workPart(run, 0, of: 2)
+                .arrives(run, 0, of: 2)
                 HStack(spacing: 8) {
                     Text(verbatim: name).cardText(.label, WorkInk.gray).accessibilityHidden(true)
                     Spacer(minLength: 0)
                     WorkPager(page: page, count: values.count, word: ("söz", "quote"))
                     WorkMenu(orbitText("Söz seçenekleri", "Quote options"), size: .small, commands)
                     // The round button is four points smaller than its room, which reaches over the edge of the line by half of it.
-                }.frame(height: 28).padding(.trailing, -2).workPart(run, 1, of: 2)
+                }.frame(height: 28).padding(.trailing, -2).arrives(run, 1, of: 2)
             }
         }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.bottom, 2)
     }
@@ -116,7 +116,7 @@ private struct WorkQuoteText: View {
     @ViewBuilder private func turning(_ size: CGFloat) -> some View {
         if let next {
             Button(action: next) { line(size).contentShape(Rectangle()) }
-                .buttonStyle(ClockPressure()).accessibilityLabel(label).accessibilityHint(orbitText("Sonraki söz", "Next quote"))
+                .buttonStyle(CardPress(dims: true)).accessibilityLabel(label).accessibilityHint(orbitText("Sonraki söz", "Next quote"))
         } else {
             line(size).accessibilityLabel(label)
         }

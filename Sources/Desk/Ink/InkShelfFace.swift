@@ -37,7 +37,7 @@ struct InkShelfFace:View {
                 pocket.fileArrival(run,0,of:3).position(x:84,y:84)
                 if receiving || current == nil {invitation(run)} else {item(run)}
             }
-        }.buttonStyle(InkPress()).foregroundStyle(C.white)
+        }.buttonStyle(CardPress()).foregroundStyle(C.white)
         .frame(width:320,height:168)
         .overlay(RoundedRectangle(cornerRadius:36,style:.continuous)
             .strokeBorder(C.mint.opacity(receiving ? 1:0),lineWidth:2).allowsHitTesting(false))
@@ -262,13 +262,4 @@ private struct ShelfLandscape:View {
 
 extension EnvironmentValues {
     @Entry var inkShowcaseActive=false
-}
-
-struct InkPress:ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    func makeBody(configuration:Configuration)->some View {
-        configuration.label.opacity(configuration.isPressed && reduced ? 0.76:1)
-            .scaleEffect(configuration.isPressed && !reduced ? 0.97:1)
-            .animation(CardLook.motion(.press,reduced:reduced),value:configuration.isPressed)
-    }
 }

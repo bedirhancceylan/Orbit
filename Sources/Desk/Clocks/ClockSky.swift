@@ -204,10 +204,10 @@ extension ClockTile {
                                                   "Sunrise \(event(span.start)), sunset \(event(span.end))"))
                 VStack(spacing:0) {
                     skyRow(orbitText("Gündüz","Daylight"),C.duration(shown.minutes),reading.previous.map {shown.change(from:ClockSolarDisplay($0))})
-                        .help(orbitText("Bir önceki güne göre gündüz süresi farkı","Change in daylight from the preceding day")).skyPart(run,1,of:4)
+                        .help(orbitText("Bir önceki güne göre gündüz süresi farkı","Change in daylight from the preceding day")).arrives(run,1,of:4)
                     if let day=reading.day,let twilight=reading.twilight {
-                        skyRow(orbitText("Sabah altın saati","Morning golden hour"),event(twilight.start)+" – "+event(day.start)).skyPart(run,2,of:4)
-                        skyRow(orbitText("Akşam altın saati","Evening golden hour"),event(day.end)+" – "+event(twilight.end)).skyPart(run,3,of:4)
+                        skyRow(orbitText("Sabah altın saati","Morning golden hour"),event(twilight.start)+" – "+event(day.start)).arrives(run,2,of:4)
+                        skyRow(orbitText("Akşam altın saati","Evening golden hour"),event(day.end)+" – "+event(twilight.end)).arrives(run,3,of:4)
                     }
                 }.padding(.top,10)
                 Spacer(minLength:0)
@@ -256,10 +256,10 @@ extension ClockTile {
                 }.frame(maxWidth:.infinity,alignment:.leading)
             }.padding(.top,8)
             VStack(spacing:0) {
-                skyRow(orbitText("Ay doğuşu","Moonrise"),Self.crossing(crossing.rise.map {time($0,zone:city.zone)})).skyPart(run,1,of:5)
-                skyRow(orbitText("Ay batışı","Moonset"),Self.crossing(crossing.set.map {time($0,zone:city.zone)})).skyPart(run,2,of:5)
-                skyRow(orbitText("Sonraki dolunay","Next full moon"),monthDay(ClockMoon.next(0.5,after:now),city)).skyPart(run,3,of:5)
-                skyRow(orbitText("Sonraki yeni ay","Next new moon"),monthDay(ClockMoon.next(0,after:now),city)).skyPart(run,4,of:5)
+                skyRow(orbitText("Ay doğuşu","Moonrise"),Self.crossing(crossing.rise.map {time($0,zone:city.zone)})).arrives(run,1,of:5)
+                skyRow(orbitText("Ay batışı","Moonset"),Self.crossing(crossing.set.map {time($0,zone:city.zone)})).arrives(run,2,of:5)
+                skyRow(orbitText("Sonraki dolunay","Next full moon"),monthDay(ClockMoon.next(0.5,after:now),city)).arrives(run,3,of:5)
+                skyRow(orbitText("Sonraki yeni ay","Next new moon"),monthDay(ClockMoon.next(0,after:now),city)).arrives(run,4,of:5)
             }.padding(.top,16)
             Spacer(minLength:0)
             Text(orbitText("Yaklaşık yerel saatler","Approximate local times")).cardText(.note,C.gray)
@@ -314,24 +314,10 @@ extension ClockTile {
                     Text(day.badge ?? "").cardText(.note,C.gray).frame(height:15)
                 }.frame(maxWidth:.infinity).accessibilityElement(children:.ignore)
                     .accessibilityLabel(city.title+" · "+day.fullDate+" · "+clock)
-                    .sourceArrival(run,[6:1,10:2,17:3][i] ?? 1,of:4)
+                    .arrives(run,[6:1,10:2,17:3][i] ?? 1,of:4)
             }
         }
     }
-}
-
-/// One part of a card that comes in with the others as a wave. It rises by a few points while it appears.
-struct SkyPart:ViewModifier,Animatable {
-    var run:Double
-    let index:Int,count:Int
-    var animatableData:Double {get{run} set{run=newValue}}
-    func body(content:Content)->some View {
-        let share=CardArrival.share(run,index,of:count)
-        return content.opacity(share).offset(y:6*(1-share))
-    }
-}
-extension View {
-    func skyPart(_ run:Double,_ index:Int,of count:Int)->some View {modifier(SkyPart(run:run,index:index,count:count))}
 }
 
 /// The way of the Sun over one day. It climbs to the present moment once, and a line says "now" as in every chart.

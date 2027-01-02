@@ -4,6 +4,16 @@ import SwiftUI
 /// The side from which the next page of a card comes: 1 is the right, -1 the left.
 final class PageWay { var side: CGFloat = 1 }
 
+extension PageWay {
+    /// The side from which another page of a `WorkPager` comes: 1 is the right, -1 the left. After the last page the
+    /// first one follows.
+    static func side(from page: Int, to next: Int, of count: Int) -> CGFloat {
+        if page == count - 1, next == 0 { return 1 }
+        if count > 2, page == 0, next == count - 1 { return -1 }
+        return next < page ? -1 : 1
+    }
+}
+
 /// Two pages that follow each other. The new one comes from the side that was asked for and the old one leaves to the other.
 /// A page that leaves keeps its last picture, so both ask for the side only when they move.
 struct PagePassage: Transition {

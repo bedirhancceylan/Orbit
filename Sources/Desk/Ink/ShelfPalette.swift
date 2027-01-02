@@ -254,7 +254,7 @@ struct ShelfPaletteFace:View {
                     }
                 }.frame(width:268).position(x:160,y:140)
             }
-        }.foregroundStyle(C.white).buttonStyle(InkPress())
+        }.foregroundStyle(C.white).buttonStyle(CardPress())
             .frame(width:320,height:168).clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
             .animation(reduced ? nil:.spring(duration:0.26,bounce:0.12),value:choice.selected)
             .task(id:choice.copied) {

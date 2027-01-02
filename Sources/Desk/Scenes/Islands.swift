@@ -586,7 +586,7 @@ struct IslandTile: View {
                 card(stage, live: schedule.live, now: .now)
             }
         }
-        .buttonStyle(ClockPressure())
+        .buttonStyle(CardPress(dims: true))
         .inert(tile)
         .background { if !tile.isPreview { MeterVisibility(visible: $visible) } }
         .onAppear { if !tile.isPreview { tile.motionAvailable = SceneMotion.supports3D } }

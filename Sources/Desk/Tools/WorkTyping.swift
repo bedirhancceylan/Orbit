@@ -22,7 +22,7 @@ struct WorkTypingField: View {
                 .onSubmit(submit).onExitCommand(perform: cancel).accessibilityLabel(prompt)
             if let clear {
                 Button(action: clear.action) { Image(systemName: "xmark.circle.fill").font(.system(size: 14)).foregroundStyle(WorkInk.gray).frame(width: 24, height: 24) }
-                    .buttonStyle(ClockPressure()).help(clear.title).accessibilityLabel(clear.title)
+                    .buttonStyle(CardPress(dims: true)).help(clear.title).accessibilityLabel(clear.title)
             }
         }
         .padding(.leading, 12).padding(.trailing, clear == nil ? 12 : 4).frame(height: WidgetSize.buttonHeight)

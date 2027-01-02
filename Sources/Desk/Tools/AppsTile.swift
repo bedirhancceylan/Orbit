@@ -104,7 +104,7 @@ struct AppsTile: View {
                         AppCell(path: path, grid: grid, folder: folder(path, repeated), scale: CGFloat(tile.scale), list: list)
                             .frame(width: place.width, height: place.height)
                             .offset(x: place.minX, y: place.minY)
-                            .workPart(run, slot, of: shown.count)
+                            .arrives(run, slot, of: shown.count)
                             .transition(PagePassage(way: way))
                     }
                 }
@@ -158,7 +158,7 @@ private struct AppCell: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }
-        .buttonStyle(ClockPressure()).focused($focused).focusEffectDisabled()
+        .buttonStyle(CardPress(dims: true)).focused($focused).focusEffectDisabled()
         .onDeleteCommand { list.remove(path) }
         .help(spoken).accessibilityLabel(spoken).accessibilityValue(state)
         .accessibilityHint(orbitText("Uygulamayı açar", "Opens the app"))

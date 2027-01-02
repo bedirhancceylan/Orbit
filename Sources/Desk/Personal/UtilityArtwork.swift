@@ -1,32 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Buttons keep the same hit area while the label responds to pointer and key presses.
-struct UtilityButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        InteractiveLabel(label: configuration.label, pressed: configuration.isPressed)
-    }
-
-    private struct InteractiveLabel: View {
-        let label: ButtonStyleConfiguration.Label
-        let pressed: Bool
-        @State private var hovering = false
-        @Environment(\.accessibilityReduceMotion) private var reduced
-        @Environment(\.isEnabled) private var enabled
-
-        var body: some View {
-            label
-                .brightness(enabled && hovering ? 0.09 : 0)
-                .scaleEffect(reduced || !pressed ? 1 : 0.965)
-                .opacity(pressed ? 0.8 : 1)
-                .contentShape(Rectangle())
-                .onHover { hovering = $0 }
-                .animation(reduced ? nil : .easeOut(duration: 0.13), value: hovering)
-                .animation(reduced ? nil : .easeOut(duration: 0.09), value: pressed)
-        }
-    }
-}
-
 /// Render file types from names alone. Never read a file, thumbnail or network URL
 /// during layout. All objects share a 64 × 64 design space.
 enum UtilityIllustration: Equatable {

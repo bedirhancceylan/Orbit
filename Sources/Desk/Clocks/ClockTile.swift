@@ -51,7 +51,7 @@ struct ClockTile: View {
                     .onReceive(DistributedNotificationCenter.default().publisher(for:.init("com.apple.screenIsUnlocked"))) {_ in shield.remove("lock")}
             }
         }
-        .foregroundStyle(C.white).buttonStyle(ClockPressure()).tint(C.ice)
+        .foregroundStyle(C.white).buttonStyle(CardPress(dims: true)).tint(C.ice)
         .environment(\.locale,locale)
         .disabled(tile.desktop?.writable == false || !shield.isEmpty)
         .opacity(shield.isEmpty ? 1:0)
@@ -171,7 +171,7 @@ enum ClockInk {
     static let black=ink(CardLook.ground,CardLook.Light.onAccent),white=ink(CardLook.text,CardLook.Light.text),gray=ink(CardLook.quiet,CardLook.Light.quiet)
     static let plate=ink(CardLook.raised,CardLook.Light.raised),track=ink(CardLook.active,CardLook.Light.active),mint=ink(CardLook.accent,CardLook.Light.accent)
     static let ember=ink(CardLook.critical,CardLook.Light.critical),gold=ink(CardLook.caution,CardLook.Light.caution),ice=ink(CardLook.accent,CardLook.Light.accent)
-    static let violet=ink(0xc0a8ff,0x6b42b9),lime=ink(0xc3ef78,0x486d09),pink=ink(0xff96be,0xb23a70)
+    static let lime=ink(0xc3ef78,0x486d09),pink=ink(0xff96be,0xb23a70)
     /// Details and footers, one step behind the gray of a label.
     static let faint=ink(CardLook.faint,CardLook.Light.faint)
     static func percent(_ value:Double)->String {
@@ -202,17 +202,6 @@ enum ClockSpot:Hashable {
     }
 }
 
-/// The press of every clock and tool card, the same as `CardPress`. What cannot be pressed now is dim.
-struct ClockPressure:ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) var reduced
-    @Environment(\.isEnabled) var enabled
-    func makeBody(configuration:Configuration)->some View {
-        configuration.label.opacity(!enabled ? 0.42:configuration.isPressed && reduced ? 0.74:1)
-            .scaleEffect(configuration.isPressed && !reduced ? 0.97:1)
-            .animation(CardLook.motion(.press,reduced:reduced),value:configuration.isPressed)
-    }
-}
-
 extension View {
     func clockType(_ size:CGFloat,_ color:Color=ClockInk.white,_ weight:Font.Weight = .semibold,
                    minimum:CGFloat=0.73)->some View {
@@ -225,29 +214,5 @@ extension View {
     }
     @ViewBuilder func clockInput(_ active:Bool)->some View {
         if active {widgetInput()} else {self}
-    }
-}
-
-struct ClockRail:View,Animatable {
-    var fraction:Double
-    var tint:Color
-    var count:Int=38
-    var animatableData:Double {get{fraction} set{fraction=newValue}}
-    var body:some View {
-        Canvas {ctx,size in
-            let step=size.width/Double(count)
-            for index in 0..<count {
-                let x=Double(index)*step
-                let active=min(1,max(0,fraction*Double(count)-Double(index)))
-                let area=CGRect(x:x,y:0,width:step*0.64,height:size.height)
-                let shape=Path(roundedRect:area,cornerRadius:min(2,step/3))
-                ctx.fill(shape,with:.color(ClockInk.track))
-                if active>0 {
-                    var fill=ctx
-                    fill.clip(to:Path(CGRect(x:x,y:0,width:area.width*active,height:size.height)))
-                    fill.fill(shape,with:.color(tint.opacity(0.54+0.46*Double(index)/Double(count))))
-                }
-            }
-        }.accessibilityHidden(true)
     }
 }

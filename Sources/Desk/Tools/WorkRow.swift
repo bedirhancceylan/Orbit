@@ -42,7 +42,7 @@ struct WorkRow<Lead: View>: View {
                     }
                 }.frame(height: height).contentShape(Rectangle())
             }
-            .buttonStyle(ClockPressure()).disabled(action == nil).focused($focused)
+            .buttonStyle(CardPress(dims: true)).disabled(action == nil).focused($focused)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title).accessibilityValue([detail, fresh ? orbitText("Yeni", "New") : nil].compactMap(\.self).joined(separator: ", "))
             .accessibilityHint(action?.hint ?? "").accessibilityAddTraits(selected ? .isSelected : [])
@@ -137,7 +137,7 @@ struct WorkPager: View {
                 }.font(.system(size: 12, weight: .medium)).foregroundStyle(over ? WorkInk.white : WorkInk.gray).fixedSize().frame(height: 28).contentShape(Rectangle())
                     .animation(CardLook.motion(.press, reduced: still || reduced), value: over)
             }
-            .buttonStyle(ClockPressure()).onHover { over = $0 }
+            .buttonStyle(CardPress(dims: true)).onHover { over = $0 }
             .onMoveCommand { way in
                 if way == .left { page = Self.turned(shown, by: -1, of: count) } else if way == .right { page = Self.turned(shown, by: 1, of: count) }
             }
