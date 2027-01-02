@@ -104,7 +104,7 @@ struct FocusHistory:View {
                 overview(page,date,totals,rows.count)
                 if store.archive.ledger?.cutoffs[date]?.last != nil {
                     HStack {
-                        Text(orbitText("Bu gün kartta sıfırlandı","Reset on this card"))
+                        Text(orbitText("Bu gün kartta sıfırlandı","This day was reset on the card"))
                         Spacer()
                         if let undoDay {Button(orbitText("Geri al","Undo")){undoDay(date)}.disabled(!canEdit)}
                     }.font(.caption)
