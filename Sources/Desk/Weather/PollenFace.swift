@@ -41,7 +41,7 @@ struct PollenFace: View {
             }.frame(height: 22).background(alignment: .leading) { plate(shown) }.padding(.leading, PollenRow.name).padding(.top, 6)
             VStack(spacing: 0) {
                 ForEach(order.prefix(6), id: \.self) { index in
-                    row(reading.plants[index], leads: leader == index, largest: largest).skyPart(run, order.firstIndex(of: index) ?? 0, of: min(6, order.count))
+                    row(reading.plants[index], leads: leader == index, largest: largest).arrives(run, order.firstIndex(of: index) ?? 0, of: min(6, order.count))
                 }
             }.padding(.top, 4)
         }
@@ -73,7 +73,7 @@ struct PollenFace: View {
                 Text(verbatim: title).workType(12, selected ? WorkInk.white : WorkInk.gray, minimum: 0.92)
                     .frame(width: PollenRow.cell, height: 22).contentShape(Rectangle()).workChange(selected)
             }
-            .buttonStyle(ClockPressure())
+            .buttonStyle(CardPress(dims: true))
             .accessibilityLabel(PlaceDay.name(days[index], first: days.first, today: today, long: true)).accessibilityAddTraits(selected ? .isSelected : [])
         } else {
             Text(verbatim: "–").workType(12, WorkInk.gray).frame(width: PollenRow.cell, height: 22)
@@ -139,7 +139,7 @@ private struct PollenRow: View {
                 ForEach(0..<3, id: \.self) { cell($0) }
             }.frame(width: 288, height: 24, alignment: .leading).contentShape(Rectangle())
         }
-        .buttonStyle(ClockPressure())
+        .buttonStyle(CardPress(dims: true))
         .background { if chosen { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(WorkInk.ice.opacity(0.12)).padding(.horizontal, -6) } }
         .workHover($over).workChange(chosen)
         .accessibilityLabel(spoken).accessibilityAddTraits(chosen ? .isSelected : [])

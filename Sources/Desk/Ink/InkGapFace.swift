@@ -22,7 +22,7 @@ struct GapHourRow:View {
     /// The moment under the needle. Its hour is brighter when the needle stands on it.
     var chosen:Date? = nil
     static func dates(from origin:Date)->[Date] {
-        (0...4).map {origin+Double($0)*GapPlan.mark}
+        OrbitGapRibbon.offsets.map {origin+$0}
     }
 
     static func labels(from origin:Date,format:OrbitFormat = .current,twelveHour:Bool?)->[String] {
@@ -50,14 +50,19 @@ struct GapHourRow:View {
 
     var body:some View {
         let ticks=Self.labels(from:origin,twelveHour:twelveHour)
-        let period=ticks[0].contains(" ")
         ZStack {
             ForEach(ticks.indices,id:\.self) { i in
-                let here=chosen.map {abs($0.timeIntervalSince(origin)-Double(i)*GapPlan.mark)<60} ?? false
-                Text(verbatim:ticks[i]).cardText(.note,here ? colors.text:nil,minimum:0.77)
-                    .frame(width:period ? 56:(i==0 || i==4 ? 47:56),
-                           alignment:i==0 ? .leading:i==4 ? .trailing:.center)
-                    .position(x:period ? CGFloat(i)*56+28:(i==0 ? 24:i==4 ? 256:CGFloat(i)*70),y:8)
+                let offset=OrbitGapRibbon.offsets[i]
+                let here=chosen.map {abs($0.timeIntervalSince(origin)-offset)<60} ?? false
+                // The AM/PM suffix may appear twice when crossing noon or midnight.
+                let period=ticks[i].contains(" ")
+                let edge=i==0 || i==ticks.count-1
+                let x=OrbitGapRibbon.x(offset)
+                Text(verbatim:ticks[i]).cardText(.note,here ? colors.text:nil,minimum:0.78)
+                    .fontWidth(period ? .condensed:.standard)
+                    .frame(width:edge ? 46:50,alignment:edge ? (i==0 ? .leading:.trailing):.center)
+                    // Half of its width, so the first and the last hour end at the inset of the card.
+                    .position(x:edge ? x+(i==0 ? 1:-1)*23:x,y:8)
             }
         }.frame(width:280,height:16).allowsHitTesting(false)
             .accessibilityElement(children:.ignore)
@@ -65,10 +70,12 @@ struct GapHourRow:View {
     }
 }
 
-private struct GapAxis:View {
+struct GapAxis:View {
     let plan:GapPlan
     let colors:GapPalette
     let start:Date?
+    /// The session can end beyond the visible four hours after a pause.
+    let end:Date?
     var edge:Double
     let spans:[StudySpan]
     let position:Date
@@ -81,12 +88,13 @@ private struct GapAxis:View {
     var tint=CardLook.accent
     var detail:[String]=[]
     var catalogPulse:CGFloat?
+    var covered=false
     var twelveHour:Bool?
     private func stamp(_ date:Date) -> String {OrbitFormat.current.time(date,twelveHour:twelveHour)}
-    private var description:String {
+    var description:String {
         var parts=GapHourRow.spoken(from:plan.origin,twelveHour:twelveHour)
         if !detail.isEmpty {parts+=detail}
-        else if let start {parts.append(stamp(start)+" – "+stamp(plan.origin+edge*GapPlan.horizon))}
+        else if let start,let end {parts.append(stamp(start)+" – "+stamp(end))}
         for interval in plan.busy where interval.start<plan.origin+GapPlan.horizon {
             parts.append(orbitText("Meşgul","Busy")+" "+stamp(interval.start)+" – "+stamp(interval.end))
         }
@@ -94,13 +102,18 @@ private struct GapAxis:View {
         return parts.joined(separator:", ")
     }
 
+    var hours:GapHourRow {
+        let chosen=ready || (finished && !early) ? plan.origin+edge*GapPlan.horizon:position
+        return GapHourRow(origin:plan.origin,colors:colors,twelveHour:twelveHour,chosen:chosen)
+    }
+
     var body:some View {
         ZStack(alignment:.top) {
             let ribbon=GapRibbon(mode:mode,plan:plan,start:start,edge:edge,spans:spans,
                                  position:position,finished:finished,ready:ready,active:active,dragging:dragging,pulse:catalogPulse ?? 0,early:early,tint:tint)
             if catalogPulse != nil {ribbon.picture(at:0)}
-            else {ribbon}
-            GapHourRow(origin:plan.origin,colors:colors,twelveHour:twelveHour,chosen:ready || finished ? plan.origin+edge*GapPlan.horizon:position).offset(y:40)
+            else if !covered {ribbon}
+            hours.offset(y:40)
         }.frame(width:280,height:56,alignment:.top).accessibilityElement(children:.ignore)
             .accessibilityLabel(description)
     }
@@ -132,7 +145,7 @@ struct GapCatalogArtwork:View {
                 Text(GapLead.free(plan.fullMinutes)).cardText(.label)
                 Image(systemName:"calendar").font(.system(size:15,weight:.medium)).foregroundStyle(colors.sub)
             }.frame(width:280,height:34).position(x:160,y:GapLead.header)
-            GapAxis(plan:plan,colors:colors,start:plan.now,edge:plan.fraction(end),spans:[],position:plan.now,
+            GapAxis(plan:plan,colors:colors,start:plan.now,end:end,edge:plan.fraction(end),spans:[],position:plan.now,
                     finished:false,ready:true,mode:.still,active:false,tint:GapTopicPill.tint("CS 310",1),catalogPulse:pulse)
                 .position(x:160,y:GapLead.axis)
             HStack(spacing:8) {
@@ -152,7 +165,7 @@ struct GapCatalogArtwork:View {
 /// The time of Nova is the largest thing on the card. Its unit is small and quiet on the same line.
 struct GapLead:View {
     /// Middles of the three rows. Letters begin and buttons end at the inset of the card.
-    static let header:CGFloat=30,axis:CGFloat=77,controls:CGFloat=130
+    static let header:CGFloat=30,axis:CGFloat=76,controls:CGFloat=130
     /// 25 dk, 2 sa 30 dk or 24:13. Every number is followed by its unit, a clock has none.
     let amount:String
     let colors:GapPalette
@@ -182,8 +195,8 @@ struct GapLead:View {
     static func length(_ minutes:Int)->String {
         minutes>60 ? OrbitFormat.current.duration(minutes:minutes):OrbitFormat.current.minutes(minutes)
     }
-    /// The five longest usual times that fit.
-    static func choices(_ capacity:Int)->[Int] {Array([5,15,25,50,90,GapPlan.longest].filter {$0<=capacity}.suffix(5))}
+    /// The six common durations, in minutes. Preserve the five-minute shortcut at full capacity.
+    static func choices(_ capacity:Int)->[Int] {[5,15,25,50,90,GapPlan.longest].filter {$0<=capacity}}
     /// Beside the time, so it does not begin a sentence.
     static func until(_ date:Date,twelveHour:Bool?=nil)->String {
         let format=OrbitFormat.current
@@ -270,7 +283,7 @@ struct InkGapFace:View {
     @State private var dragStart:Double?
     @FocusState private var handleFocus:Bool
     @State private var keyboardFocus=false
-    @State private var input=""
+    @State var input=""
     @State var typing=false
     @State private var changed=false
     @State private var decision:GapEndRequest?
@@ -585,18 +598,24 @@ struct InkGapFace:View {
         if tile.timer.paused {return .paused}
         return .playing
     }
-    private var track:some View {
+    func axis(mode:GapRibbon.Mode,covered:Bool)->GapAxis {
         let spans=entry?.spans ?? []
+        let end=self.end
         let selection=outcome?.selectedEnd ?? end
         let edge=dragging.map{(start.map(plan.fraction) ?? 0)+$0*60/GapPlan.horizon} ?? selection.map(plan.fraction) ?? 0
+        return GapAxis(plan:plan,colors:colors,start:start,end:end,edge:edge,spans:spans,
+                       position:finished ? (end ?? now):now,finished:finished,
+                       ready:ready,mode:mode,active:keyboardFocus && handleFocus,
+                       dragging:dragging != nil,early:outcome?.early==true,tint:GapTopicPill.tint(topic,slot(topic)),
+                       detail:details,covered:covered,twelveHour:twelveHour)
+    }
+    private var track:some View {
         let offers=picking ? self.tasks:[]
+        // Editors replace the band. Keep the hour labels, and do not animate a needle behind them.
+        let covered=naming || !offers.isEmpty || typing || (inspecting && (!details.isEmpty || (start != nil && end != nil)))
+        let strip=axis(mode:motion,covered:covered)
         return ZStack(alignment:.top) {
-            GapAxis(plan:plan,colors:colors,start:start,edge:edge,spans:spans,
-                    position:finished ? (end ?? now):now,finished:finished,
-                    ready:ready,mode:motion,active:keyboardFocus && handleFocus,
-                    dragging:dragging != nil,early:outcome?.early==true,tint:GapTopicPill.tint(topic,slot(topic)),
-                    detail:details,twelveHour:twelveHour)
-                .contentShape(Rectangle()).onTapGesture {inspecting.toggle()}
+            strip.contentShape(Rectangle()).onTapGesture {inspecting.toggle()}
             if ready,!typing,!naming,offers.isEmpty,!inspecting,start != nil,plan.capacity>=GapPlan.shortest {
                 Color.clear.frame(width:32,height:32)
                     // The ribbon draws its own circular focus indicator at the end marker.
@@ -616,7 +635,7 @@ struct InkGapFace:View {
                         .onChanged { value in
                             keyboardFocus=false
                             if dragStart==nil {dragStart=Double(chosen)}
-                            let minute=(dragStart ?? Double(chosen))+value.translation.width/280*GapPlan.horizon/60
+                            let minute=(dragStart ?? Double(chosen))+OrbitGapRibbon.minutes(forTranslation:value.translation.width)
                             dragging=max(Double(GapPlan.shortest),min(Double(plan.capacity),minute))
                         }.onEnded { _ in
                             let value=chosen
@@ -627,20 +646,23 @@ struct InkGapFace:View {
                             choose(value)
                         })
                     .background {if visible {Color.clear.widgetInput()}}
-                    .position(x:280*edge,y:22)
+                    .position(x:OrbitGapRibbon.trackWidth*strip.edge,y:22)
             }
             if naming {
                 // The ruler ends at both sides and must not look out behind the names.
-                recent.frame(width:280,height:39).background(colors.card.padding(.horizontal,-8).padding(.top,-6))
+                recent.frame(width:280,height:39).background(colors.card)
             } else if !offers.isEmpty {
-                fitting(offers).frame(width:280,height:39).background(colors.card.padding(.horizontal,-8).padding(.top,-6))
+                fitting(offers).frame(width:280,height:39).background(colors.card)
             } else if typing {
-                HStack(spacing:8) {
+                HStack(spacing:6) {
                     ForEach(GapLead.choices(plan.capacity),id:\.self) { value in
                         Button {choose(value)} label:{
-                            Text(OrbitFormat.current.minutes(value)).cardText(.label,colors.text,minimum:0.7)
-                                .frame(maxWidth:.infinity).frame(height:36).modifier(GapPlate(fill:colors.step))
-                        }
+                            Text(verbatim:String(value)).cardText(.label,value==chosen ? colors.onInk:colors.text)
+                                .frame(maxWidth:.infinity).frame(height:36)
+                                .modifier(GapPlate(fill:value==chosen ? colors.ink:colors.step))
+                        }.accessibilityLabel(OrbitFormat.current.minutes(value))
+                            .accessibilityAddTraits(value==chosen ? .isSelected:[])
+                            .help(OrbitFormat.current.minutes(value))
                     }
                 }.frame(width:280,height:39).background(colors.card)
             } else if inspecting,!details.isEmpty {

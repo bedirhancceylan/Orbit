@@ -388,6 +388,55 @@ extension SensorTests {
         XCTAssertEqual(writes, [0.4, 0.5])
     }
 
+    func testAudioSwitchShowsTheNewReadingBeforeTheViewClearsTheOldEdit() throws {
+        let devices = [DeskAudio.Endpoint(id: 1, name: "Twin", identity: "one"),
+                       DeskAudio.Endpoint(id: 2, name: "Twin", identity: "two")]
+        var channel = DeskAudio.Channel(input: false, devices: devices, id: 1, volume: 0.3, volumeKey: 1)
+        let first = try XCTUnwrap(AudioEdit.Target(channel))
+        var edit = AudioEdit()
+        edit.begin(first)
+        XCTAssertTrue(edit.write(0.9, for: first) { _ in true })
+        edit.receivedReading()
+        XCTAssertEqual(edit.displayedLevel(0.3, for: first), 0.9)
+
+        channel.id = 2
+        channel.volume = 0.1
+        let second = try XCTUnwrap(AudioEdit.Target(channel))
+        let measured = try XCTUnwrap(channel.volume)
+        // The body runs before onChange, both during a drag and just after release.
+        XCTAssertEqual(edit.displayedLevel(measured, for: second), 0.1)
+        var stillDragging = edit
+        XCTAssertFalse(stillDragging.write(0.8, for: second) { _ in
+            XCTFail("The old drag must never write to the replacement")
+            return true
+        })
+        XCTAssertEqual(stillDragging.displayedLevel(measured, for: second), 0.1)
+
+        edit.end()
+        XCTAssertEqual(edit.displayedLevel(0.3, for: first), 0.9)
+        XCTAssertEqual(edit.displayedLevel(measured, for: second), 0.1)
+        edit.receivedReading()
+        XCTAssertEqual(edit.displayedLevel(0.85, for: first), 0.85)
+    }
+
+    func testAudioKeyboardLevelRequiresTheSameUIDAndDirectionAndASuccessfulWrite() throws {
+        let device = DeskAudio.Endpoint(id: 1, name: "Twin", identity: "one")
+        var channel = DeskAudio.Channel(input: false, devices: [device], id: 1, volume: 0.1, volumeKey: 1)
+        let output = try XCTUnwrap(AudioEdit.Target(channel))
+        var edit = AudioEdit()
+        XCTAssertTrue(edit.write(0.9, for: output) { _ in true })
+        XCTAssertNil(edit.owner)
+        XCTAssertEqual(edit.displayedLevel(0.1, for: output), 0.9)
+        channel.input = true
+        XCTAssertEqual(edit.displayedLevel(0.1, for: try XCTUnwrap(AudioEdit.Target(channel))), 0.1)
+        channel.input = false
+        channel.devices[0].identity = "replacement"
+        XCTAssertEqual(edit.displayedLevel(0.1, for: try XCTUnwrap(AudioEdit.Target(channel))), 0.1)
+        XCTAssertEqual(edit.displayedLevel(0.1, for: nil), 0.1)
+        XCTAssertFalse(edit.write(0.8, for: output) { _ in false })
+        XCTAssertEqual(edit.displayedLevel(0.1, for: output), 0.1)
+    }
+
     func testAudioUnavailableEmptyFixedAndUnverifiedAreDistinct() {
         var c = DeskAudio.Channel(input: true)
         XCTAssertEqual(c.availability, .noDevices)

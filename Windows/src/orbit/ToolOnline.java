@@ -174,15 +174,22 @@ final class ToolOnline {
                             var now=panel(new BorderLayout(0,0));
                             var lines=panel(new GridLayout(2,1,0,1));
                             lines.add(text(humidity(c.get("humidity","")),12,faint));lines.add(text(wind(c.get("wind","")),12,faint));now.add(lines,BorderLayout.SOUTH);
+                            // A three-digit wind reading in Turkish must keep its unit at every display scale.
+                            int column=106;
+                            for(Component line:lines.getComponents())if(line instanceof JLabel label){
+                                var metrics=label.getFontMetrics(label.getFont());
+                                column=Math.max(column,CardStyle.room(metrics,label.getText()));
+                            }
+                            column=Math.min(column,126);
                             String degrees=number(c.get("temp",""));
                             // As large as the room above the two lines allows, with the comma below the line.
                             double high=68-lines.getPreferredSize().height;int size=34;
                             for(;size>24;size--){
                                 var m=title.getFontMetrics(font(size));
-                                if(m.stringWidth(degrees)<=106&&m.getAscent()-m.getHeight()/2.+size*.17<=high/2)break;
+                                if(m.stringWidth(degrees)<=column&&m.getAscent()-m.getHeight()/2.+size*.17<=high/2)break;
                             }
                             now.add(text(degrees,size,white));
-                            now.setPreferredSize(new Dimension(106,72));overview.add(now,BorderLayout.WEST);
+                            now.setPreferredSize(new Dimension(column,72));overview.add(now,BorderLayout.WEST);
                             strip=new ForecastStrip(c,hours);strip.select(point);overview.add(strip);body.add(overview);
                         }else body.add(grid(1,2,center(number(c.get("temp","")),33,white),grid(2,1,text(humidity(c.get("humidity","")),13,faint),text(wind(c.get("wind","")),13,faint))));
                     }else body.add(center("Tahmin için bir şehir seç",17,white));

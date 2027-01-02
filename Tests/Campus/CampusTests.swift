@@ -92,10 +92,14 @@ final class CampusTests:XCTestCase {
         var plan = CampusPlan.example
         plan.custom[0].last = CampusClock.date(2026,12,29)
         plan.custom[0].byDay[3] = [5]
-        let trip = plan.window(at:CampusClock.date(2026,12,28,22,0))
+        let now = CampusClock.date(2026,12,28,22,0)
+        let trip = plan.window(at:now)
         XCTAssertEqual(trip.state,.waiting)
         XCTAssertEqual(trip.leave,CampusClock.date(2026,12,28,23,52))
         XCTAssertEqual(trip.departures,[CampusClock.date(2026,12,29,0,5)])
+        XCTAssertEqual(trip.alertDate,trip.leave)
+        plan.custom[0].byDay[2] = []
+        XCTAssertEqual(plan.window(at:now),trip)
     }
     func testO20DepartureAtIstanbulTime() {
         let plan = CampusPlan.example

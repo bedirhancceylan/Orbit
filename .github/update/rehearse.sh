@@ -114,6 +114,12 @@ if [[ $state == cut ]]; then
     sleep 3; press 'Update Now' 'Şimdi Güncelle'
 fi
 watch 90
+# What the updater says about itself, and where an Orbit that did not close stands.
+cat "$HOME/Library/Logs/Orbit-Update.log" 2>/dev/null | tail -20
+if [[ "$(build)" != "$newest" ]]; then
+    ax Orbit dump | grep -E 'AXWindow|AXSheet|AXDialog|AXButton' | head -40
+    sample Orbit 2 -mayDie 2>/dev/null | sed -n '/Call graph/,/Total number/p' | head -70
+fi
 # The card about the update leaves by itself after fourteen seconds.
 for n in 1 2 3 4 5 6 7 8; do see 89-card; grep -qE 'Orbit is updated|Orbit güncellendi' "$out/89-card.txt" && break; sleep 1; done
 says 'Orbit is updated|Orbit güncellendi' 89-card 'the card says that Orbit is updated'

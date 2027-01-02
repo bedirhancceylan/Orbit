@@ -66,6 +66,8 @@ final class Tile: ObservableObject, Identifiable {
     let id: UUID
     let kind: Kind
     weak var desktop: Desktop?
+    /// The panel may release its entire view when hidden. Only this in-memory tile remembers its arrival.
+    @MainActor lazy var cardArrival = ArrivalMemory()
     @MainActor lazy var deskMirror = DeskMirrorSession()
     lazy var forecasts=ForecastSession()
     @MainActor lazy var market = MarketSession(tile:self)

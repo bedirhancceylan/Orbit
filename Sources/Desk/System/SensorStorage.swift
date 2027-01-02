@@ -79,22 +79,6 @@ enum RowKeys {
     }
 }
 
-/// One row of a list that comes as a wave, with the first one in the lead.
-struct RowWave: ViewModifier, Animatable {
-    /// Where the arrival of the card stands.
-    var run: Double
-    let index: Int
-    let count: Int
-    var animatableData: Double {
-        get { run }
-        set { run = newValue }
-    }
-    func body(content: Content) -> some View {
-        let share = CardArrival.share(run, index, of: count)
-        content.opacity(share).offset(y: 8 * (1 - share))
-    }
-}
-
 struct SensorStorage: View {
     let data: MeterReadings
     let compact: Bool
@@ -132,10 +116,16 @@ struct SensorStorage: View {
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
                     if let current { Text(current.name).cardText(.title, p.text).truncationMode(.middle) }
-                    else { Text(SystemText.freeSpace).cardText(.label, p.sub) }
+                    else if compact { Text(SystemText.freeSpace).cardText(.label, p.sub) }
+                    else { Text(Kind.disks.localizedToolName).cardText(.title, p.text) }
                     Spacer(minLength: 0)
                     if current != nil || failed { close }
-                    else { SystemPages(count: count, page: Binding(get: { page }, set: { turn($0) })) }
+                    else {
+                        SystemPages(count: count, page: Binding(get: { page }, set: { turn($0) }))
+                        if !compact && !data.disks.isEmpty {
+                            Text(orbitText("Boş / Toplam", "Free / Total")).cardText(.label, p.sub)
+                        }
+                    }
                 }.frame(height: 20).padding(.top, -2)
                 Spacer(minLength: 0)
                 if data.disks.isEmpty || failed {
@@ -144,7 +134,8 @@ struct SensorStorage: View {
                     Spacer(minLength: 0)
                 } else {
                     HStack(spacing: 16) {
-                        SensorDriveArt()
+                        // Storage illustrates free space. Volumes uses the whole row for the drive and its capacity.
+                        if compact { SensorDriveArt() }
                         ZStack(alignment: .leading) {
                             if let current { detail(current).transition(PagePassage(way: way)) }
                             else { list(run).id(first).transition(PagePassage(way: way)) }
@@ -179,7 +170,7 @@ struct SensorStorage: View {
                         if single { lead(row.1, run) } else { line(row.1, run) }
                     }.contentShape(Rectangle())
                 }.disabled(MountedVolume(row.1) == nil).accessibilityLabel(row.1.spoken)
-                    .modifier(RowWave(run: run, index: index, count: rows.count))
+                    .arrives(run, index, of: rows.count)
                     .transition(.offset(x: PagePassage.room).combined(with: .opacity))
             }
         }.animation(CardLook.travel(reduced: reduced), value: keys)
@@ -188,12 +179,18 @@ struct SensorStorage: View {
         SystemBar(value: disk.freeFraction, color: Self.scarce(disk.freeFraction) ? p.warm : p.lilac, height: height, run: run)
             .id(disk.volumeID ?? disk.name)
     }
+    @ViewBuilder private func capacity(_ disk: MeterReadings.Disk) -> some View {
+        if !compact, let total = disk.total, disk.freeFraction != nil {
+            Text("/ " + SystemText.bytes(total)).cardText(.label, p.sub).layoutPriority(1)
+        }
+    }
     private func line(_ disk: MeterReadings.Disk, _ run: Double) -> some View {
         VStack(spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(disk.name).cardText(.label, p.sub).truncationMode(.middle)
                 Spacer(minLength: 0)
                 Text(disk.freeLabel).cardText(.title, Self.scarce(disk.freeFraction) ? p.warm : p.text).layoutPriority(1)
+                capacity(disk)
             }
             if disk.freeFraction != nil { bar(disk, run, height: 6) }
         }
@@ -205,9 +202,12 @@ struct SensorStorage: View {
         let free = Double(disk.free ?? 0) / (sizes[unit] ?? 1)
         return VStack(alignment: .leading, spacing: 0) {
             Text(disk.name).cardText(.label, p.sub).truncationMode(.middle)
-            CardNumber(run: run, value: free, unit: unit, color: Self.scarce(disk.freeFraction) ? p.warm : p.text, quiet: p.sub) {
-                // It counts in whole numbers and ends with the same words as everywhere.
-                $0 == free ? parts.first ?? "—" : OrbitFormat.current.number($0)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                CardNumber(run: run, value: free, unit: unit, color: Self.scarce(disk.freeFraction) ? p.warm : p.text, quiet: p.sub) {
+                    // It counts in whole numbers and ends with the same words as everywhere.
+                    $0 == free ? parts.first ?? "—" : OrbitFormat.current.number($0)
+                }
+                capacity(disk)
             }.padding(.top, 4)
             Spacer(minLength: 0)
             if disk.freeFraction != nil { bar(disk, run, height: 8) }
@@ -410,7 +410,7 @@ struct SensorDevices: View {
         let shown = Array(Array(zip(keys, all))[first..<last])
         return VStack(spacing: compact ? (count > 1 ? 13 : 21) : 8) {
             ForEach(Array(shown.enumerated()), id: \.element.0) { index, row in
-                line(row.1).modifier(RowWave(run: run, index: index, count: shown.count))
+                line(row.1).arrives(run, index, of: shown.count)
                     .transition(.offset(x: PagePassage.room).combined(with: .opacity))
             }
         }.animation(CardLook.travel(reduced: reduced), value: keys)
@@ -426,16 +426,14 @@ struct SensorDevices: View {
             if compact {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).cardText(.title, p.text).truncationMode(.middle)
-                    if let value { Text(value).cardText(.label, p.sub) }
-                }
-                Spacer(minLength: 0)
-                if row.fresh { fresh.transition(.opacity) }
+                    if row.fresh { fresh.transition(.opacity) }
+                }.frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text(name).cardText(.label, p.text).truncationMode(.middle)
                 if row.fresh { fresh.transition(.opacity) }
                 Spacer(minLength: 0)
-                if let value { Text(value).cardText(.label, p.sub).layoutPriority(1) }
             }
+            if let value { Text(value).cardText(.label, p.sub).layoutPriority(1) }
         }
         .frame(height: side).animation(CardLook.motion(.change, reduced: reduced), value: row.fresh)
         .accessibilityElement(children: .combine)
@@ -520,9 +518,9 @@ struct SensorPrivacyFace: View {
                 Spacer(minLength: 0)
                 HStack(spacing: 0) {
                     // Green and orange are the lights that macOS itself shows for the two.
-                    indicator(.camera, orbitText("Kamera", "Camera"), "video", privacy.camera, p.mint).modifier(RowWave(run: run, index: 0, count: 2))
+                    indicator(.camera, orbitText("Kamera", "Camera"), "video", privacy.camera, p.mint).arrives(run, 0, of: 2)
                     Rectangle().fill(p.plate).frame(width: 1, height: 88)
-                    indicator(.microphone, orbitText("Mikrofon", "Microphone"), "mic", privacy.microphone, p.warm).modifier(RowWave(run: run, index: 1, count: 2))
+                    indicator(.microphone, orbitText("Mikrofon", "Microphone"), "mic", privacy.microphone, p.warm).arrives(run, 1, of: 2)
                 }
             }
         // The card already leaves 16 points around its content.

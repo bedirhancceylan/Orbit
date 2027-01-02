@@ -98,7 +98,7 @@ struct WorkHeader<Trailing: View>: View {
             } else {
                 HStack(spacing: 8) {
                     if let open {
-                        Button(action: open) { name }.buttonStyle(ClockPressure()).help(hint ?? title).accessibilityLabel(hint ?? title)
+                        Button(action: open) { name }.buttonStyle(CardPress(dims: true)).help(hint ?? title).accessibilityLabel(hint ?? title)
                     } else {
                         name.help(hint ?? title).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                     }
@@ -168,7 +168,7 @@ struct WorkNoticeLine: View {
     }
     private var line: some View {
         HStack(spacing: 10) {
-            if notice.tone == .good { WorkCheck() }
+            if notice.tone == .good { WorkNoticeCheck() }
             Text(verbatim: notice.text).font(.system(size: 13, weight: .medium)).foregroundStyle(color)
                 .lineLimit(2).minimumScaleFactor(0.9).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).help(notice.text)
             if let button = notice.button {
@@ -180,7 +180,7 @@ struct WorkNoticeLine: View {
 }
 
 /// Something worked. The check draws itself once.
-struct WorkCheck: View {
+private struct WorkNoticeCheck: View {
     var color = WorkInk.mint
     @State private var drawn = false
     @Environment(\.workStill) private var still
@@ -226,7 +226,7 @@ struct WorkField: View {
                 .disableAutocorrection(true).focused($focused).keyboardMark($ring, focused: focused).onSubmit(submit).accessibilityLabel(label ?? prompt)
             if let clear {
                 Button(action: clear.action) { Image(systemName: "xmark.circle.fill").font(.system(size: 14)).foregroundStyle(WorkInk.gray).frame(width: 24, height: 24) }
-                    .buttonStyle(ClockPressure()).help(clear.title).accessibilityLabel(clear.title)
+                    .buttonStyle(CardPress(dims: true)).help(clear.title).accessibilityLabel(clear.title)
             }
         }
         .padding(.leading, 12).padding(.trailing, clear == nil ? 12 : 4).frame(height: WidgetSize.buttonHeight)

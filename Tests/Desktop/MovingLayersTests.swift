@@ -149,6 +149,40 @@ private struct CountedPatch: View, Animatable {
         XCTAssertLessThan(result.mean, 0.008)
     }
 
+    func testTheTraceOpensAtTheLatestReadingAndScrollsOnlyFromItsOwnWindow() throws {
+        let samples = [8.0, 2, 6, 4, 3, 5].enumerated().map {
+            NetworkTrafficFrame.Reading(end: Double($0.offset + 1), span: 1, down: $0.element, up: 0)
+        }
+        func keys(_ layer: CALayer) -> [String] {
+            (layer.animationKeys() ?? []) + (layer.sublayers ?? []).flatMap(keys) + (layer.mask.map(keys) ?? [])
+        }
+        for (mirrored, height) in [(true, NetworkTrafficFace.graph), (false, NetworkToolFace.graph)] {
+            let size = CGSize(width: 284, height: height), plot = NetworkForm.plot(size, mirrored: mirrored)
+            let look = NetworkColors(light: false).trace(mirrored: mirrored, apart: false)
+            for minute in [false, true] {
+                let host = NetworkTraceHost(frame: CGRect(origin: .zero, size: size))
+                let layer = try XCTUnwrap(host.layer)
+                func show(_ count: Int, minute: Bool) throws -> [String] {
+                    let frame = NetworkTrafficFrame(samples: Array(samples.prefix(count)), now: Double(count), status: .active)
+                    let shown = minute ? frame.extended : frame
+                    let duration = try XCTUnwrap(shown.revealDuration(live: true, reduced: false))
+                    host.show(shown, look, duration)
+                    let tip = try XCTUnwrap(layer.sublayers?.last?.sublayers?.first)
+                    let level = NetworkForm.level(shown.scale.fraction(samples[count - 1].down), incoming: true, plot: plot, mirrored: mirrored)
+                    XCTAssertEqual(tip.position.y, level, accuracy: 0.001)
+                    return keys(layer)
+                }
+                // Changing the window creates a new host with the 8 → 2 Mbps drop already in its history.
+                XCTAssertTrue(try show(2, minute: minute).isEmpty, "Opening the window must not replay the drop")
+                let live = try show(3, minute: minute)
+                XCTAssertTrue(live.contains("position.x"))
+                XCTAssertTrue(live.contains("position.y"))
+                XCTAssertTrue(try show(4, minute: !minute).isEmpty, "Even a reused host must settle on a window change")
+                XCTAssertTrue(try show(6, minute: !minute).isEmpty, "The host never displayed the fifth reading")
+            }
+        }
+    }
+
     /// The trace of a card that arrives comes out once. A reading in the middle of it does not start it again.
     func testTheTraceArrivesOnlyOnce() throws {
         Cadence.held = false
@@ -398,6 +432,41 @@ private struct CountedPatch: View, Animatable {
         XCTAssertNil(later[0].animationKeys())
         XCTAssertEqual(Set(later[2].animationKeys() ?? []), ["backgroundColor", "bounds.size.height"])
         XCTAssertEqual(later[2].backgroundColor, amber.cgColor)
+    }
+
+    func testReduceMotionStopsTheCoreWaveAndLaterChangesBetweenReadings() throws {
+        EndlessMotion.held = .init(media: 5000, date: 820_497_600)
+        let stage = ReadingBarStage(frame: CGRect(x: 0, y: 0, width: 100, height: 48))
+        let white = Color.white.resolve(in: EnvironmentValues()), amber = Color.orange.resolve(in: EnvironmentValues())
+        var look = ReadingBarStage.Look(shares: [0.25, 0.5], color: white, busy: amber, plate: white, upright: true, grown: false)
+        func fills() throws -> [CALayer] {
+            try XCTUnwrap(stage.layer?.sublayers).map { try XCTUnwrap($0.sublayers?.first) }
+        }
+        stage.show(look, over: 0.22)
+        look.grown = true
+        stage.show(look, over: 0.22)
+        XCTAssertEqual(try fills().compactMap { $0.animation(forKey: "bounds.size.height") }.count, 2)
+
+        // The first core is rising, the second still waiting. Neither reading changes.
+        EndlessMotion.held = .init(media: 5000.05, date: 820_497_600.05)
+        stage.show(look, over: nil)
+        XCTAssertTrue(try fills().allSatisfy { $0.animationKeys() == nil })
+        XCTAssertEqual(try fills().map { $0.bounds.height }, [12, 24])
+        stage.rebuild()
+        XCTAssertTrue(try fills().allSatisfy { $0.animationKeys() == nil })
+
+        // Motion resumes only on a new reading, without replaying the wave.
+        stage.show(look, over: 0.22)
+        XCTAssertTrue(try fills().allSatisfy { $0.animationKeys() == nil })
+        let changed = ReadingBarStage.Look(shares: [0.25, 1], color: white, busy: amber, plate: white, upright: true)
+        stage.show(changed, over: 0.22)
+        let last = try XCTUnwrap(fills().last)
+        XCTAssertEqual(last.animation(forKey: "bounds.size.height")?.duration, 0.22)
+        XCTAssertNotNil(last.animation(forKey: "backgroundColor"))
+        stage.show(changed, over: nil)
+        XCTAssertTrue(try fills().allSatisfy { $0.animationKeys() == nil })
+        XCTAssertEqual(last.bounds.height, 48)
+        XCTAssertEqual(last.backgroundColor, amber.cgColor)
     }
 
     /// SwiftUI asks a short change for its value with every frame of the display. Where the value

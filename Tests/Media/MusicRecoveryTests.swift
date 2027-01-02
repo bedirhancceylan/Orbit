@@ -387,6 +387,66 @@ final class MusicRecoveryTests: XCTestCase {
         player.disconnect()
     }
 
+    @MainActor func testDelayedSeekVerificationRestartsTheTapeAndAllowsAnotherSeek() async throws {
+        let tile = Tile(PanelID.music.record())
+        // The command still reports the old position. Only the next read
+        // sees the requested 42 seconds plus three seconds of playback.
+        let script = MusicScript(seek: { _, _ in MusicScript.track(at: 82) }) { n, _ in
+            if n == 1 { return MusicScript.track(at: 82) }
+            return MusicScript.track(at: 45, sampled: Date().addingTimeInterval(3))
+        }
+        let player = script.session(tile)
+        defer { player.disconnect() }
+        player.display(UUID(), visible: true); player.connect(.apple)
+        try await until { script.waits.count == 1 }
+        var tape = TapeTransport()
+        @MainActor func readTape() throws -> Date {
+            let track = try XCTUnwrap(player.shown)
+            tape.observe(track, pending: player.pending, rejected: player.seekRejected, verifiedSeek: player.verifiedSeek,
+                         visible: true, reduced: false, at: track.sampled)
+            return track.sampled
+        }
+        let start = try readTape()
+        let id = try XCTUnwrap(tape.track?.identity)
+        tape.input(.press(82/200), identity: id, at: start)
+        tape.input(.drag(42/200), identity: id, at: start)
+        let first = try XCTUnwrap(tape.input(.release(42/200), identity: id, at: start))
+        player.seek(first.fraction, identity: first.identity)
+        try await until { script.waits.count == 2 }
+        let reply = try readTape()
+        XCTAssertFalse(player.pending)
+        XCTAssertNil(player.verifiedSeek)
+        XCTAssertEqual(tape.awaiting, 42)
+        XCTAssertEqual(tape.frame.seconds, 42)
+        XCTAssertNil(tape.input(.skip(5), identity: id, at: reply))
+
+        script.step()
+        try await until { script.waits.count == 3 }
+        let verified = try readTape()
+        XCTAssertEqual(player.verifiedSeek, 42)
+        XCTAssertFalse(player.seekRejected)
+        XCTAssertNil(tape.awaiting)
+        XCTAssertTrue(tape.needsFrames)
+        let later = verified.addingTimeInterval(1)
+        tape.step(at: later)
+        XCTAssertEqual(try XCTUnwrap(tape.frame.seconds), 46, accuracy: 0.001)
+        let second = try XCTUnwrap(tape.input(.skip(5), identity: id, at: later))
+        player.seek(second.fraction, identity: second.identity)
+        XCTAssertNil(player.verifiedSeek)
+        try await until { script.waits.count == 4 }
+        XCTAssertEqual(script.positions, [42, 51])
+
+        // The player stayed at 45 instead of taking the second jump.
+        script.step()
+        try await until { script.waits.count == 5 }
+        _ = try readTape()
+        XCTAssertTrue(player.seekRejected)
+        XCTAssertNil(player.verifiedSeek)
+        XCTAssertNil(tape.awaiting)
+        XCTAssertEqual(tape.frame.seconds, 45)
+        XCTAssertEqual(script.positions, [42, 51])
+    }
+
     @MainActor func testConfirmedTrackChangeClearsOldPositionBeforeNewRead() async throws {
         let tile = Tile(PanelID.music.record())
         let script = MusicScript { n, _ in

@@ -167,10 +167,10 @@ final class SystemCardInsetTests: XCTestCase {
         try check([("power", card(false)), ("power, minute", card(true))])
     }
     @MainActor func testPowerNamesItsDirectionAndKeepsOneScale() {
-        // The words follow the language, the numbers follow this Mac.
-        let half = OrbitFormat.current.number(21.5, digits: 1), tenth = OrbitFormat.current.number(0.1, digits: 1)
-        let amounts: [String] = ["+\(half)", "−12", "0", "+<\(tenth)", "−<\(tenth)"]
-        CardStateTests.each { _ in
+        // Each explicit language selects its own decimal separator, regardless of the host region.
+        CardStateTests.each { english in
+            let amounts = english ? ["+21.5", "−12", "0", "+<0.1", "−<0.1"]
+                                  : ["+21,5", "−12", "0", "+<0,1", "−<0,1"]
             XCTAssertEqual([21.5, -12, 0, 0.04, -0.04].map { SensorEnergy.amount($0) }, amounts)
             XCTAssertEqual(Set([5.0, -5, 0].map { SensorEnergy.direction($0) }).count, 3)
         }

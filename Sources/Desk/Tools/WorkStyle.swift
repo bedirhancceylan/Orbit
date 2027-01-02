@@ -135,7 +135,7 @@ struct WorkButton:View {
                 .frame(minWidth:size.side,minHeight:size.side).contentShape(Rectangle())
                 .animation(CardLook.motion(.press,reduced:still || reduced),value:over)
                 .animation(CardLook.motion(.change,reduced:still || reduced),value:waits)
-        }.buttonStyle(ClockPressure()).keyboardRest(waits).accessibilityLabel(title).workSlow(busy,$slow)
+        }.buttonStyle(CardPress(dims: true)).keyboardRest(waits).accessibilityLabel(title).workSlow(busy,$slow)
             .help(hint ?? (automatic ? title+" · "+orbitText("15 dakikada bir","every 15 minutes"):title))
             .onHover {over=$0}
     }

@@ -50,7 +50,9 @@ function Build{
 # The mint button of the notice stands in the corner beside the clock.
 function Offer($name){
     $image=Shot $name
-    try{,[Hand]::Find($image,0x91f5d2,[Drawing.Rectangle]::new($screen.Width-372,$screen.Height-420,372,420))}finally{$image.Dispose()}
+    $corner=[Drawing.Rectangle]::new($screen.Width-372,$screen.Height-420,372,420)
+    # Builds up to 137 use the first of these two greens.
+    try{foreach($mint in 0x91f5d2,0x7df1d5){$found=[Hand]::Find($image,$mint,$corner);if($found -and $found[4] -gt 400){return ,$found}}}finally{$image.Dispose()}
 }
 function Profile($jarFile,$folder){
     # Read a copy, the running Orbit holds the workspace.
@@ -72,6 +74,8 @@ Copy-Item $jar "$work\old.jar"
 & "$java\java.exe" -cp "$work\seed;$jar" orbit.Profile seed $data
 # This computer belongs to nobody, so it stays out of the count of active installations.
 Set-Content (Join-Path $data 'active-count.txt') 'off'
+# This build ran here before. Otherwise its greeting stands where the notice would appear.
+Set-Content (Join-Path $data 'last-build') $first -NoNewline
 
 Start-Process (Join-Path $app 'Orbit.exe')
 $offer=$null

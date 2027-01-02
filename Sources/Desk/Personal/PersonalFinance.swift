@@ -249,7 +249,7 @@ struct PersonalCurrency:View {
                 VStack(spacing: 0) {
                     ForEach(quotes.indices, id: \.self) { index in
                         let quote = quotes[index]
-                        row(quote.0, quote.1, first: index == 0, run).modifier(RateArrival(here: run > 0, wait: CardLook.wave(index, of: quotes.count)))
+                        row(quote.0, quote.1, first: index == 0, run).arrives(run, index, of: quotes.count)
                         if index == 0 { Rectangle().fill(WorkInk.track).frame(height: 1).padding(.vertical, 8).accessibilityHidden(true) }
                     }
                 }
@@ -271,16 +271,6 @@ struct PersonalCurrency:View {
         }
         .frame(height: first ? 32 : 26).help(MoneyPair.name(code))
         .accessibilityElement(children: .ignore).accessibilityLabel(code).accessibilityValue(value)
-    }
-}
-
-/// The rates come one after the other, once.
-private struct RateArrival: ViewModifier {
-    let here: Bool
-    let wait: Double
-    @Environment(\.workStill) private var still
-    func body(content: Content) -> some View {
-        content.opacity(here ? 1 : 0).offset(y: here ? 0 : 6).animation(CardLook.motion(.arrive, reduced: still)?.delay(wait), value: here)
     }
 }
 

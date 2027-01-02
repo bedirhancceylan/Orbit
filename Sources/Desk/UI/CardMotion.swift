@@ -17,12 +17,15 @@ enum CardArrival {
 /// come back with new views, and those must not arrive again.
 @MainActor final class ArrivalMemory {
     private var began: TimeInterval?
+    private var interrupted = false
     /// The first part that asks begins the arrival. Another part of the same card still joins it, a later one stands still.
     func joins(at now: TimeInterval) -> Bool {
         if began == nil { began = now }
         return !over(at: now)
     }
-    func over(at now: TimeInterval) -> Bool { began.map { now - $0 > CardArrival.length } ?? false }
+    /// Hiding a card during the wave ends it. A card hidden before its first reading can still arrive.
+    func conceal() { interrupted = began != nil }
+    func over(at now: TimeInterval) -> Bool { interrupted || (began.map { now - $0 > CardArrival.length } ?? false) }
 }
 
 extension EnvironmentValues {
@@ -48,6 +51,28 @@ struct Arriving<Content: View>: View {
                 let joins = memory?.joins(at: EndlessMotion.moment.media) ?? true
                 withAnimation(joins ? .linear(duration: reduced ? CardLook.Pace.press.rawValue : CardArrival.length) : nil) { arrived = true }
             }
+    }
+}
+
+/// One part of a card that comes with the wave: it appears and rises a little. The lead is the first part.
+private struct PartArrival: ViewModifier, Animatable {
+    var run: Double
+    let index: Int
+    let count: Int
+    var animatableData: Double {
+        get { run }
+        set { run = newValue }
+    }
+    func body(content: Content) -> some View {
+        let share = CardArrival.share(run, index, of: count)
+        content.opacity(share).offset(y: 8 * (1 - share))
+    }
+}
+
+extension View {
+    /// `run` is the one of `Arriving`, so examples and pictures show the end.
+    func arrives(_ run: Double, _ index: Int, of count: Int) -> some View {
+        modifier(PartArrival(run: run, index: index, count: count))
     }
 }
 
@@ -105,10 +130,14 @@ struct CardNumber: View, Animatable {
 
 /// Answers a press at once.
 struct CardPress: ButtonStyle {
+    /// Dims what cannot be pressed now.
+    var dims = false
+    @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduced
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed && !reduced ? 0.97 : 1).opacity(configuration.isPressed && reduced ? 0.74 : 1)
+            .scaleEffect(configuration.isPressed && !reduced ? 0.97 : 1)
+            .opacity(dims && !enabled ? 0.42 : configuration.isPressed && reduced ? 0.74 : 1)
             .animation(CardLook.motion(.press, reduced: reduced), value: configuration.isPressed)
     }
 }

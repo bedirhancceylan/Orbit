@@ -312,9 +312,9 @@ struct WorkGitSummary:View {
     var body:some View {
         Arriving(ready:true) {run in
             VStack(alignment:.leading,spacing:0) {
-                branch.workPart(run,0,of:3)
-                counts(run).workPart(run,1,of:3)
-                history.workPart(run,2,of:3)
+                branch.arrives(run,0,of:3)
+                counts(run).arrives(run,1,of:3)
+                history.arrives(run,2,of:3)
                 Spacer(minLength:0)
             }
         }

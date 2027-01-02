@@ -4,8 +4,6 @@ import SwiftUI
 enum CardLook {
     /// From the edge of a card to everything on it, on all four sides.
     static let inset: CGFloat = 20
-    /// Steps between the parts of a card. Inside a group the smaller ones, between two groups the larger ones.
-    static let steps: [CGFloat] = [4, 8, 12, 16, 20, 24]
 
     /// One neutral ramp, three roles of text, one accent. Amber and red only mean something: too hot, late, failed.
     static let ground = 0x0C0D0F, raised = 0x1A1B1E, active = 0x2C2E32, track = 0x1F2124

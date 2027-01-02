@@ -296,6 +296,26 @@ extension NetworkTrafficTests {
 }
 
 extension NetworkTrafficTests {
+    func testDisconnectKeepsMinuteAndSelectorUntilTheLastReadingExpires() {
+        var source = NetworkTrafficSampler()
+        _ = source.consume(sample(9, 0, 0))
+        _ = source.consume(sample(10, 125_000, 0))
+        for time in [40.0, 41, 69.9] {
+            let frame = source.consume(Snapshot(when: time, interfaces: [:]))
+            XCTAssertEqual(frame.status, .disconnected)
+            XCTAssertFalse(frame.hasHistory)
+            XCTAssertTrue(frame.hasHistoryInEitherWindow)
+            let shown = frame.extended
+            XCTAssertTrue(shown.hasHistory)
+            XCTAssertEqual(shown.summary?.peak.down, 1)
+            XCTAssertNil(shown.last)
+            XCTAssertNil(shown.revealDuration(live: true, reduced: false))
+        }
+        let expired = source.consume(Snapshot(when: 70, interfaces: [:]))
+        XCTAssertFalse(expired.extended.hasHistory)
+        XCTAssertFalse(expired.hasHistoryInEitherWindow)
+    }
+
     func testAMinuteKeepsWhatThirtySecondsHaveDroppedAndMeasuresItself() throws {
         var source = NetworkTrafficSampler(), received: UInt64 = 0
         var frame = source.consume(sample(0, 0, 0))

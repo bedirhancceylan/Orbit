@@ -139,6 +139,40 @@ final class ClockSolarTests:XCTestCase {
         XCTAssertEqual(next(early,east)?.rises,false,"The Sun is up, so its next event is the sunset")
     }
 
+    func testDaylightAndGoldenHoursFollowTheSolarDayOnTheArc() throws {
+        func check(_ city:ClockPlace,at time:String,solarDayOffset:Int) throws->ClockSolarReading {
+            let now=try XCTUnwrap(ISO8601DateFormatter().date(from:time))
+            let noon=try XCTUnwrap(city.calendar.date(bySettingHour:12,minute:0,second:0,of:now))
+            let sky=ClockSun(noon+city.lon*240)
+            let reading=try XCTUnwrap(ClockSolarReading(now,sky:sky,city:city))
+            let expected=ClockSun(sky.date+Double(solarDayOffset)*86_400)
+            let span=try XCTUnwrap(expected.interval(city.lat,city.lon))
+            XCTAssertEqual(reading.span,span,city.name)
+            XCTAssertEqual(reading.shown.minutes,ClockSolarDisplay(span).minutes,city.name)
+            XCTAssertEqual(reading.previous,ClockSun(expected.date-86_400).interval(city.lat,city.lon),city.name)
+            XCTAssertEqual(reading.day,expected.interval(city.lat,city.lon,altitude:6),city.name)
+            XCTAssertEqual(reading.twilight,expected.interval(city.lat,city.lon,altitude:-4),city.name)
+            return reading
+        }
+
+        let fairbanks=ClockPlace("Fairbanks","America/Anchorage",64.84,-147.72)
+        let late=try check(fairbanks,at:"2026-06-20T00:10:00-08:00",solarDayOffset:-1)
+        XCTAssertNil(late.twilight)
+        let vorkuta=ClockPlace("Vorkuta","Europe/Moscow",67.5,64.04)
+        let early=try check(vorkuta,at:"2026-05-28T23:50:00+03:00",solarDayOffset:1)
+        XCTAssertNotEqual(early.shown.minutes,ClockSolarDisplay(try XCTUnwrap(early.previous)).minutes)
+        XCTAssertNil(early.twilight)
+
+        // In Nome the Sun sets after midnight and still crosses both golden-hour thresholds.
+        let nome=ClockPlace("Nome","America/Nome",64.50,-165.41)
+        let evening=try check(nome,at:"2026-05-20T00:05:00-08:00",solarDayOffset:-1)
+        XCTAssertNotNil(evening.day)
+        XCTAssertNotNil(evening.twilight)
+        let night=try check(nome,at:"2026-05-20T01:00:00-08:00",solarDayOffset:0)
+        XCTAssertEqual(night.next?.rises,true)
+        XCTAssertNil(night.next?.light)
+    }
+
     @MainActor func testADayWithoutMoonriseIsSaidInWords() {
         let old=OrbitLanguage.snapshot
         defer {OrbitLanguage.snapshot=old}

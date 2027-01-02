@@ -202,7 +202,11 @@ struct AirTrack:View {
                 column(hour).position(x:x(hour),y:4+Self.tall/2)
             }
             ForEach(Self.ticks(model.hours.count,midnight:midnight),id:\.self) {hour in
-                Text(verbatim:RainWindow.tick(model.hours[hour].hour)).workType(11,WorkInk.gray).fixedSize().position(x:x(hour),y:84)
+                // The first column is too narrow to centre a label like "10A" without crossing the edge.
+                let first=hour==0
+                Text(verbatim:RainWindow.tick(model.hours[hour].hour)).workType(11,WorkInk.gray).fixedSize()
+                    .frame(width:first ? ForecastTrack.width:nil,alignment:.leading)
+                    .position(x:first ? ForecastTrack.width/2:x(hour),y:84)
             }
             if let midnight {
                 Text(orbitText("Yarın","Tomorrow")).workType(11,WorkInk.white,.semibold).fixedSize().position(x:min(ForecastTrack.width-28,max(28,x(midnight))),y:84)

@@ -111,20 +111,20 @@ private struct TapeControl: NSViewRepresentable {
 
 /// Follows the panel's own display. There is no active link while dragging,
 /// paused, asleep, offscreen, in Reduce Motion, or waiting for a response.
-private struct TapeClock: NSViewRepresentable {
+struct TapeClock: NSViewRepresentable {
     /// Winding, starting and running out follow the display. The even turn of a playing tape is a motion
     /// without an end and takes the frames of a scene.
     let hurries: Bool
     let tick: (Date)->Void
 
     final class Host: NSView {
-        private var link: CADisplayLink?
+        private(set) var link: CADisplayLink?
         var hurries=true { didSet { if oldValue != hurries {if let link {pace(link)}} } }
         var tick: ((Date)->Void)?
         private final class WeakTarget: NSObject {
             weak var host: Host?
             @MainActor @objc func step(_ display: CADisplayLink) {
-                guard let host, host.window != nil, let tick=host.tick else {
+                guard let host, host.link === display, let tick=host.tick else {
                     display.invalidate()
                     return
                 }
@@ -133,8 +133,22 @@ private struct TapeClock: NSViewRepresentable {
         }
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            stop()
-            guard window != nil else {return}
+            disconnect()
+            guard let window,tick != nil else {return}
+            NotificationCenter.default.addObserver(self,selector:#selector(refresh),name:NSWindow.didChangeOcclusionStateNotification,object:window)
+            refresh()
+        }
+        override func viewDidHide() {super.viewDidHide();stop()}
+        override func viewDidUnhide() {super.viewDidUnhide();refresh()}
+
+        // The panel can stay mounted while hidden. Stop on AppKit's notification,
+        // before the visibility binding reaches SwiftUI and removes this view.
+        @objc private func refresh() {
+            guard tick != nil,window?.occlusionState.contains(.visible)==true,!isHiddenOrHasHiddenAncestor else {
+                stop()
+                return
+            }
+            guard link == nil else {return}
             let target=WeakTarget()
             target.host=self
             let display=displayLink(target:target,selector:#selector(WeakTarget.step))
@@ -146,7 +160,11 @@ private struct TapeClock: NSViewRepresentable {
             let fps=Float(1/Cadence.interval(hurries ? 60:Cadence.scene))
             display.preferredFrameRateRange=CAFrameRateRange(minimum:min(15,fps),maximum:fps,preferred:fps)
         }
-        func stop() {link?.invalidate();link=nil}
+        private func stop() {link?.invalidate();link=nil}
+        func disconnect() {
+            NotificationCenter.default.removeObserver(self,name:NSWindow.didChangeOcclusionStateNotification,object:nil)
+            stop()
+        }
     }
     func makeNSView(context:Context) -> Host {
         let view=Host(frame:.zero)
@@ -156,7 +174,7 @@ private struct TapeClock: NSViewRepresentable {
     }
     func updateNSView(_ view:Host,context:Context) {view.hurries=hurries;view.tick=tick}
     static func dismantleNSView(_ view:Host,coordinator:()) {
-        view.stop()
+        view.disconnect()
         view.tick=nil
     }
 }
@@ -183,6 +201,7 @@ struct TapeDeck: View {
     @State private var transport=TapeTransport()
     private struct Reading: Equatable {
         var track: PersonalMusicTrack
+        var verifiedSeek: Double?
         var pending, rejected, active, reduced: Bool
     }
 
@@ -199,7 +218,7 @@ struct TapeDeck: View {
         let same=transport.track?.identity == track.identity
         let frame=example ? (sample?.frame ?? TapeFrame.sample(track,turn:reduced ? 0:turn))
                           : (same ? transport.frame:TapeFrame.sample(track))
-        let reading=Reading(track:track,pending:player.pending,rejected:player.seekRejected,
+        let reading=Reading(track:track,verifiedSeek:player.verifiedSeek,pending:player.pending,rejected:player.seekRejected,
                             active:active,reduced:reduced)
         let flowing=example ? (sample?.needsFrames ?? (pulse>0)) : transport.needsFrames
         ZStack {
@@ -217,14 +236,22 @@ struct TapeDeck: View {
         }
         .frame(width:WidgetSize.width,height:WidgetSize.wide.height)
         .background {
-            if active && !example && transport.needsFrames {
+            if active && !example && !reduced && transport.needsFrames {
                 TapeClock(hurries:transport.hurries) {date in transport.step(at:date)}
                     .frame(width:1,height:1).allowsHitTesting(false).accessibilityHidden(true)
             }
         }
+        // Hiding freezes player.shown and adds a reconnecting notice. Neither
+        // the spring in the ribbon nor the notice should animate out of sight.
+        .transaction { change in
+            if (!example && !active) || reduced {
+                change.animation=nil
+                change.disablesAnimations=true
+            }
+        }
         .onChange(of:reading,initial:true) { _, next in
             if !example {
-                transport.observe(next.track,pending:next.pending,rejected:next.rejected,
+                transport.observe(next.track,pending:next.pending,rejected:next.rejected,verifiedSeek:next.verifiedSeek,
                                   visible:next.active,reduced:next.reduced,at:.now)
             }
         }
@@ -240,7 +267,7 @@ struct TapeDeck: View {
     /// The two ends of the line in numbers, and between them what the line has to say.
     private func times(_ frame: TapeFrame, rejected: Bool, note: String?) -> some View {
         let quiet=TapeLabelLayout.quiet(scheme), notice=rejected ? PersonalMusicIssue.seekRejected.title:note
-        return HStack(spacing:CardLook.steps[1]) {
+        return HStack(spacing:8) {
             Text(frame.seconds.map(PlaybackPosition.clock) ?? "–:––").cardText(.note,quiet)
                 .accessibilityLabel(orbitText("Geçen süre","Elapsed"))
                 .accessibilityValue(frame.seconds.map(PlaybackPosition.clock) ?? orbitText("Bilinmiyor","Unknown"))

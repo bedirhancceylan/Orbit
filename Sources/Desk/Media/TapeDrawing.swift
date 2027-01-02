@@ -2,8 +2,8 @@ import SwiftUI
 
 /// One continuous ribbon from the supply reel around two guide wheels
 /// and back onto the take-up reel. The slider is drawn on the ribbon itself.
-/// The deck lies on six sheets. While a tape runs only what turns or flows is painted for
-/// every frame. The packs, their shadows and the metal wait until they look different.
+/// The packs, their shadows and the metal wait until they look different.
+/// Each reel turns independently over its pack.
 struct TapeDrawing: View {
     let frame: TapeFrame
     var flowing=false
@@ -16,11 +16,11 @@ struct TapeDrawing: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     private struct Sheet: View, Equatable {
-        /// Share of the tape and the look. Nothing else changes a sheet.
-        let position: Double?
+        /// Only the pack size or the amount of motion blur, and the finish, change the ink.
+        let detail: Double?
         let light: Bool
         let paint: (GraphicsContext)->Void
-        static func == (a:Self,b:Self)->Bool {a.position==b.position && a.light==b.light}
+        static func == (a:Self,b:Self)->Bool {a.detail==b.detail && a.light==b.light}
         var body: some View { Canvas { c, _ in paint(c) } }
     }
     /// Place of the tape for the sheets that stand still. In a quarter of a second a pack
@@ -84,22 +84,29 @@ struct TapeDrawing: View {
         }
     }
 
-    private func spokes(_ g: TapeGeometry.Reel, angle: Double, in ctx: GraphicsContext) {
-        var c=ctx
-        c.translateBy(x:g.center.x,y:g.center.y)
+    /// During playback only the angle changes. Turn a small sheet around its
+    /// centre without rebuilding six gradient paths for every frame.
+    private func spokes(_ g: TapeGeometry.Reel, angle: Double) -> some View {
         let light=scheme == .light
+        let radius=TapeGeometry.rim+1
         // Fast winding smears the spokes in the direction of the turn.
         let smear=min(1,max(0,(rush-0.18)/0.6))
-        let copies=smear>0 ? 4:1
-        for copy in 0..<copies {
-            var flange=c
-            flange.opacity=copies==1 ? 1:0.62/Double(copy+1)
-            flange.rotate(by:.radians(angle+Double(copy)*0.13*smear))
-            for _ in 0..<3 {
-                spoke(hub:TapeGeometry.hub,rim:TapeGeometry.rim,light:light,in:flange)
-                flange.rotate(by:.degrees(120))
+        return Sheet(detail:smear,light:light) { c in
+            let copies=smear>0 ? 4:1
+            for copy in 0..<copies {
+                var flange=c
+                flange.translateBy(x:radius,y:radius)
+                flange.opacity=copies==1 ? 1:0.62/Double(copy+1)
+                flange.rotate(by:.radians(Double(copy)*0.13*smear))
+                for _ in 0..<3 {
+                    spoke(hub:TapeGeometry.hub,rim:TapeGeometry.rim,light:light,in:flange)
+                    flange.rotate(by:.degrees(120))
+                }
             }
-        }
+        }.equatable()
+            .frame(width:2*radius,height:2*radius)
+            .rotationEffect(.radians(angle))
+            .position(g.center)
     }
 
     private func metal(_ g: TapeGeometry.Reel, in ctx: GraphicsContext) {
@@ -166,15 +173,13 @@ struct TapeDrawing: View {
             TapeRail(frame:frame,flowing:flowing,light:light,coral:coral,grip:frame.holding ? 1:0,reach:reach)
                 .animation(CardLook.motion(.press,reduced:reduced),value:frame.holding)
                 .animation(CardLook.motion(.arrive,reduced:reduced)?.delay(0.06),value:reach)
-            Sheet(position:calm.position,light:light) { c in
+            Sheet(detail:calm.position,light:light) { c in
                 for reel in [still.left,still.right] {roller(reel.guide,in:c)}
                 for reel in [still.left,still.right] {pack(reel,in:c)}
             }.equatable()
-            Canvas { c, _ in
-                spokes(geometry.left,angle:frame.leftAngle,in:c)
-                spokes(geometry.right,angle:frame.rightAngle,in:c)
-            }
-            Sheet(position:nil,light:light) { c in
+            spokes(geometry.left,angle:frame.leftAngle)
+            spokes(geometry.right,angle:frame.rightAngle)
+            Sheet(detail:nil,light:light) { c in
                 for reel in [still.left,still.right] {metal(reel,in:c)}
             }.equatable()
             Canvas { c, _ in

@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Desk
 
@@ -18,6 +19,36 @@ final class GapRibbonTests:XCTestCase {
 
     @MainActor func testNovaKeepsTheInsetOfEveryCard() throws {
         try CardInk.check(GapCatalogArtwork().environment(\.colorScheme,.dark),"Nova")
+    }
+
+    /// Only across noon and midnight do two neighbours both name their half of the day. That is the tightest row.
+    @MainActor func testTwelveHourLabelsKeepTheInsetAndStayApart() throws {
+        let previous=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=previous}
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone = .autoupdatingCurrent
+        for english in [false,true] {
+            OrbitLanguage.snapshot=OrbitFormat(choice:english ? .english:.turkish,region:Locale(identifier:english ? "en_US":"tr_TR"))
+            for hour in [11,14,23] {
+                let origin=try XCTUnwrap(calendar.date(from:DateComponents(year:2026,month:12,day:30,hour:hour,minute:48)))
+                let row=GapHourRow(origin:origin,colors:GapPalette(dark:true),twelveHour:true).position(x:160,y:84)
+                let name="\(english ? "en":"tr") \(hour)",ink=try Self.columns(row)
+                let first=try XCTUnwrap(ink.firstIndex(of:true)),last=try XCTUnwrap(ink.lastIndex(of:true))
+                XCTAssertEqual(Double(first)/2,CardLook.inset,accuracy:1.5,name+" left")
+                XCTAssertEqual(WidgetSize.width-Double(last+1)/2,CardLook.inset,accuracy:1.5,name+" right")
+                // The first label ends before the second one begins, which stands around 90.
+                let widest=ink[100..<160].split(separator:true).map(\.count).max() ?? 0
+                XCTAssertGreaterThanOrEqual(Double(widest)/2,3,name+" first two labels")
+            }
+        }
+    }
+    /// Which columns of a card hold ink, two for every point.
+    @MainActor private static func columns<V:View>(_ view:V) throws->[Bool] {
+        let picture=try CardSheetTests.image(view.background(InkColor.hex(CardLook.ground)),WidgetSize.wide.size,scale:2)
+        let data=try XCTUnwrap(picture.bitmapData),row=picture.bytesPerRow,step=picture.bitsPerPixel/8
+        return (0..<picture.pixelsWide).map {x in
+            (0..<picture.pixelsHigh).contains {y in (0..<3).contains {data[y*row+x*step+$0]>56}}
+        }
     }
 
     func testB17FloorBeforeSelectionLimitWithoutMovingTheEndpoint() throws {
@@ -124,7 +155,7 @@ final class GapRibbonTests:XCTestCase {
             XCTAssertEqual(GapLead.length(minutes),english)
             XCTAssertEqual(GapLead.free(minutes),english+" free")
         }
-        XCTAssertEqual(GapLead.choices(GapPlan.longest),[15,25,50,90,150])
+        XCTAssertEqual(GapLead.choices(GapPlan.longest),[5,15,25,50,90,150])
         XCTAssertEqual(GapLead.choices(100),[5,15,25,50,90])
         XCTAssertEqual(GapLead.choices(18),[5,15])
         XCTAssertEqual(GapLead.choices(0),[])

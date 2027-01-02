@@ -68,6 +68,18 @@ enum SceneBuild {
             }
         }
     }
+
+    /// The model already has the final values. Leave other animations on the same nodes alone.
+    static func stop(_ parts: [SCNNode]) -> Bool {
+        var stopped = false
+        for part in parts {
+            for key in part.animationKeys where key == "arrive.position" || key == "arrive.opacity" {
+                part.removeAnimation(forKey: key)
+                stopped = true
+            }
+        }
+        return stopped
+    }
 }
 
 /// Holds a new scene back until its first picture is drawn. Building that one takes a moment, and the parts would have
@@ -94,16 +106,17 @@ enum SceneBuild {
     nonisolated func renderer(_ renderer: SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
         Task { @MainActor [weak self] in self?.lift() }
     }
-    private func lift() {
-        guard closed else { return }
+    @discardableResult func lift(animated: Bool = true) -> Bool {
+        guard closed else { return false }
         closed = false
         view?.delegate = nil
         SCNTransaction.begin()
         SCNTransaction.disableActions = true
         scene.rootNode.opacity = 1
-        open()
+        if animated { open() }
         SCNTransaction.commit()
         view?.needsDisplay = true
+        return true
     }
 }
 
@@ -374,8 +387,16 @@ final class IslandModel {
     }
 
     /// True if there is something new to draw. The first pose never moves.
-    func show(_ pose: IslandPose, still: Bool) -> Bool {
-        guard pose != shown else { return false }
+    @MainActor func show(_ pose: IslandPose, still: Bool) -> Bool {
+        var pose = pose
+        if still { pose.lean = SceneLean() }
+        // Motion can stop before the first frame or during the build, even with an unchanged pose.
+        var stopped = false
+        if still, let curtain {
+            stopped = curtain.lift(animated: false) || SceneBuild.stop(parts)
+            self.curtain = nil
+        }
+        guard pose != shown else { return stopped }
         let old = shown
         shown = pose
         let calm = still || old == nil
@@ -565,7 +586,7 @@ struct IslandTile: View {
                 card(stage, live: schedule.live, now: .now)
             }
         }
-        .buttonStyle(ClockPressure())
+        .buttonStyle(CardPress(dims: true))
         .inert(tile)
         .background { if !tile.isPreview { MeterVisibility(visible: $visible) } }
         .onAppear { if !tile.isPreview { tile.motionAvailable = SceneMotion.supports3D } }

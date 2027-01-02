@@ -5,7 +5,11 @@ import SwiftUI
 struct OrbitGapRibbon: View {
     enum State: Sendable { case ready, playing, paused, complete }
 
-    static let offsets: [TimeInterval] = (0...4).map { Double($0) * GapPlan.mark }
+    nonisolated static let offsets: [TimeInterval] = (0...4).map { Double($0) * GapPlan.mark }
+    nonisolated static let trackWidth: CGFloat = 280
+    nonisolated static func minutes(forTranslation dx: CGFloat) -> Double {
+        Double(dx / trackWidth) * GapPlan.horizon / 60
+    }
     nonisolated static let period: TimeInterval = 3.44
     static let size = CGSize(width: 292, height: 44)
     /// The middle of the button that starts a session, on the scale of the band.
@@ -28,7 +32,7 @@ struct OrbitGapRibbon: View {
     var focused: Bool = false
     var pressed: Bool = false
     var reduceMotion: Bool = false
-    var buffer: TimeInterval = 120
+    var buffer: TimeInterval = GapPlan.lead
     var highlight: CGFloat = 0
     var early = false
     /// What is painted. Moving bars leave out their own part.
@@ -40,7 +44,7 @@ struct OrbitGapRibbon: View {
     /// Drawing x excluding the six-point margin on each side.
     nonisolated static func x(_ seconds: TimeInterval) -> CGFloat {
         guard seconds.isFinite else { return 0 }
-        return 280 * CGFloat(max(0, min(1, seconds / GapPlan.horizon)))
+        return trackWidth * CGFloat(max(0, min(1, seconds / GapPlan.horizon)))
     }
 
     nonisolated static func halfHeight(at unit: Double, phase: Double, ready: Bool) -> CGFloat {
@@ -139,7 +143,7 @@ private struct OrbitGapSnapshot: Sendable {
         let end = x(selection?.upperBound ?? 0)
         if part != .over {
             for i in 0...60 {
-                let mark = CGFloat(i) * 280 / 60, half = i.isMultiple(of:15)
+                let mark = CGFloat(i) * OrbitGapRibbon.trackWidth / 60, half = i.isMultiple(of:15)
                 guard mark < start || mark > end || selection == nil else { continue }
                 c.fill(disc(mark,22,half ? 1.4 : 1),with:.color(color(half ? CardLook.faint : 0x3A3C41)))
             }
@@ -250,7 +254,7 @@ private struct OrbitGapSnapshot: Sendable {
     }
 
     private func drawSelection(from start: CGFloat, to end: CGFloat, in c: inout GraphicsContext) {
-        let reach = max(OrbitGapRibbon.button, 280 - OrbitGapRibbon.button)
+        let reach = max(OrbitGapRibbon.button, OrbitGapRibbon.trackWidth - OrbitGapRibbon.button)
         let front = former == nil ? end : start + (end - start) * moment.front()
         // Time that runs has a light, and it comes up with the start.
         let lit = ready ? 0 : moment.launch.map { min(1, $0 / 0.28) } ?? (state == .complete ? 0 : 1)

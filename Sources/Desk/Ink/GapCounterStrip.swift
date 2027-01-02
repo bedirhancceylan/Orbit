@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Places the running counter on the hours of Nova. The bars, the marker and
+/// Places the running counter on Nova's four hours. The bars, the marker and
 /// the clock labels below them share one scale, so a bar above 14:30 really
 /// is what happens at 14:30.
 struct CounterTimeline: Equatable {
@@ -17,15 +17,18 @@ struct CounterTimeline: Equatable {
     let now: Date
     let parts: [Part]
     let laps: [Date]
+    private let cycleLength: TimeInterval?
 
     init(_ counter: GapConflict, now: Date) {
         self.now = now
         // The labels start with the phase and stand still while the marker
-        // moves. A long session turns the page by one of their steps.
+        // moves. A long session turns the page by one hour.
         let begin = now - counter.elapsed
         let turned = max(0, ((counter.elapsed - 3 * Self.page) / Self.page).rounded(.up)) * Self.page
         origin = begin + turned
-        let last = origin + Self.horizon
+        // Store one Pomodoro cycle. Even one-second phases then cost at most
+        // 16 entries, and the last hour is as complete as the first.
+        cycleLength = counter.source == .pomodoro ? counter.segments.reduce(0, +) : nil
         guard let duration = counter.duration, duration > 0 else {
             parts = [Part(start: begin, end: now, rest: false, current: true)]
             laps = counter.laps.map { begin + $0 }.filter { $0 >= begin + turned && $0 <= now }
@@ -36,7 +39,7 @@ struct CounterTimeline: Equatable {
         // Only a Pomodoro continues by itself. Other counters end.
         if counter.source == .pomodoro, counter.segments.count > 1 {
             var next = counter.segment
-            while let edge = list.last?.end, edge < last, list.count < 128 {
+            while let edge = list.last?.end, list.count < counter.segments.count {
                 next = (next + 1) % counter.segments.count
                 list.append(Part(start: edge, end: edge + max(1, counter.segments[next]), rest: next % 2 == 1, current: false))
             }
@@ -44,9 +47,18 @@ struct CounterTimeline: Equatable {
         parts = list
     }
 
-    /// The plan goes on outside of these hours, on this side.
+    func part(at date: Date) -> Part? {
+        guard let first = parts.first, date >= first.start else { return nil }
+        let shift = cycleLength.map { floor(date.timeIntervalSince(first.start) / $0) * $0 } ?? 0
+        let instant = date - shift
+        guard let part = parts.first(where: { $0.start <= instant && instant < $0.end }) else { return nil }
+        guard shift > 0 else { return part }
+        return Part(start: part.start + shift, end: part.end + shift, rest: part.rest, current: false)
+    }
+
+    /// The plan goes on outside the visible hours, on this side.
     var continuesLeft: Bool { parts.contains { $0.start < origin } }
-    var continuesRight: Bool { parts.contains { $0.end > origin + Self.horizon } }
+    var continuesRight: Bool { cycleLength != nil || parts.contains { $0.end > origin + Self.horizon } }
 
     func position(_ date: Date) -> Double { date.timeIntervalSince(origin) / Self.horizon }
 }
@@ -87,6 +99,13 @@ struct GapCounterStrip: View {
         guard counter.duration != nil else { return counter.label.isEmpty ? orbitText("Geçen süre", "Elapsed time") : counter.label }
         return counter.label.isEmpty ? elapsed : counter.label + " · " + elapsed
     }
+    /// Retain the elapsed time and progress when the next phase has a long name.
+    private var compactElapsed: String {
+        guard let fraction = counter.fraction else { return subtitle }
+        let value = Self.clock(floor(counter.elapsed))
+        return value + " · " + OrbitFormat.current.percent((fraction * 100).rounded(.down))
+    }
+
     private var progress: String {
         guard counter.fraction == nil else { return orbitText("kaldı", "left") }
         return orbitText("\(counter.laps.count) tur", counter.laps.count == 1 ? "1 lap" : "\(counter.laps.count) laps")
@@ -115,26 +134,44 @@ struct GapCounterStrip: View {
     }
 
     /// Middles of this strip and of the hours under it on the card.
-    static let middle: CGFloat = 55, hours: CGFloat = 101
+    static let middle: CGFloat = 51, hours: CGFloat = GapLead.axis + 20
 
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(counter.source.title).cardText(.title).layoutPriority(1)
-                    Text(Self.round(counter)).cardText(.note)
+                    let detail = Self.round(counter)
+                    ViewThatFits(in: .horizontal) {
+                        Text(detail).cardText(.note).fixedSize()
+                        if counter.source == .pomodoro {
+                            Text("\(counter.segment / 2 + 1)/\(counter.segments.count / 2)").cardText(.note).fixedSize()
+                        } else if let duration = counter.duration, counter.state != .onBreak {
+                            Text(Self.length(duration)).cardText(.note).fixedSize()
+                        }
+                        Color.clear.frame(width: 0, height: 1)
+                    }.accessibilityElement(children: .ignore).accessibilityLabel(detail).help(detail)
                     Spacer(minLength: 0)
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(time).cardText(.figure, accent)
                         Text(progress).cardText(.label)
                     }.fixedSize().layoutPriority(2)
                 }.frame(height: 28)
-                HStack(spacing: 8) {
-                    Text(verbatim: subtitle).cardText(.note).truncationMode(.middle)
+                let next = Self.upcoming(counter, now: now, twelveHour: twelveHour)
+                HStack(spacing: 6) {
+                    ViewThatFits(in: .horizontal) {
+                        Text(verbatim: subtitle).cardText(.note).fixedSize()
+                        Text(verbatim: compactElapsed).cardText(.note).fixedSize()
+                        if let fraction = counter.fraction {
+                            Text(OrbitFormat.current.percent((fraction * 100).rounded(.down))).cardText(.note)
+                        } else {
+                            Text(verbatim: subtitle).cardText(.note).truncationMode(.tail)
+                        }
+                    }.accessibilityLabel(subtitle).help(subtitle)
                     Spacer(minLength: 0)
-                    Text(Self.upcoming(counter, now: now, twelveHour: twelveHour)).cardText(.label).layoutPriority(1)
+                    Text(next).cardText(.label).layoutPriority(1)
                 }.frame(height: 16)
-            }.frame(width: 280).padding(.bottom, 4)
+            }.frame(width: 280).padding(.bottom, 2)
             Group {
                 if visible && !reduced {
                     let plan = timeline
@@ -156,7 +193,7 @@ struct GapCounterStrip: View {
         let width = GapCounterBar.length, at = CGFloat(line.position(now)) * width
         return (0..<Self.count).map { i in
             let x = Self.place(i), date = line.origin + Double(x / width) * CounterTimeline.horizon
-            guard let part = line.parts.first(where: { $0.start <= date && date < $0.end }) ??
+            guard let part = line.part(at: date) ??
                     (counter.duration == nil && x <= at ? line.parts.first : nil) else { return nil }
             let length = max(1, part.end.timeIntervalSince(part.start))
             let unit = min(1, max(0, date.timeIntervalSince(part.start) / length))
@@ -186,7 +223,7 @@ struct GapCounterStrip: View {
                     bar(Self.place(i), 2, 1.6, colors.bar)
                 }
             }
-            // The hours stay the same. An arrow says that more follows.
+            // Keep the axis fixed. An arrow says that more follows.
             func arrow(_ tip: CGFloat, _ back: CGFloat) {
                 var path = Path()
                 path.move(to: CGPoint(x: back, y: mid - 3.5))

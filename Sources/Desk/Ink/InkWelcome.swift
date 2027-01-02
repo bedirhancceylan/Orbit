@@ -73,11 +73,11 @@ struct InkWelcome:View {
             Spacer()
             Text(orbitText("Orbit’e\nhoş geldin.","Welcome\nto Orbit."))
                 .font(CardLook.Role.hero.font).tracking(CardLook.Role.hero.tracking)
-                .modifier(ShellWave(run:run,index:0,count:parts))
+                .arrives(run,0,of:parts)
             Text(orbitText("Kartlarını seç, masaüstüne ekle ve ilk çalışma turunu başlat.",
                            "Choose your widgets, add them to the desktop and start a focus session."))
                 .font(.system(size:15)).foregroundStyle(style.muted).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
-                .modifier(ShellWave(run:run,index:1,count:parts))
+                .arrives(run,1,of:parts)
             Button(action:local){
                 HStack(spacing:16) {
                     Text(orbitText("Bu Mac’te başla","Start on this Mac"))
@@ -85,21 +85,21 @@ struct InkWelcome:View {
                 }.font(ShellStyle.section).padding(.horizontal,20).frame(height:44)
                 .foregroundStyle(style.onAccent).background(style.accent,in:RoundedRectangle(cornerRadius:12,style:.continuous))
             }.buttonStyle(CardPress()).keyboardShortcut(.defaultAction).padding(.top,8)
-                .modifier(ShellWave(run:run,index:2,count:parts))
+                .arrives(run,2,of:parts)
             VStack(alignment:.leading,spacing:4) {
                 Text(orbitText("Hesap açmadan bu Mac’te çalışabilirsin.","Use Orbit on this Mac without an account."))
                     .font(ShellStyle.body).foregroundStyle(style.muted)
                 Button(orbitText("Hesapla devam et","Continue with an account"),action:account)
                     .buttonStyle(ShellButton(.quiet)).padding(.leading,-8)
-            }.modifier(ShellWave(run:run,index:3,count:parts))
+            }.arrives(run,3,of:parts)
             Spacer()
         }
     }
     private func cards(_ run:Double)->some View {
         VStack(spacing:16){
-            InkPreview(design:.timer,active:true).offset(x:-35).modifier(ShellWave(run:run,index:4,count:parts))
-            InkPreview(design:.study,active:true).offset(x:55).modifier(ShellWave(run:run,index:5,count:parts))
-            InkPreview(design:.music,active:true).offset(x:-48).modifier(ShellWave(run:run,index:6,count:parts))
+            InkPreview(design:.timer,active:true).offset(x:-35).arrives(run,4,of:parts)
+            InkPreview(design:.study,active:true).offset(x:55).arrives(run,5,of:parts)
+            InkPreview(design:.music,active:true).offset(x:-48).arrives(run,6,of:parts)
         }.environment(\.cardIsLive,false).allowsHitTesting(false).accessibilityHidden(true)
     }
 }

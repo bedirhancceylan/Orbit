@@ -126,6 +126,8 @@ public final class PlacementTest {
         var pinned=item("rhythm",24,24);pinned.locked=true;var below=item("timer",24,204);
         equal(Set.of(below),DesktopLayout.spread(List.of(below,pinned),SCREEN,Set.of(pinned)));
         check(pinned.preferredFrame().getLocation().equals(new Point(24,24))&&!pinned.preferredFrame().intersects(below.preferredFrame()),"Locked in its place");
+        studyCardOnFullScreen(home.resolveSibling("full"));
+        lockedCardUnderTemporarySeat();
         // On a screen that is away at the first start it waits, over a restart too, and is looked at once.
         var side=new Rectangle(2400,0,1600,900);var both=List.of(SCREEN.get(0),side);
         Path away=home.resolveSibling("neighbours");
@@ -137,6 +139,10 @@ public final class PlacementTest {
             var before=frames(board.items);
             check(DesktopLayout.seat(board,SCREEN)&&!DesktopLayout.seat(board,SCREEN),"Nothing to look at while the screen is away");
             board.save(board.snapshot());equal(before,frames(board.items));
+            equal(Set.copyOf(board.items),DesktopLayout.fitScreens(board.items,SCREEN));
+            var study=board.items.get(0);
+            check(study.waits&&SCREEN.get(0).contains(study.frame()),"Still accessible on a temporary screen");
+            equal(before.get(0),study.preferredFrame());
         }
         try(Board board=new Board(away)){
             var before=board.items.stream().map(Board.Item::preferredFrame).toList();
@@ -158,6 +164,92 @@ public final class PlacementTest {
         int bottom=SCREEN.get(0).y+SCREEN.get(0).height-168;var edge=item("rhythm",24,bottom);
         equal(Set.of(edge),DesktopLayout.spread(List.of(edge),SCREEN,Set.of(edge)));
         check(SCREEN.get(0).contains(edge.preferredFrame())&&edge.preferredFrame().x==24,"Still in its column "+edge.preferredFrame());
+    }
+
+    /** A temporary seat is nobody's own. The card in it makes room for a locked one that has grown. */
+    private static void lockedCardUnderTemporarySeat(){
+        for(boolean away:new boolean[]{true,false}){
+            var pinned=item("rhythm",24,24);pinned.locked=true;
+            // One card waits for its screen, the other one was moved off a desktop icon.
+            var guest=item("timer",away?2424:400,24);var home=guest.preferredFrame();var seat=new Point(24,204);
+            if(away)guest.fitScreen(seat);else guest.avoidIcon(seat);
+            check(guest.frame().intersects(pinned.preferredFrame()),"The seat lies under the grown card");
+            var both=List.of(guest,pinned);
+            equal(Set.of(),DesktopLayout.spread(both,SCREEN,Set.of(pinned)));
+            equal(new Point(24,24),pinned.preferredFrame().getLocation());
+            equal(Set.of(guest,pinned),DesktopLayout.fitScreens(both,SCREEN));
+            equal(pinned.preferredFrame(),pinned.frame());equal(home,guest.preferredFrame());
+            check(DesktopLayout.clear(guest.frame(),List.of(pinned.frame())),"Both are free "+guest.frame());
+        }
+    }
+
+    /** Both frames fit individually, but the timer leaves no free square on this screen. */
+    private static void studyCardOnFullScreen(Path full)throws Exception{
+        var small=List.of(new Rectangle(0,0,800,600));
+        var wide=List.of(new Rectangle(0,0,886,600));
+        var original=List.of(card(240,36,WidgetSize.SQUARE),card(240,216,WidgetSize.WIDE));
+        try(Board board=new Board(full)){
+            board.items.addAll(List.of(item("rhythm",240,36),timer(240,216)));
+            Properties old=board.snapshot();old.remove("taller");board.save(old);
+        }
+        try(Board board=new Board(full)){
+            var study=board.items.get(0);var timer=board.items.get(1);
+            equal(140,study.frame().intersection(timer.frame()).height);
+            check(DesktopLayout.seat(board,small),"Record the blocked migration");
+            equal(Set.of(study),board.grown());
+            equal(study.id.toString(),board.snapshot().getProperty("waiting"));
+            equal(Set.of(timer),DesktopLayout.fitScreens(board.items,small));
+            check(!DesktopLayout.seat(board,small),"No repeated save while full");
+            equal(original,frames(board.items));
+            board.save(board.snapshot());
+        }
+        try(Board board=new Board(full)){
+            var study=board.items.get(0);var timer=board.items.get(1);
+            check(study.waits&&!DesktopLayout.seat(board,small),"Still waiting after restart");
+            equal(Set.of(timer),DesktopLayout.fitScreens(board.items,small));
+            check(new DesktopLayout.Move(List.of(timer)).commit(0,184),"Move the timer down");
+            check(DesktopLayout.seat(board,small),"The original seat is free without resizing");
+            equal(Set.of(study,timer),DesktopLayout.fitScreens(board.items,small));
+            equal(original.get(0),study.frame());
+            check(!study.waits&&DesktopLayout.clear(study.frame(),List.of(timer.frame())),"Room after the move");
+        }
+        try(Board board=new Board(full)){
+            var study=board.items.get(0);var timer=board.items.get(1);
+            var detached=timer(240,-200);board.items.add(detached);
+            equal(Set.of(timer,detached),DesktopLayout.fitScreens(board.items,small));
+            check(detached.frame().intersects(study.preferredFrame()),"Temporary seat covers the waiting card");
+            board.items.remove(timer);
+            check(DesktopLayout.seat(board,small),"Room after removal");
+            equal(Set.of(study,detached),DesktopLayout.fitScreens(board.items,small));
+            check(DesktopLayout.clear(study.frame(),List.of(detached.frame())),"Keep the temporary seat clear");
+        }
+        try(Board board=new Board(full)){
+            var study=board.items.get(0);var timer=board.items.get(1);
+            // A locked study card keeps its seat. The displaced timer now has to wait.
+            study.locked=true;
+            var shortScreen=List.of(new Rectangle(0,0,800,500));
+            check(DesktopLayout.seat(board,shortScreen),"Track the displaced card");
+            equal(Set.of(timer),board.grown());
+            equal(Set.of(study),DesktopLayout.fitScreens(board.items,shortScreen));
+            check(!DesktopLayout.seat(board,shortScreen)&&DesktopLayout.seat(board,small),"Room below the lock");
+            equal(Set.of(study,timer),DesktopLayout.fitScreens(board.items,small));
+            equal(original.get(0),study.frame());
+            check(study.locked&&!timer.waits&&DesktopLayout.clear(study.frame(),List.of(timer.frame())),"Lock retained");
+        }
+        try(Board board=new Board(full)){
+            var study=board.items.get(0);var timer=board.items.get(1);
+            check(DesktopLayout.seat(board,wide),"The wider screen has room");
+            equal(Set.of(study,timer),DesktopLayout.fitScreens(board.items,wide));
+            equal(original.get(1),timer.frame());
+            equal(card(566,36,WidgetSize.SQUARE),study.frame());
+            check(wide.get(0).contains(study.frame())&&DesktopLayout.clear(study.frame(),List.of(timer.frame())),"Full clearance");
+            check(!board.snapshot().containsKey("waiting")&&!DesktopLayout.seat(board,wide),"Settled once");
+            board.save(board.snapshot());
+        }
+        try(Board board=new Board(full)){
+            check(board.grown().isEmpty()&&!DesktopLayout.seat(board,wide),"No migration after restart");
+            equal(List.of(card(566,36,WidgetSize.SQUARE),original.get(1)),frames(board.items));
+        }
     }
 
     /** The study card stands on a second screen that is away while the new version starts for the first time. */

@@ -65,7 +65,7 @@ struct WorkCalculator:View {
                 }.padding(CardLook.inset-WidgetSize.inset)
                     .background {if !example {Color.clear.contentShape(Rectangle()).onTapGesture(perform:listen)}}
             }
-        }.buttonStyle(ClockPressure()).takesKeys(!example)
+        }.buttonStyle(CardPress(dims: true)).takesKeys(!example)
             .workHideSensitive {column=nil;input="";editing=nil;confirmed=nil;copied=nil;error=nil;showTape=false;tape.removeAll()}
             .onDisappear {column=nil}
             .task(id:copied) {
@@ -113,10 +113,15 @@ struct WorkCalculator:View {
     }
     @ViewBuilder private func answer(_ text:String)->some View {
         if let size=Self.size(text) {
-            Group {
-                if rolls {Arriving(ready:true) {run in MathDigits(run:run,text:text,size:size)}.id(turn)}
-                else {MathDigits(run:1,text:text,size:size)}
-            }.help(text).accessibilityElement(children:.ignore).accessibilityLabel(text)
+            // Keep a single static text node for the result, including during the digit roll.
+            Text(verbatim:text).font(.system(size:size,weight:.medium)).tracking(-0.4).monospacedDigit()
+                .foregroundStyle(rolls ? Color.clear : WorkInk.white).lineLimit(1).fixedSize()
+                .overlay {
+                    if rolls {
+                        Arriving(ready:true) {run in MathDigits(run:run,text:text,size:size)}.id(turn)
+                            .accessibilityHidden(true).allowsHitTesting(false)
+                    }
+                }.help(text)
         } else {
             Text(text).font(.system(size:20,weight:.medium)).monospacedDigit().foregroundStyle(WorkInk.white)
                 .lineLimit(1).minimumScaleFactor(0.75).help(text)

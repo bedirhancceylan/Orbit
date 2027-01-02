@@ -166,12 +166,27 @@ struct AudioEdit {
 
     private(set) var owner: Target?
     private(set) var temporary: Float?
+    /// Keep a completed change until the next reading, but only for its own endpoint.
+    private var kept: (target: Target, level: Float)?
+
+    func displayedLevel(_ measured: Float, for target: Target?) -> Float {
+        if owner == target, let temporary { return temporary }
+        guard let kept, kept.target == target else { return measured }
+        return kept.level
+    }
+
+    mutating func receivedReading() { if owner == nil { kept = nil } }
     mutating func begin(_ target: Target) { owner = target; temporary = nil }
-    mutating func end() { owner = nil; temporary = nil }
+    mutating func end() {
+        if let owner, let temporary { kept = (owner, temporary) }
+        owner = nil
+        temporary = nil
+    }
     mutating func write(_ level: Float, for target: Target, using apply: (Float) -> Bool) -> Bool {
         guard (0...1).contains(level), owner == nil || owner == target,
-              apply(level) else { temporary = nil; return false }
-        temporary = owner == nil ? nil : level
+              apply(level) else { temporary = nil; kept = nil; return false }
+        if owner == nil { kept = (target, level) }
+        else { temporary = level }
         return true
     }
 }
@@ -419,8 +434,6 @@ struct SensorAudioChannel: View {
     @State private var edit = AudioEdit()
     @State private var lastDevice: UInt32?
     @State private var issue = false
-    /// What was just set, until the Mac has been read again. Without it the bar would go back for a moment.
-    @State private var kept: Float?
     @State private var way = CardNumber.Way()
     private var p: SystemPalette { .init(scheme) }
     private var label: String { value.input ? orbitText("Mikrofon", "Microphone") : orbitText("Ses çıkışı", "Audio output") }
@@ -443,8 +456,7 @@ struct SensorAudioChannel: View {
     var body: some View {
         let target = AudioEdit.Target(value), selected = value.selection != nil
         let level = selected && (refresh == nil || target != nil) ? value.volume : nil
-        let held = edit.owner == target ? edit.temporary : nil
-        let percent = level.map { Double(held ?? kept ?? $0) * 100 }
+        let percent = level.map { Double(edit.displayedLevel($0, for: target)) * 100 }
         VStack(spacing: 10) {
             HStack(spacing: 0) {
                 Image(systemName: Self.symbol(input: value.input, percent: percent)).font(.system(size: 13, weight: .medium))
@@ -455,7 +467,7 @@ struct SensorAudioChannel: View {
                 device
             }.frame(height: 20)
             Group {
-                if let percent { bar(percent, target) }
+                if let percent { bar(percent, target).id(target) }
                 else if selected {
                     Text(value.fixed ? orbitText("Düzey ayarlanamıyor", "Volume fixed") : SystemText.unavailable).cardText(.note, p.faint)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -466,11 +478,10 @@ struct SensorAudioChannel: View {
         .onChange(of: value.selection?.id, initial: true) { _, id in
             if let id { lastDevice = id }
         }
-        .onChange(of: stamp) { if edit.owner == nil { kept = nil } }
+        .onChange(of: stamp) { edit.receivedReading() }
         .onChange(of: target) { _, _ in
-            edit.end()
+            edit = AudioEdit()
             issue = false
-            kept = nil
         }
     }
 
@@ -514,7 +525,6 @@ struct SensorAudioChannel: View {
         guard let target else { return }
         let level = Float(percent / 100)
         issue = !edit.write(level, for: target, using: value.changeVolume)
-        kept = issue ? nil : level
         if issue || edit.owner == nil { refresh?() }
     }
 }

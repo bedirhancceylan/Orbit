@@ -225,22 +225,6 @@ struct SystemSegments: View {
     }
 }
 
-struct SystemAction: View {
-    let label: String
-    var prominent = false
-    var height: CGFloat = 31
-    let action: () -> Void
-    @Environment(\.colorScheme) private var scheme
-    var body: some View {
-        let p = SystemPalette(scheme)
-        Button(action: action) {
-            Text(label).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.78)
-                .foregroundStyle(prominent ? p.onMint : p.text).frame(maxWidth: .infinity).frame(height: height)
-                .background(prominent ? p.mint : p.plate, in: Capsule()).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-    }
-}
-
 struct SystemPages: View {
     let count: Int
     @Binding var page: Int

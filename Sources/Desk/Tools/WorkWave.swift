@@ -1,21 +1,5 @@
 import SwiftUI
 
-/// One part of a tool card while the card arrives. It rises a little and becomes clear, after the parts before it.
-private struct WorkPart: ViewModifier, Animatable {
-    /// From `Arriving`, 0 to 1 for the whole card.
-    var run: Double
-    let index: Int
-    let count: Int
-    var animatableData: Double {
-        get { run }
-        set { run = newValue }
-    }
-    func body(content: Content) -> some View {
-        let share = CardArrival.share(run, index, of: count)
-        content.offset(y: CGFloat(1 - share) * 8).opacity(share)
-    }
-}
-
 /// Two lines that change places go around each other. Each of them shows its new content at once and starts where that
 /// has just been. A second press on the way adds another half circle, so nothing jumps.
 struct WorkTurn: ViewModifier, Animatable {
@@ -36,10 +20,6 @@ struct WorkTurn: ViewModifier, Animatable {
         let left = goal - turns
         content.offset(Self.offset(left, way: way)).opacity(1 - 0.4 * abs(sin(left * Double.pi)))
     }
-}
-
-extension View {
-    func workPart(_ run: Double, _ index: Int, of count: Int) -> some View { modifier(WorkPart(run: run, index: index, count: count)) }
 }
 
 /// Something went well: the ring closes and the check draws itself, once for each time that it appears.

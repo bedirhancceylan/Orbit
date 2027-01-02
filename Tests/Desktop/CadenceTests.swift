@@ -120,16 +120,48 @@ final class NetworkTraceShapeTests: XCTestCase {
             let part = CGFloat(share)
             for curve in shape.curves {
                 let then = points(curve.before), now = points(curve.path)
-                // The newest piece still lies behind the right edge. Everything before it is in sight.
-                for (n, sample) in frame.samples.enumerated().dropLast() {
+                XCTAssertEqual(then.count, frame.samples.count)
+                XCTAssertEqual(now.count, frame.samples.count)
+                for (sample, (start, end)) in zip(frame.samples, zip(then, now)) {
                     let painted = motion.point(sample, incoming: curve.incoming, frame: frame, cursor: edge, plot: plot, mirrored: true)
                     // Core Animation moves the belt and the outline in straight lines.
-                    XCTAssertEqual(now[n].x + shape.shift * (1 - part), painted.x, accuracy: 0.001)
-                    XCTAssertEqual(then[n].y + (now[n].y - then[n].y) * part, painted.y, accuracy: 0.001)
+                    let x = start.x + (end.x - start.x) * part
+                    XCTAssertEqual(x + shape.shift * (1 - part), painted.x, accuracy: 0.001)
+                    XCTAssertEqual(start.y + (end.y - start.y) * part, painted.y, accuracy: 0.001)
                 }
             }
         }
     }
+
+    func testLosingCompressionDoesNotInventAnUploadPeak() throws {
+        // The second reading compresses peaks above 12.5 kbps. The third
+        // removes compression as upload rises from zero to just 1 Mbps.
+        let readings: [Frame.Reading] = [
+            .init(end: 1, span: 1, down: 100, up: 0),
+            .init(end: 2, span: 1, down: 0.01, up: 0),
+            .init(end: 3, span: 1, down: 100, up: 1)
+        ]
+        let frame = Frame(samples: readings, now: 3, status: .active)
+        XCTAssertNotNil(frame.previousScale.knee)
+        XCTAssertNil(frame.scale.knee)
+        for mirrored in [false, true] {
+            let shape = NetworkTraceShape(frame, plot: plot, mirrored: mirrored)
+            let upload = try XCTUnwrap(shape.curves.first { !$0.incoming })
+            let before = try XCTUnwrap(points(upload.before).last)
+            let after = try XCTUnwrap(points(upload.path).last)
+            let floor = NetworkForm.floor(plot, mirrored: mirrored)
+            let target = NetworkForm.level(1.0 / 125, incoming: false, plot: plot, mirrored: mirrored)
+            XCTAssertEqual(before.x + shape.shift, plot.maxX, accuracy: 0.001)
+            XCTAssertEqual(before.y, floor, accuracy: 0.001)
+            XCTAssertEqual(after.y, target, accuracy: 0.001)
+            XCTAssertGreaterThanOrEqual(upload.ends.count, 2)
+            for (index, height) in upload.ends.enumerated() {
+                let t = CGFloat(index) / CGFloat(upload.ends.count - 1)
+                XCTAssertEqual(height, floor + (target - floor) * t, accuracy: 0.001)
+            }
+        }
+    }
+
     func testNothingMovesWithoutAReadingBefore() {
         let shape = NetworkTraceShape(Frame(samples: readings([2]), now: 1, status: .active), plot: plot)
         XCTAssertEqual(shape.shift, 0)

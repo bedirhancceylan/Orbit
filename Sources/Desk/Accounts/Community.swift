@@ -53,7 +53,6 @@ extension Desktop {
     var friends:[StudyPeer]{peers.filter{$0.relation == .friend}}
     var incoming:Int{peers.filter{$0.relation == .received}.count}
     private var dailyCounters=PresenceDay()
-    private var counterBounds:DateInterval?
     private var nextCounterTransition=Date.distantPast
     private var lastCounterSample=Date.distantPast
     private var resumeAfterSample=false
@@ -61,6 +60,24 @@ extension Desktop {
     var localState:FriendState {asleep ? .away:(currentCounter?.state ?? .idle)}
     var localSeconds:Int {dailyCounters.seconds(at:focus.now(),focus:focus)}
     var counterDay:[StudySpan]? {dailyCounters.snapshot(at:focus.now(),calendar:focus.archive.calendar)}
+
+    // A stopwatch has no alarm ticker. A save can be the first event after
+    // midnight, even after sleep() has already suspended the counters.
+    func counterSnapshot(at date:Date)->[StudySpan]? {
+        if let bounds=dailyCounters.interval,date>=bounds.end {beginCounterDay(at:date)}
+        return dailyCounters.snapshot(at:date,calendar:focus.archive.calendar)
+    }
+
+    private func beginCounterDay(at date:Date,restoring:Bool=false,stored:[StudySpan]?=nil) {
+        let cal=focus.archive.calendar
+        guard let bounds=cal.dateInterval(of:.day,for:date) else{return}
+        let previous=restoring ? (stored ?? []):dailyCounters.throughMidnight(bounds.start)
+        let valid = !restoring || PresenceDay.valid(previous,calendar:cal)
+        var ledger=focus.archive.ledger ?? StudyLedger(since:bounds.start)
+        if valid,!previous.isEmpty {ledger.close(previous,before:bounds.start,calendar:cal)}
+        dailyCounters.beginDay(bounds,at:date,restoring:restoring,stored:valid ? stored:nil)
+        if focus.archive.ledger != ledger {focus.archive.ledger=ledger}
+    }
 
     func updateCounters<S:Sequence>(_ tiles:S, at date:Date, restoring:Bool=false, stored:[StudySpan]?=nil,
                                     periodic:Bool=false)
@@ -70,20 +87,12 @@ extension Desktop {
         // phase boundaries the desktop alarm ticker has no social work.
         if periodic,!restoring,!circle.needsSample,date>=lastCounterSample,date<nextCounterTransition {return}
         let sample=PresenceSample(tiles,at:date)
-        if restoring || counterBounds.map({date < $0.start || date >= $0.end}) != false {
-            let cal=focus.archive.calendar
-            if let bounds=cal.dateInterval(of:.day,for:date) {
-                let previous=restoring ? (stored ?? []):dailyCounters.throughMidnight(bounds.start)
-                let valid=restoring ? PresenceDay.valid(previous,calendar:cal):true
-                var ledger=focus.archive.ledger ?? StudyLedger(since:bounds.start)
-                if valid,!previous.isEmpty {ledger.close(previous,before:bounds.start,calendar:cal)}
-                if focus.archive.ledger != ledger {focus.archive.ledger=ledger}
-                counterBounds=bounds
-            }
+        if restoring || dailyCounters.interval.map({date < $0.start || date >= $0.end}) != false {
+            beginCounterDay(at:date,restoring:restoring,stored:stored)
         }
         lastCounterSample=date
-        nextCounterTransition=min(sample.nextTransition,counterBounds?.end ?? .distantFuture)
-        dailyCounters.observe(sample,at:date,calendar:focus.archive.calendar,restoring:restoring,stored:stored)
+        nextCounterTransition=min(sample.nextTransition,dailyCounters.interval?.end ?? .distantFuture)
+        dailyCounters.observe(sample,at:date)
         let old=localState
         if currentCounter != sample.activity {
             currentCounter=sample.activity

@@ -111,7 +111,7 @@ struct WorkPrompt: View {
                         GridRow {
                             ForEach(WorkLocalCommand.allCases[row * 3..<row * 3 + 3], id: \.self) { command in
                                 // From one corner to the other, so a row does not wait for the one above it.
-                                WorkQuestionButton(command: command) { choose(command) }.workPart(run, row + place(command) % 3, of: 5)
+                                WorkQuestionButton(command: command) { choose(command) }.arrives(run, row + place(command) % 3, of: 5)
                             }
                         }
                     }
@@ -315,7 +315,7 @@ private struct WorkQuestionButton: View {
             .background(over ? WorkInk.track : WorkInk.plate, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .buttonStyle(ClockPressure()).onHover { over = $0 }.help(command.rawValue)
+        .buttonStyle(CardPress(dims: true)).onHover { over = $0 }.help(command.rawValue)
         .accessibilityLabel(command.name).accessibilityHint(orbitText("Komutu çalıştırır", "Runs the command"))
     }
 }
@@ -331,14 +331,14 @@ private struct WorkAnswerView: View {
         Arriving(ready: true) { run in
             VStack(alignment: .leading, spacing: 0) {
                 if !large {
-                    amount(answer.value, answer.unit, 34).workPart(run, 0, of: count)
+                    amount(answer.value, answer.unit, 34).arrives(run, 0, of: count)
                     if !answer.caption.isEmpty {
-                        Text(answer.caption).workType(13, WorkInk.gray, minimum: 0.85).frame(height: 18).workPart(run, 1, of: count)
+                        Text(answer.caption).workType(13, WorkInk.gray, minimum: 0.85).frame(height: 18).arrives(run, 1, of: count)
                     }
                 }
                 ForEach(answer.rows.indices, id: \.self) { index in
                     if index > 0 { Rectangle().fill(WorkInk.track).frame(height: 1) }
-                    line(answer.rows[index]).padding(.top, index == 0 && !large ? 14 : 0).workPart(run, index + (large ? 0 : 2), of: count)
+                    line(answer.rows[index]).padding(.top, index == 0 && !large ? 14 : 0).arrives(run, index + (large ? 0 : 2), of: count)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }

@@ -103,18 +103,3 @@ struct ShellPlate:ButtonStyle {
         }
     }
 }
-
-/// One of several lines that come to a window as a wave. `run` is the one of `Arriving`, so examples and pictures show the end.
-struct ShellWave:ViewModifier,Animatable {
-    var run:Double
-    let index:Int
-    let count:Int
-    var animatableData:Double {
-        get {run}
-        set {run=newValue}
-    }
-    func body(content:Content)->some View {
-        let share=CardArrival.share(run,index,of:count)
-        return content.opacity(share).offset(y:8*(1-share))
-    }
-}

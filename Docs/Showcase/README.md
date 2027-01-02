@@ -6,6 +6,8 @@
 
 ## Masaüstünden başla
 
+[1 Ocak kart güncellemesi · Nova, ağ, müzik ve çalışma ritmi](KartGuncellemesi.md)
+
 [Günün akışı](GununAkisi.md) · [Müzik denetimi](MuzikDenetimi.md) · [Ağ trafiği](cards/12-ag-etkinligi.md)
 
 Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir ayarı düzeltmek için kartın kendi menüsünü aç.
@@ -18,10 +20,10 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 
 *macOS · Örnek verilerle çizilmiş SwiftUI kartları*
 
-- **[Nova](cards/boslugum.md)** — Dersine 30 dakika mı kaldı? Nova iki dakika hazırlık payı bırakır. 25 dakikalık bir tur başlat. Başka bir sayaç çalışıyorsa ilerlemesini Nova’da izle ve oradan duraklat.
-- **[Dosya İskelesi](cards/dosya-iskelesi.md)** — Farklı klasörlerdeki dosyaları bir araya getir. Quick Look ile doğru dosyayı bulup kullanacağın uygulamaya sürükle. İskeleden kaldırdığın dosya kendi klasöründe kalır.
-- **[Ortak Saat](cards/ortak-saat.md)** — İki şehir için ortak çalışma saatini bul. Bir saati seçip iki şehirdeki karşılığını tek seferde kopyala.
-- **[Metin Merceği](cards/metin-mercegi.md)** — Bir görseli veya kopyalamaya izin veren PDF’yi karta bırak. Mac’inde çıkarılan metni sayfa sayfa kontrol et, istediğin bölümü kopyala.
+- **[Nova](cards/boslugum.md)** · Dersine 30 dakika mı kaldı? Nova iki dakika hazırlık payı bırakır. 25 dakikalık bir tur başlat. Başka bir sayaç çalışıyorsa ilerlemesini Nova’da izle ve oradan duraklat.
+- **[Dosya İskelesi](cards/dosya-iskelesi.md)** · Farklı klasörlerdeki dosyaları bir araya getir. Quick Look ile doğru dosyayı bulup kullanacağın uygulamaya sürükle. İskeleden kaldırdığın dosya kendi klasöründe kalır.
+- **[Ortak Saat](cards/ortak-saat.md)** · İki şehir için ortak çalışma saatini bul. Bir saati seçip iki şehirdeki karşılığını tek seferde kopyala.
+- **[Metin Merceği](cards/metin-mercegi.md)** · Bir görseli veya kopyalamaya izin veren PDF’yi karta bırak. Mac’inde çıkarılan metni sayfa sayfa kontrol et, istediğin bölümü kopyala.
 
 ### [PDF Paketi](cards/pdf-paketi.md) ve [Palet](cards/palet.md)
 

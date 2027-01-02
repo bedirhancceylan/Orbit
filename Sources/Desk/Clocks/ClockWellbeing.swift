@@ -125,9 +125,10 @@ extension ClockTile {
     /// `count` is nil while nobody breathes with it.
     private func breathRing(_ now:Date,_ rhythm:ClockBreath.Rhythm,_ count:Int?,length:Int)->some View {
         ZStack {
-            TimelineView(.animation(minimumInterval:Cadence.interval(Cadence.scene),paused:!moving || count==nil)) { frame in
+            let animate = moving && count != nil
+            TimelineView(.animation(minimumInterval:Cadence.interval(Cadence.scene), paused: !animate)) { frame in
                 let age=frame.date.timeIntervalSince(breathStart ?? frame.date)
-                let volume=moving && count != nil ? ClockBreath(elapsed:age,rhythm:rhythm).volume:0.8
+                let volume=animate ? ClockBreath(elapsed:age,rhythm:rhythm).volume:0.8
                 BreathLines(volume:volume)
             }
             if let count {
@@ -491,7 +492,7 @@ struct BreakFace<Controls:View>:View {
             // A second moves the end of it by less than a point, so only another break lets it travel.
             WayBar(share:next.fraction,run:run).fill(C.ice).background(C.track,in:Capsule())
                 .animation(CardLook.travel(reduced:reduced),value:[next.length,eyeFirst ? 1:0]).frame(height:6).accessibilityHidden(true)
-            other(eyeFirst ? stand:eye).skyPart(run,1,of:2)
+            other(eyeFirst ? stand:eye).arrives(run,1,of:2)
         }.padding(.bottom,-4).frame(maxHeight:.infinity,alignment:.top).padding(CardLook.inset-WidgetSize.inset)
             .help(ClockBreakWait.every(eyeFirst ? every.eye:every.stand))
     }

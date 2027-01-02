@@ -105,17 +105,25 @@ final class DeskPanel: NSPanel {
     static var back:@MainActor (Int32)->Void = {DeskQuestion.giveBack(to:$0)}
     /// The app that was in front when somebody pressed a card or a card got the keys. The window of a question can bring
     /// Orbit itself forward. Then no other app is in front that could take the keys, and only this one tells the way back.
-    private static var former:Int32?
-    private static func remember(press:Bool=false) {
-        former=DeskKeys.former(former,front:front(),own:ProcessInfo.processInfo.processIdentifier,window:press && DeskQuestion.windowsOpen)
+    private var former:Int32?
+    private func remember(press:Bool=false) {
+        former=DeskKeys.former(press ? nil:former,front:Self.front(),own:ProcessInfo.processInfo.processIdentifier,window:press && DeskQuestion.windowsOpen)
     }
-    /// Somebody has gone on to a third app. The one from the last press is not where they come from any more.
+    /// A switch to a third application cancels pending returns, including those on other cards.
     static func anotherAppCame() {
-        if let app=front(),app != former,DeskKeys.returns(front:app,own:ProcessInfo.processInfo.processIdentifier) {former=nil}
+        guard let app=front(),DeskKeys.returns(front:app,own:ProcessInfo.processInfo.processIdentifier) else{return}
+        for case let panel as DeskPanel in NSApp.windows where panel.former != app {
+            panel.former=nil
+        }
     }
     @discardableResult static func returnKeys(to former:Int32?=nil)->Bool {
         let own=ProcessInfo.processInfo.processIdentifier
-        if DeskKeys.returns(front:front(),own:own) {release();return true}
+        guard let current=front() else{return false}
+        if current != own {
+            guard former==nil || current==former else{return false}
+            release()
+            return true
+        }
         guard let former,DeskKeys.returns(front:former,own:own) else{return false}
         back(former)
         return true
@@ -125,8 +133,6 @@ final class DeskPanel: NSPanel {
     private weak var lender:NSWindow?
     /// The keys came only for what opened on this card. They go back when that closes.
     private var lent=false
-    /// What had the focus then. AppKit offers the first chart of a card the focus by itself.
-    private weak var offered:NSResponder?
     /// Something on the card itself has asked for them, a line to type in or a list with arrows.
     private var claimed=false
     /// Counts what opens on the card. Whoever still waits for the one before to close stops.
@@ -192,6 +198,7 @@ final class DeskPanel: NSPanel {
     }
     func conceal() {
         visited=false
+        tile.cardArrival.conceal()
         desk?.closeCardPanel(for:tile.id)
         cancelDrag()
         orderOut(nil)
@@ -199,6 +206,7 @@ final class DeskPanel: NSPanel {
         contentView=nil
     }
     func dispose() {
+        tile.cardArrival.conceal()
         desk?.closeCardPanel(for:tile.id)
         cancelDrag()
         orderOut(nil)
@@ -402,7 +410,7 @@ final class DeskPanel: NSPanel {
     }
     @discardableResult private func bringKeys(asked:Bool)->Bool {
         guard DeskKeys.take(navigation:Self.navigation(),asked:asked,key:isKeyWindow,covered:tile.covered,arranging:chrome.arranging) else{return false}
-        Self.remember()
+        remember()
         makeKey()
         return true
     }
@@ -410,8 +418,8 @@ final class DeskPanel: NSPanel {
     /// the app in front. The catalog and a popover have keys of their own.
     static func askForKeys() {
         guard NSApp.keyWindow==nil || NSApp.keyWindow is DeskPanel else{return}
-        pressed?.opens()
-        pressed?.claimed=true
+        guard let panel=pressed else{return}
+        if panel.opens() || panel.isKeyWindow {panel.claimed=true}
     }
     /// Something opens on this card. VoiceOver presses without a click, and its own keys are keys of the Mac too. A
     /// question waits for an answer, so it always gets the keys.
@@ -421,9 +429,15 @@ final class DeskPanel: NSPanel {
         if NSWorkspace.shared.isVoiceOverEnabled {return bringKeys(asked:true)}
         let press=Self.pressed===self ? ProcessInfo.processInfo.systemUptime-Self.pressedAt:.infinity
         if !isKeyWindow {lent=false;claimed=false}
-        guard question || !DeskKeys.late(press:press,key:Self.sinceKey()),bringKeys(asked:true) else{return false}
+        guard question || !DeskKeys.late(press:press,key:Self.sinceKey()) else{return false}
+        // AppKit can make the panel key before attaching a SwiftUI popover.
+        // In that case bringKeys is a no-op, but an unclaimed loan still has to end.
+        if isKeyWindow {
+            if !typing && !claimed && !Self.navigation() && former != nil {lent=true}
+            return true
+        }
+        guard bringKeys(asked:true) else{return false}
         lent=true
-        offered=firstResponder
         return true
     }
     /// The card is the key window again once what lay above it has closed. What a choice there opened next, like a text,
@@ -431,30 +445,38 @@ final class DeskPanel: NSPanel {
     @objc private func openedClosed() {look(openings,until:ProcessInfo.processInfo.systemUptime+2)}
     /// AppKit tells that something has closed while its window still leaves, and nothing may tell when it has gone. So
     /// this looks again until then.
-    private func look(_ opening:Int,until end:Double) {
+    private func look(_ opening:Int,until end:Double, retry:Bool=false) {
         guard lent,!Self.navigation() else{return}
-        DispatchQueue.main.asyncAfter(deadline:.now()+0.1) {[weak self] in
-            guard let self,lent,opening==openings else{return}
+        // Return on the first main-loop turn after dismissal. Only poll if AppKit is still closing the window.
+        DispatchQueue.main.asyncAfter(deadline:.now() + (retry ? 0.05 : 0)) {[weak self] in
+            guard let self,lent,opening==openings,!NSWorkspace.shared.isVoiceOverEnabled else{return}
             // SwiftUI gives a chart the focus by itself, and later than the card got the keys. Nobody has asked for that.
-            let focused=(typing || claimed) && firstResponder !== self && firstResponder !== contentView && firstResponder !== offered
+            // An editor can keep the same responder across the question, or a field can still be coming up.
+            let focused=typing || claimed
             // Without any key window of Orbit the letters would go nowhere.
             let key=isKeyWindow || NSApp.keyWindow==nil && NSApp.isActive
             if DeskKeys.spare(navigation:Self.navigation(),key:key,open:holdsOpen || NSApp.modalWindow != nil,
                               focused:focused,dragging:hasDrag) {
                 lent=false
-                Self.returnKeys(to:Self.former)
-            } else if !focused,ProcessInfo.processInfo.systemUptime<end {look(opening,until:end)}
+                if let owner=former {former=nil;Self.returnKeys(to:owner)}
+            } else if !focused,ProcessInfo.processInfo.systemUptime<end {look(opening,until:end,retry:true)}
         }
     }
     private var holdsOpen:Bool {
-        attachedSheet != nil || (childWindows ?? []).contains{$0 !== shade && $0.isVisible && $0.canBecomeKey}
+        attachedSheet != nil || popover?.isShown==true || (childWindows ?? []).contains{$0 !== shade && $0.isVisible && $0.canBecomeKey}
     }
+    /// A modal question may finish giving the keys back after a card has started using them.
+    var needsKeys:Bool {typing || claimed || holdsOpen || hasDrag || NSWorkspace.shared.isVoiceOverEnabled}
 
     /// A popover and a question open only after a press. There is something to type or to choose in them, and Esc closes
     /// them, so the card has the keys before they come.
     override func addChildWindow(_ child:NSWindow,ordered place:NSWindow.OrderingMode) {
         if child !== shade,child.canBecomeKey,!child.ignoresMouseEvents {opens()}
         super.addChildWindow(child,ordered:place)
+    }
+    override func removeChildWindow(_ child:NSWindow) {
+        super.removeChildWindow(child)
+        if child !== shade && lent {openedClosed()}
     }
     @objc private func questionOpens() {opens(question:true)}
     @objc private func popoverOpened(_ note:Notification) {
@@ -576,6 +598,17 @@ final class DeskPanel: NSPanel {
         return false
     }
     override func sendEvent(_ event: NSEvent) {
+        // Arrows in a chart after dismissal belong to the chart. Esc itself may still be closing the popover.
+        if event.type == .keyDown, event.keyCode != 53, !holdsOpen, NSApp.modalWindow == nil {
+            // A letter arriving while AppKit dismisses a panel is not a request to keep the keys.
+            // Explicit chart navigation, shortcuts and real editors still take precedence.
+            let navigationKey = [36, 48, 49, 76, 115, 116, 119, 121, 123, 124, 125, 126].contains(Int(event.keyCode))
+            if needsKeys || navigationKey || Self.navigation() ||
+                !event.modifierFlags.intersection([.command, .control]).isEmpty {
+                lent=false
+                DeskQuestion.lookAway()
+            }
+        }
         switch event.type {
         case .keyDown where event.keyCode==53 && (hasDrag || chrome.highlighted || desk?.arranging==true):
             if hasDrag {cancelDrag()} else if chrome.highlighted {desk?.selectWidgets([])} else {desk?.finishEditing(cancel:true)}
@@ -603,8 +636,10 @@ final class DeskPanel: NSPanel {
             }
             if let press {trackPress(press,event);return}
         case .leftMouseDown,.rightMouseDown,.otherMouseDown:
+            DeskQuestion.lookAway()
+            if Self.pressed !== self {Self.pressed?.lent=false}
             Self.pressed=self
-            Self.remember(press:true)
+            remember(press:true)
             // Without keyboard navigation the keys stay in the app in front, unless the click is on a text or a place
             // that asks for them. The setting of macOS can change while Orbit runs.
             becomesKeyOnlyIfNeeded = !Self.navigation()
@@ -659,7 +694,10 @@ final class DeskPanel: NSPanel {
         guard way != .stays else{return}
         if firstResponder is NSText {makeFirstResponder(nil)}
         // A question may have brought Orbit forward. An open window of Orbit is a reason of its own to be there.
-        if way == .goesBack {Self.returnKeys(to:DeskQuestion.windowsOpen ? nil:Self.former)}
+        if way == .goesBack {
+            Self.returnKeys(to:DeskQuestion.windowsOpen ? nil:former)
+            former=nil
+        }
     }
 
     /// The menu of the card. What can be done with the item under the pointer stands above it.
@@ -1094,7 +1132,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         restoreCounterExclusivity(hadParallelSessions:running.count>1)
         if !board.orphans.isEmpty { message=orbitText("Eksik kayda ait konum sayısı · ","Positions without a card · ") + String(board.orphans.count) }
         applyProfile()
-        MainActor.assumeIsolated { social.updateCounters(timed.values,at:Date(),restoring:true,stored:archive.counterDay) }
+        MainActor.assumeIsolated { social.updateCounters(timed.values,at:focus.now(),restoring:true,stored:archive.counterDay) }
         firstRun=items.isEmpty && writable
         hasStarted=true
     }
@@ -1536,13 +1574,15 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         pending=work
         DispatchQueue.main.asyncAfter(deadline:.now()+0.16,execute:work)
     }
-    func snapshot() -> LayoutFile.Archive {
+    func snapshot(at date:Date?=nil) -> LayoutFile.Archive {
         capture()
         var saved=board
         if let start=editStart,arranging {saved.current=start}
         let rows=items.map(\.record)
         saved.normalize(rows)
-        return .init(items:rows,preferences:preferences,board:saved,focus:focus.archive,counterDay:MainActor.assumeIsolated {social.counterDay})
+        // Closing the previous counter day updates the ledger in focus.archive.
+        let counterDay=MainActor.assumeIsolated {social.counterSnapshot(at:date ?? focus.now())}
+        return .init(items:rows,preferences:preferences,board:saved,focus:focus.archive,counterDay:counterDay)
     }
     // Keep edits in the live model while a write is pending. Only one
     // complete archive can be queued from here. When it finishes, serialize

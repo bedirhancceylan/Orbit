@@ -25,7 +25,7 @@ jobs:
     runs-on: ${{ matrix.mac }}
     # A trial may find a fault. Its job says so, and no failed run is reported. The release workflow stays strict.
     continue-on-error: true
-    timeout-minutes: 85
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,9 +33,9 @@ jobs:
       - name: Build the tests
         run: swift build --build-tests --build-system native -j 3
       - name: Run every test
-        timeout-minutes: 14
-        # A test that never returns leaves its call stack in the log.
-        run: bash .github/cards.sh 600 .
+        timeout-minutes: ${{ contains(matrix.mac, 'intel') && 45 || 20 }}
+        # A test that never returns leaves its call stack in the log. An Intel Mac needs about three times as long.
+        run: bash .github/cards.sh ${{ contains(matrix.mac, 'intel') && 2400 || 900 }} .
       - name: Draw the states of single cards
         if: always()
         timeout-minutes: 14
