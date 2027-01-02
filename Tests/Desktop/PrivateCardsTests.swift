@@ -81,6 +81,21 @@ final class PrivateCardsTests:XCTestCase {
         XCTAssertEqual(desk.preferences,preferences)
     }
 
+    @MainActor func testTheSettingsOfACoveredCardSayWhyTheyStayClosed() {
+        let desk=desk([note("Gizli")])
+        desk.setCovering(true)
+        XCTAssertNil(desk.message)
+        desk.showCardPanel(desk.items[0])
+        XCTAssertNil(desk.cardPanel)
+        XCTAssertEqual(desk.message,Desktop.coveredNote)
+        XCTAssertFalse(desk.noticeSucceeded)
+        desk.message=nil
+        desk.setCovering(false)
+        // This desk has no windows, so nothing opens. Nothing has to be explained either.
+        desk.showCardPanel(desk.items[0])
+        XCTAssertNil(desk.message)
+    }
+
     @MainActor func testHidingAllCardsIsAnotherSwitch() {
         let desk=desk([note("Gizli")])
         desk.setCovering(true)

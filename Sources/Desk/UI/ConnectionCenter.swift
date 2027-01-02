@@ -167,6 +167,7 @@ struct ConnectionCenter:View {
     private func rows(_ values:[Tile])->some View {
         VStack(spacing:0) {
             ForEach(values){tile in
+                let hint=tile.covered ? Desktop.coveredNote:orbitText("Karta git","Show card")
                 if tile.id != values.first?.id {Divider().padding(.horizontal,8)}
                 Button {
                     guard desk.current.contains(tile.id),desk.item(tile.id)===tile else{return}
@@ -181,11 +182,12 @@ struct ConnectionCenter:View {
                         }
                         Spacer(minLength:6)
                         SourceStatus(tile:tile).foregroundStyle(style.muted).multilineTextAlignment(.trailing)
-                        Image(systemName:"chevron.right").font(.system(size:11,weight:.medium)).foregroundStyle(style.muted)
+                        if !tile.covered {
+                            Image(systemName:"chevron.right").font(.system(size:11,weight:.medium)).foregroundStyle(style.muted)
+                        }
                     }.padding(8)
-                }.buttonStyle(ShellPlate(radius:8,bare:true)).padding(.vertical,2)
-                    .accessibilityHint(orbitText("Karta git","Show card"))
-                    .help(orbitText("Karta git","Show card"))
+                }.buttonStyle(ShellPlate(radius:8,bare:true)).padding(.vertical,2).disabled(tile.covered)
+                    .accessibilityHint(hint).help(hint)
             }
         }.padding(.horizontal,-8)
     }

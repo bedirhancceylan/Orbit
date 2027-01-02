@@ -182,7 +182,7 @@ private struct HubTile: View {
                     .help(desk.board.pinned.contains(tile.id) ? orbitText("Sabitlemeyi kaldır","Unpin from Hub"):orbitText("Hızlı erişime sabitle","Pin to Hub"))
                     .accessibilityLabel(desk.board.pinned.contains(tile.id) ? orbitText("Sabitlemeyi kaldır","Unpin from Hub"):orbitText("Hızlı erişime sabitle","Pin to Hub"))
                 Button{desk.show(tile)}label:{Image(systemName:"slider.horizontal.3")}
-                    .help(orbitText("Ayrıntılar","Details")).accessibilityLabel(orbitText("Ayrıntılar","Details"))
+                    .help(tile.covered ? Desktop.coveredNote:orbitText("Ayrıntılar","Details")).accessibilityLabel(orbitText("Ayrıntılar","Details"))
                     .disabled(tile.covered)
             }.padding(.leading,4).buttonStyle(ShellButton(.icon))
             Card(tile:tile,shadow:false).scaleEffect(fit)
