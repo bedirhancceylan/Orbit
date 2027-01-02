@@ -380,15 +380,16 @@ enum SystemReadings {
         }
     }
     static func usbDevice(_ row: [String: Any]) -> Accessory {
-        // IOUSBHost's USBSpeed is the negotiated USB speed class, not throughput.
+        // USBSpeed names the negotiated speed class, not throughput. It counts like
+        // tIOUSBHostConnectionSpeed. The older "Device Speed" has another order.
         let hub = row["bDeviceClass"] as? Int == 9
         let label = hub ? "USB Hub" : "USB"
         let title = (row["USB Product Name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         let product = title.flatMap { $0.isEmpty ? nil : $0 } ?? label
         var detail = label
         if let index = row["USBSpeed"] as? Int {
-            let speeds = ["1.5 Mb/s", "12 Mb/s", "480 Mb/s", "5 Gb/s", "10 Gb/s", "20 Gb/s"]
-            if speeds.indices.contains(index) { detail += " · " + speeds[index] }
+            let speeds = [1: "12 Mb/s", 2: "1.5 Mb/s", 3: "480 Mb/s", 4: "5 Gb/s", 5: "10 Gb/s", 6: "20 Gb/s"]
+            if let speed = speeds[index] { detail += " · " + speed }
         }
         return .init(name: product, detail: detail, icon: hub ? "externaldrive.connected.to.line.below" : "cable.connector", service: row["_service"] as? UInt64)
     }
