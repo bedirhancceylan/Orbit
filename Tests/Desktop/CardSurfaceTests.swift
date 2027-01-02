@@ -70,6 +70,32 @@ final class CardSurfaceTests:XCTestCase {
         XCTAssertEqual([old,own,main].map(\.scale),[1,1.25,1])
     }
 
+    /// Starter cards that do not fit at the general scale are placed smaller. They wait for another scale.
+    @MainActor func testAnotherStyleChangesNoSize() {
+        let desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        desk.preferences.scale=1.5
+        let small=Tile(PanelID.clock.record(scale:1)),whole=Tile(PanelID.timer.record(scale:1.5))
+        var other=OrbitProfile(type:.study)
+        for tile in [small,whole] {
+            desk.items.append(tile)
+            desk.itemsByID[tile.id]=tile
+            desk.board.current.put(OrbitLocation(tile.record))
+            other.put(OrbitLocation(tile.record))
+        }
+        desk.board.profiles.append(other)
+        XCTAssertTrue(small.followsScale)
+        desk.changeDefaults {desk.preferences.style = .clear}
+        XCTAssertEqual([small,whole].map(\.finish),[.clear,.clear])
+        XCTAssertEqual([small,whole].map(\.scale),[1,1.5])
+        XCTAssertEqual(desk.board.profiles.last?.placements.map(\.scale),[1,1.5])
+        desk.changeDefaults {desk.board.current.style = .liquid}
+        XCTAssertEqual([small,whole].map(\.scale),[1,1.5])
+        // Somebody who asks for another scale means every card that follows it.
+        desk.changeDefaults {desk.preferences.scale=1.25}
+        XCTAssertEqual([small,whole].map(\.scale),[1.25,1.25])
+        XCTAssertEqual(desk.board.profiles.last?.placements.map(\.scale),[1.25,1.25])
+    }
+
     @MainActor func testEveryCardHasOneOfTwoSizesAndTheSameWidth() {
         let desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
         var used=[WidgetSize:Int]()
