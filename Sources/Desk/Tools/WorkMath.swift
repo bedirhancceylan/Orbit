@@ -45,12 +45,23 @@ enum WorkMath {
 
     static func render(_ number:Decimal,format:OrbitFormat = .current,grouping:Bool=true)->String {
         guard !number.isNaN else{return "—"}
+        // A Decimal holds 38 digits and the last ones carry what its steps rounded away. 34 of them leave that out, so
+        // seven times one seventh of a thousand million is a whole number again.
+        var whole=Decimal(),source=number
+        NSDecimalRound(&whole,&source,0,.down)
+        let room=34-NSDecimalNumber(decimal:whole.magnitude).stringValue.count
         let value=number.formatted(.number.locale(format.numberLocale).grouping(grouping ? .automatic:.never)
-            .precision(.fractionLength(0...32)))
+            .precision(.fractionLength(0...min(32,max(0,room)))))
         if number != 0 && !value.contains(where:{$0.isNumber && $0.wholeNumberValue != 0}) {
             return NSDecimalNumber(decimal:number).stringValue.replacingOccurrences(of:".",with:format.numberLocale.decimalSeparator ?? ".")
         }
         return value
+    }
+
+    /// A result with every digit, for a calculation that goes on from it. Three times the rounded third that the card
+    /// shows would not be one.
+    static func exact(_ number:Decimal,format:OrbitFormat = .current)->String {
+        NSDecimalNumber(decimal:number).stringValue.replacingOccurrences(of:".",with:format.numberLocale.decimalSeparator ?? ".")
     }
 
     /// The key of the card that a typed character stands for.
@@ -103,7 +114,8 @@ enum WorkMath {
                 let initial=normalized.count
                 while head==group {
                     if group.isWhitespace && (pos+1==chars.count || !chars[pos+1].isNumber) {break}
-                    guard (1...3).contains(initial) else{throw MathError.invalid}
+                    // No grouped number begins with a zero. 0.125 was meant with the other decimal separator, not as 125.
+                    guard (1...3).contains(initial),normalized.first != "0" else{throw MathError.invalid}
                     pos+=1
                     let part=digits()
                     guard part.count==3 else{throw MathError.invalid}
@@ -116,7 +128,9 @@ enum WorkMath {
                 normalized=(normalized.isEmpty ? "0":normalized)+"."+fraction
             }
             guard !normalized.isEmpty else{throw MathError.invalid}
-            guard normalized.filter(\.isNumber).drop(while:{$0=="0"}).count<=38 else{throw MathError.range}
+            // 128 bits hold every number of 38 digits, and those of 39 up to this one. A result can have 39.
+            let held=String(normalized.filter(\.isNumber).drop{$0=="0"})
+            guard held.count<39 || held.count==39 && held<="340282366920938463463374607431768211455" else{throw MathError.range}
             if take("e") || take("E") {
                 let minus=take("-")
                 if !minus {_=take("+")}

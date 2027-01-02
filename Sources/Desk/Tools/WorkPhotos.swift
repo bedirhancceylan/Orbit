@@ -7,6 +7,9 @@ struct WorkPhotoMotion:Equatable {
     let visible:Bool
     let paused:Bool
     let reduced:Bool
+    /// How often somebody turned to another photo. Each time begins a whole interval, so the chosen photo stays as long
+    /// as any other.
+    var turns=0
     var available:Bool {count>1 && [10,30,120].contains(interval)}
     var canAdvance:Bool {available && visible && !paused && !reduced}
 }
@@ -24,11 +27,15 @@ struct WorkPhotos:View {
     @State private var paths:[String]
     @State private var current:Int
     @State private var selected:String?
+    /// The source whose photos are in the list.
+    @State private var listed:String?
     @State private var photo:CGImage?
     /// The last photo stays until the next one is read, so nothing flashes between the two.
     @State private var former:CGImage?
     /// Another photo, another number. The same one read again changes nothing.
     @State private var turn=0
+    /// Counts the photos that a person asked for.
+    @State private var turns=0
     /// From the side that a person asked for. A photo that follows by itself only fades in.
     @State private var way=PageWay()
     @State private var state:Phase
@@ -55,7 +62,7 @@ struct WorkPhotos:View {
     private var path:String? {paths.indices.contains(current) ? paths[current]:nil}
     private var motion:WorkPhotoMotion {
         WorkPhotoMotion(interval:Int(tile.options["period"] ?? "0") ?? 0,count:paths.count,visible:load.live,
-                        paused:tile.motionPaused,reduced:reduced)
+                        paused:tile.motionPaused,reduced:reduced,turns:turns)
     }
     private var fit:Bool {tile.options["photoFit"]=="1"}
     private var shown:CGImage? {photo ?? (state == .loading ? former:nil)}
@@ -140,15 +147,20 @@ struct WorkPhotos:View {
         .task(id:load) {
             guard !tile.isPreview else{return}
             let key=load
-            clear()
+            // A visit reads the same source again. Its photo stays meanwhile, and so does the one that the click asked for.
+            if !key.live || key.source != listed {clear()}
             guard key.live,!key.source.isEmpty else{state = .unselected;return}
-            state = .loading
+            if paths.isEmpty {state = .loading}
             guard let files=await Self.lists.readWhenBack(key.source,late:{if key==load {lose(key.source)}},empty:{$0==nil}),
                   !Task.isCancelled,key==load else{return}
-            guard let files else{state = .failed;return}
+            guard let files else{clear();state = .failed;return}
+            let place=WorkFileIndex.place(of:path ?? selected,in:files)
+            listed=key.source
             paths=files
-            current=files.firstIndex(where:{$0==selected}) ?? 0
-            if files.isEmpty {state = .empty}
+            current=place
+            if files.isEmpty {clear();state = .empty}
+            // The photo can have been lost with its disk, while nothing about its place has changed.
+            if photo==nil {attempt += 1}
         }
         .task(id:Selection(load:load,path:path,attempt:attempt)) {
             let key=load
@@ -223,6 +235,7 @@ struct WorkPhotos:View {
     private func advance(_ delta:Int,asked:Bool=true) {
         guard !paths.isEmpty else{return}
         way.side=asked ? CGFloat(delta):0
+        if asked {turns += 1}
         current=(current+paths.count+delta)%paths.count
     }
 }

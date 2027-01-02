@@ -50,10 +50,10 @@ final class WorkCalculationTests:XCTestCase {
         XCTAssertEqual(try WorkMath.number("1.234",format:en),1.234)
         XCTAssertEqual(try WorkMath.number("  −1.234.567,8  ",format:tr),-1234567.8)
         XCTAssertEqual(try WorkMath.number("+1,234,567.8",format:en),1234567.8)
-        for value in ["1 2","12.34","1.234,","1234.567","1,23.000","1,234.50","₺12","10%"] {
+        for value in ["1 2","12.34","1.234,","1234.567","1,23.000","1,234.50","₺12","10%","0.125","-0.250","00.500","007.500"] {
             XCTAssertThrowsError(try WorkMath.number(value,format:tr),value)
         }
-        for value in ["12,34","1,234.","1,23,456","1,000,000,","1.2,00","1.234,50","$10"] {
+        for value in ["12,34","1,234.","1,23,456","1,000,000,","1.2,00","1.234,50","$10","0,125","-0,250"] {
             XCTAssertThrowsError(try WorkMath.number(value,format:en),value)
         }
         let regional=OrbitFormat(choice:.system,languages:["en-US"],region:Locale(identifier:"tr_TR"))
@@ -61,6 +61,30 @@ final class WorkCalculationTests:XCTestCase {
         XCTAssertEqual(WorkMath.render(1200,format:tr),"1.200")
         XCTAssertEqual(WorkMath.render(1200,format:en),"1,200")
         XCTAssertEqual(WorkMath.render(try WorkMath.result("0,1+0,2",format:tr),format:tr),"0,3")
+    }
+
+    /// A press on a key after = goes on from the result. What was rounded for the eye must not come along.
+    func testACalculationGoesOnFromTheWholeResult() throws {
+        for format in [tr,en] {
+            func goes(_ first:String,_ then:String)throws->String {
+                let result=try WorkMath.result(first,format:format)
+                return WorkMath.render(try WorkMath.result(WorkMath.exact(result,format:format)+then,format:format),format:format,grouping:false)
+            }
+            for (first,then,expected) in [("1÷3","×3","1"),("2÷3","×3","2"),("10÷3","×3","10"),("100÷7","×7","100"),("-7÷3","×3","-7"),
+                                          ("1000000000÷7","×7","1000000000"),("50000000÷3","×3","50000000"),("8÷2","+1","5")] {
+                XCTAssertEqual(try goes(first,then),expected,first+then)
+            }
+            // A long integer part used to leave more digits than can be read again.
+            for first in ["50000000÷3","1234567890÷7","3500000000÷12"] {
+                XCTAssertNoThrow(try goes(first,"+1"),first)
+            }
+            XCTAssertEqual(WorkMath.render(try WorkMath.result("1000000000÷7×7",format:format),format:format,grouping:false),"1000000000")
+        }
+        XCTAssertEqual(WorkMath.exact(try WorkMath.result("1÷4",format:tr),format:tr),"0,25")
+        XCTAssertEqual(WorkMath.exact(try WorkMath.result("1÷4",format:en),format:en),"0.25")
+        let most="340282366920938463463374607431768211455"
+        XCTAssertEqual(WorkMath.exact(try WorkMath.number(most,format:en),format:en),most)
+        for long in ["340282366920938463463374607431768211456","1"+most] {XCTAssertThrowsError(try WorkMath.number(long,format:en),long)}
     }
 
     func testReviewUsesPhysicalRowsAndNeverTotalsUnresolvedInputs() throws {
@@ -82,6 +106,7 @@ final class WorkCalculationTests:XCTestCase {
         XCTAssertEqual(try WorkColumnDraft("1,234.50\n-34.50",format:en).total,1200)
         XCTAssertNil(try WorkColumnDraft("1 2\n10+3",format:en).total)
         XCTAssertNil(try WorkColumnDraft("\n  \n",format:tr).total)
+        XCTAssertEqual(try WorkColumnDraft("0.125\n2",format:tr).unresolved,1,"Asked about and not added as 125")
         var none=try WorkColumnDraft("hatalı",format:tr)
         none.exclude(1)
         XCTAssertNil(none.total)
@@ -117,6 +142,27 @@ final class WorkCalculationTests:XCTestCase {
         XCTAssertEqual(WorkConversion(32,format:en)?.short,"32")
     }
 
+    /// The sign says that digits are left out. A Double that is a hair off its whole number leaves out none.
+    func testOnlyAResultWithMoreDigitsIsAboutRight() {
+        func shown(_ value:Double,_ from:String,_ to:String)->String? {
+            for (_,units) in WorkUnit.sets {
+                if let a=units.first(where:{$0.name==from}),let b=units.first(where:{$0.name==to}) {
+                    return WorkConversion(a.convert(value,to:b),format:en)?.short
+                }
+            }
+            return nil
+        }
+        XCTAssertEqual(shown(1,"mil","inç"),"63360")
+        XCTAssertEqual(shown(7,"mil","ft"),"36960")
+        XCTAssertEqual(shown(7,"%","ppm"),"70000")
+        XCTAssertEqual(shown(10,"%","ppm"),"100000")
+        XCTAssertEqual(shown(1,"mm","km"),"1E-6")
+        XCTAssertEqual(shown(1,"m","ft"),"≈ 3.281")
+        XCTAssertEqual(shown(1,"m","mil"),"≈ 6.21371E-4")
+        XCTAssertEqual(WorkConversion(1234567890123456,format:en)?.short,"≈ 1.23457E15")
+        XCTAssertEqual(WorkConversion(2e13,format:en)?.short,"2E13")
+    }
+
     /// The sentence carries every digit, and a number that cannot be read says what to do.
     @MainActor func testTheConverterSaysTheWholeResult() {
         let saved=OrbitLanguage.snapshot
@@ -129,6 +175,9 @@ final class WorkCalculationTests:XCTestCase {
         XCTAssertEqual(WorkConverter.plate(gallon),118)
         OrbitLanguage.english=true
         XCTAssertEqual(WorkConverter.sentence("x",metre,nil,foot),"Enter a valid number.")
+        // A short unit reads well after one and after many.
+        let day=WorkUnit.sets[6].1[3],week=WorkUnit.sets[6].1[4]
+        XCTAssertEqual(WorkConverter.sentence("7",day,WorkConversion(day.convert(7,to:week),format:en),week),"7 d = 1 wk")
     }
 
     func testALongNumberAsksForASmallerSizeAndStaysReadable() {

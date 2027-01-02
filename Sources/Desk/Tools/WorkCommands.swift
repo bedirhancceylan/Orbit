@@ -87,23 +87,39 @@ enum WorkGitCommand: String {
     func look(in folder: String) -> String { rawValue + " " + folder }
     static func folder(_ look: String) -> String { String(look.drop { $0 != " " }.dropFirst()) }
 
+    /// What macOS calls git only leads to the one of the Xcode tools. Without them every call opens a window that offers
+    /// to install them. This question opens none.
+    static func installed(_ finder: String = "/usr/bin/xcode-select") -> Bool {
+        let place = WorkOutput.read(finder,["-p"],seconds:5,grace:1)
+        return place.ok && FileManager.default.isExecutableFile(atPath:place.text+"/usr/bin/git")
+    }
+
     /// One process for each repository at a time, for all Git cards together. Whoever comes while it runs takes its
     /// answer, and as long as one cannot be ended there is no second one.
-    @MainActor static func reader(_ tool: String = "/usr/bin/git", seconds: TimeInterval = seconds, grace: TimeInterval = grace) -> DiskReader<WorkOutput> {
+    @MainActor static func reader(_ tool: String = "/usr/bin/git", seconds: TimeInterval = seconds, grace: TimeInterval = grace,
+                                  installed: @escaping @Sendable () -> Bool = { true }) -> DiskReader<WorkOutput> {
         // Another second for the one that is ended last. What is there after that hangs in the kernel.
         DiskReader(patience:seconds+grace+1,gate:folder) { look in
-            WorkOutput.read(tool,arguments(look),seconds:seconds,grace:grace)
+            guard installed() else { return WorkOutput(ok:false,text:WorkGitTrouble.noTools,truncated:false) }
+            return WorkOutput.read(tool,arguments(look),seconds:seconds,grace:grace)
         }
     }
 }
 
 /// Why the Git card has nothing to show.
 enum WorkGitTrouble: Equatable {
-    case unreadable, unreachable
+    case unreadable, unreachable, missing
+
+    /// How macOS itself begins when its developer tools are not there.
+    static let noTools = "xcode-select: "
 
     /// A share that does not answer is out of reach, and so is a folder that git cannot enter. A huge repository
     /// on this Mac that takes too long is there.
     init(_ output: WorkOutput, folder: String) {
+        if output.text.hasPrefix(Self.noTools) || output.text.hasPrefix("xcrun: ") {
+            self = .missing
+            return
+        }
         self = output.late && Self.isShare(folder) || output.text.hasPrefix("fatal: cannot change to ") ? .unreachable : .unreadable
     }
     /// The process is still there although it was ended.
@@ -114,6 +130,7 @@ enum WorkGitTrouble: Equatable {
         switch self {
         case .unreadable: return orbitText("Depo okunamadı.","Couldn’t read repository.")
         case .unreachable: return orbitText("Klasöre ulaşılamıyor.","The folder can’t be reached.")
+        case .missing: return orbitText("Xcode komut satırı araçları gerekli.","Needs the Xcode command line tools.")
         }
     }
 }
@@ -190,7 +207,7 @@ struct WorkCommit:Equatable {
 }
 
 struct WorkGit:View {
-    private static let reader=WorkGitCommand.reader()
+    private static let reader=WorkGitCommand.reader(installed:{WorkGitCommand.installed()})
     @ObservedObject var tile:Tile
     @State private var status:WorkStatus?
     @State private var commits:[String]

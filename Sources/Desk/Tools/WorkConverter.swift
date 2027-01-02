@@ -35,7 +35,7 @@ struct WorkUnit {
 extension WorkUnit {
     var title:String {
         let en=["inç":"in","mil":"mi","ton":"t","km/sa":"km/h","gal (ABD)":"US gal","dk":"min",
-                "saat":"h","gün":"days","hafta":"weeks","oran":"ratio"]
+                "saat":"h","gün":"d","hafta":"wk","oran":"ratio"]
         return orbitText(name,en[name] ?? name)
     }
     static func groupTitle(_ index:Int)->String {
@@ -54,10 +54,14 @@ struct WorkConversion {
         let locale=format.numberLocale
         full=value.formatted(.number.locale(locale).grouping(.never).precision(.significantDigits(1...15)))
         let rounded=value.formatted(.number.locale(locale).grouping(.never).precision(.fractionLength(0...3)))
-        let approximate=abs(value*1000-(value*1000).rounded())>1e-9
+        // Only what leaves out a digit of the full result is about right.
         if abs(value)>0 && abs(value)<0.001 || abs(value)>1e12 {
-            short="≈ "+value.formatted(.number.locale(locale).notation(.scientific).precision(.significantDigits(1...6)))
-        } else {short=(approximate ? "≈ ":"")+rounded}
+            func power(_ digits:Int)->String {
+                value.formatted(.number.locale(locale).notation(.scientific).precision(.significantDigits(1...digits)))
+            }
+            let text=power(6)
+            short=(text==power(15) ? "":"≈ ")+text
+        } else {short=(rounded==full ? "":"≈ ")+rounded}
     }
 }
 

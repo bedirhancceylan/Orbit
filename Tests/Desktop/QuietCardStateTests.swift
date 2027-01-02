@@ -133,6 +133,7 @@ extension CardStateTests {
             }
             cells.append(("Share does not answer", lost(.unreachable)))
             cells.append(("Not a repository", lost(.unreadable)))
+            cells.append(("No developer tools", lost(.missing)))
             cells.append(("No commits", face("# branch.oid (initial)\n# branch.head main\n? a", [])))
             return cells
         }
